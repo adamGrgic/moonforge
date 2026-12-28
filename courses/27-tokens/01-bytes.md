@@ -6,13 +6,13 @@ joins: lm | Language models
 ## UTF-8
 A language model is a program that writes text. It never sees a letter: text reaches it as numbers. This course builds what makes those numbers, a **tokenizer**. What it hands a model is part of why models stumble on spelling and sums.
 
-It begins with **bytes**. A byte is a whole number from 0 to 255, and a computer keeps every text as a row of them. The usual rule for which bytes stand for which letter is called **UTF-8**.
+It begins with **bytes**: whole numbers from 0 to 255. A computer keeps every text as a row of them. The usual rule for which bytes stand for which letter is **UTF-8**.
 
-A plain letter takes one byte: `a` is 97, and a space is 32. There are far more letters than 256, so the others take two bytes or more.
+A plain letter takes one byte: `a` is 97, a space 32. There are far more letters than 256, so the others take two or more. Some signs are several put together, as the flag of France.
 
 ![Four letters as UTF-8: a is one byte, é two, € three and the smiling face four; the first byte of each says how many, and each byte after it is from 128 to 191](figures/utf8.svg)
 
-The text below is 17 letters, spaces and signs. How many bytes will it be? Decide, then run.
+The text below is 17 letters, spaces and signs. How many bytes? Decide, then run.
 
 **In practice.** UTF-8 is the most widely used text encoding on the web. Many tokenizers start from its bytes, so that any text at all, in any script, can be turned into numbers.
 
@@ -142,7 +142,7 @@ def length_from(first):
 ```
 
 ## Cut in the middle
-A program that sends text in blocks of so many bytes may cut a letter in two. Cut `café` after 4 bytes, and the `é` is half there. Decoded, the half shows a sign that says "no letter here".
+A program that sends text in blocks of so many bytes may cut a letter in two. Cut `café` after 4 bytes, and the `é` is half there. Made text again, or **decoded**, the half shows a sign that says "no letter here".
 
 So cut where a letter begins: take the longest beginning of at most so many bytes that ends with a whole letter. The rest goes in the next block.
 
@@ -515,7 +515,7 @@ _given = [1, 2, 3]
 check('the row it was given stays as it was', lambda: (join(_given, 1, 2, 9), _given)[1], [1, 2, 3])
 ```
 ```done
-73 bytes are 64 pieces now, and the text is all still there. The next lab is yours alone: one whole round.
+73 bytes are 64 pieces now, and the text is all still there. After two more steps comes a lab that is yours alone: one whole round.
 ```
 ```python answer
 TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'

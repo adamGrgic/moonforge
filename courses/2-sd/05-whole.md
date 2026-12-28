@@ -3,7 +3,7 @@ project: sd5 | 5 · Whole designs
 
 # Short links
 ## Count, then spell
-The classic first question. Somebody gives a long address and gets a short one. A press on it leads to the long one.
+The classic first question in an interview for a job. Somebody gives a long address and gets a short one. A press on it leads to the long one.
 
 **Ask first.** How many? 100 million new ones a month, and 100 presses for each. So 40 writes a second, and 4,000 reads: nearly all is reading, and nothing ever changes. A cache will do wonders.
 
@@ -280,7 +280,7 @@ One such guess is wild. So keep many of them side by side, and take a careful me
 
 **In practice.** Such a counter says how many came, but never who: you cannot ask it whether Ann was there. For that there is the Bloom filter, which is small too. Its "no" is certain, and its "yes" is now and then wrong.
 
-> **Try it.** Write `add`. The first 8 bits say which of 256 places, and `zeros(rest)` + 1 is kept there if it is larger.
+> **Try it.** Write `add`. The first 8 bits say which of 256 places, and `zeros(rest)` + 1 is kept there if it is larger. `about` takes the mean. It is given, with its 0.7182, and stays as it is.
 
 ```python start count.py
 import hashlib

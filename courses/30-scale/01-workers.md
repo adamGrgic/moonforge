@@ -6,7 +6,7 @@ joins: running | Running models
 ## Data parallelism
 **Training** moves a model's weights in small steps, to lower its **loss**: how wrong it is on examples. One step takes a **batch** of them and finds the **gradient**: the slope of the loss for each weight, which says which way to move it. Machine learning has it for a line.
 
-With a large batch that is slow, and the examples do not need each other. So give each of several **workers** a share of the batch and a copy of the model. Each finds the gradient of its share. Put together, they must be the gradient of the whole batch, as if one machine had found it. That is **data parallelism**.
+A large batch makes that slow, and the examples do not need each other. So give several **workers** each a share of the batch and a copy of the model. Each finds the gradient of its share. Together they must give that of the whole batch. That is **data parallelism**.
 
 ```diagram
 across
@@ -20,11 +20,11 @@ s3 --> sum
 sum --> step(Every worker takes the same step):::3
 ```
 
-The loss is a mean over examples. So the whole gradient is the mean of the workers' gradients, **each counted as often as it had examples**.
+The loss here is the mean of the squared errors `w·x - y`. So the whole gradient is the mean of the workers' gradients, **each counted as often as it had examples**.
 
 **In practice.** In data-parallel training, each graphics card holds a copy of the model and works on its share of the batch. The workers combine their gradients before they change the weights.
 
-> **Try it.** Finish `combined(w, shares)`.
+> **Try it.** Finish `combined(w, shares)`: the whole gradient.
 
 ```python start split.py
 def gradient(w, examples):
@@ -160,6 +160,8 @@ Sending everything to one worker makes that one a bottleneck. A **ring** does be
 
 - in every round, each passes on what it got last, beginning with its own number,
 - and adds what arrives to its total.
+
+What is passed on is called a **letter**, and here it is one number.
 
 ```sim
 // Workers in a ring, each with a number. Each step is one round: every worker hands on the letter it got last, beginning with its
@@ -372,11 +374,11 @@ rs --> ag[All-gather: every worker joins the pieces]:::2
 ag --> done(Each holds the whole sum):::3
 ```
 
-A reduce-scatter and then an all-gather is an all-reduce. Each half is used alone as well, where a model's weights are themselves spread over the workers.
+A reduce-scatter and then an all-gather is an all-reduce. Each half is also used alone, where a model's weights are spread over the workers.
 
 **In practice.** Some training spreads a model’s weights over many cards to save memory. Each card uses all-gather to bring together the weights it needs for a layer, and reduce-scatter to share out the gradients afterwards.
 
-> **Try it.** Write `all_gather(pieces)` and `reduce_scatter(lists)`. Each gives what every worker ends with.
+> **Try it.** Write `all_gather(pieces)` and `reduce_scatter(lists)`. Each, like `all_reduce`, gives a list for every worker: what it ends with. The lists divide evenly over the workers.
 
 ```python start collectives.py
 def all_gather(pieces):
@@ -500,7 +502,7 @@ Write `step(w, shares, rate)`: one step of training on several workers, as this 
 
 - Each worker finds the gradient of its own share.
 - The workers all-reduce round the ring, until each holds the gradient of the whole batch. Mind shares that are not all as long.
-- Each takes the step by itself: `w - rate · gradient`.
+- Each takes the step by itself: `w - rate · gradient`. The small number `rate`, the **learning rate**, says how long the steps are.
 
 It gives the list of what every worker holds as `w` afterwards. A worker sees only its own share, and what its neighbour passes it.
 

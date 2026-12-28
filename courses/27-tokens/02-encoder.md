@@ -6,9 +6,9 @@ joins: lm | Language models
 ## Round after round
 One join made the row shorter. Do it again, on the new row.
 
-A joined piece counts like any other. Once `th` is piece 257, the pair `(257, 101)` is `th` and then `e`. Where that is the commonest, it becomes piece 258, `the`. So pieces grow.
+A joined piece counts like any other. Once `th` is piece 257, the pair `(257, 101)` is `th` and `e`. Where that is the commonest, it becomes piece 258, `the`. So pieces grow.
 
-Each round is the same: count the pairs, take the commonest, join it into the next free number, and write the join down. Of equally common pairs, the one that came first is taken.
+Each round is the same: count the pairs, take the commonest, join it into the next free number, and write the join down. Of equally common pairs, the first is taken. Join number 0 makes piece 256.
 
 ```diagram
 title: Training: round after round on the row, each join written down in its order
@@ -20,7 +20,7 @@ keep -- the new row --> count
 any -- no, or enough joins --> done[The list of joins: the tokenizer]:::5
 ```
 
-The list of joins, in order, is all that is kept: it is the tokenizer. Making it is **training**, on a training text, by the **byte pair encoding** of Pieces of words.
+The list of joins, in order, is all that is kept: the tokenizer. Making it is **training**, on a training text, by the **byte pair encoding** of Pieces of words.
 
 Will any piece hold a full stop? Decide, then run.
 
@@ -441,7 +441,7 @@ check('also where another join stands before it in the row, and wants its letter
 check('it agrees with encode', lambda: [encode_by_rank(one, _seven) for one in _texts], [encode(one, _seven) for one in _texts])
 ```
 ```done
-Always the same. A join can only make pieces that joins after it use, never one before it. Real tokenizers encode much this way: their list holds tens of thousands of joins, and one word meets only a few.
+Always the same. The piece a join makes is used only by joins that come after it. Real tokenizers encode much this way: their list holds tens of thousands of joins, and one word meets only a few.
 ```
 ```python answer
 JOINS = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
@@ -582,7 +582,7 @@ check('with the mark that some files begin with', lambda: _back('\ufeffcat'), '\
 check('an empty text is empty again', lambda: _back(''), '')
 ```
 ```done
-`é` is two bytes, and each alone prints a sign that says "no letter here". Three functions make a tokenizer: learn, encode, decode. Next you write all three.
+`é` is two bytes, and each alone prints a sign that says "no letter here". Three functions make a tokenizer: learn, encode, decode. After two more steps you write all three.
 ```
 ```python answer
 def unjoin(row, joins):

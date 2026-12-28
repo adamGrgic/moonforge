@@ -340,13 +340,13 @@ def encode(text):
 
 # A number in pieces
 ## Digits joined as letters are
-To a tokenizer a number is text, and digits are joined as letters are: those that often came together. In the training text `2000` came again and again, so it is one piece. `2001` never came, and is cut into `200` and `1`.
+To a tokenizer a number is text, and digits are joined as letters are: those that often came together. In the training text `2000` came often, so it is one piece. `2001` never came, and is cut into `200` and `1`.
 
-So the cuts fall anywhere. A person adds numbers by lining them up from the right: ones under ones, tens under tens. Here the pieces have different widths, and that can make lining up digits harder. The piece `20` means twenty in `120` and two thousand in `2024`, and nothing in the piece says which.
+So the cuts fall anywhere. A person adds numbers by lining them up from the right: ones under ones, tens under tens. Here the pieces have different widths, which can make lining up digits harder. The piece `20` means twenty in `120` and two thousand in `2024`, and nothing in the piece says which.
 
 ![Five numbers lined up from the right, ones under ones, and the pieces they are cut into: 2000 is one piece, 2001 is 200 and 1, 2024 is 20, 2 and 4, 12000 is 1 and 2000, and 120 is 1 and 20](figures/numbers.svg)
 
-How will `2010` be cut? It came once in the training text. Put your guess in `GUESS`, then run.
+How will `2010` be cut? It came once in the training text. Work it out from `2001` and `2024` above. Put your guess in `GUESS` (not checked), then run.
 
 **In practice.** Some tokenizers cut every number into single digits, or into groups of up to three, so that the cuts at least fall the same way each time. How numbers are cut has been found to affect how well a model does sums.
 

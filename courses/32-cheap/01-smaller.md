@@ -3,11 +3,11 @@ project: cheap1 | 1 · Smaller numbers
 joins: running | Running models
 
 # Round to eight bits
-A model is a long list of numbers, its **weights**. You pay for the memory that holds them.
+A model answers by multiplying and adding with a long list of numbers, its **weights**. You pay for the memory that holds them.
 
 A weight is usually kept in 32 or 16 **bits**. A bit is a switch, on or off; 32 hold a number to about seven digits.
 
-Eight bits make 256 patterns. Mark 256 **levels**, evenly spaced from the smallest weight to the largest. Keep for each weight only the number of its nearest level, 0 to 255. This is **quantization**. Packed so, the weights take a quarter of the memory of 32 bits, plus two numbers that place the levels.
+Eight bits make 256 patterns. Mark 256 **levels**, evenly spaced from the smallest weight to the largest. Keep for each weight only its nearest level's number, 0 to 255. This is **quantization**. Packed so, the weights take a quarter of the memory of 32 bits, plus two numbers that place the levels.
 
 | Bits | Levels | Memory against 32 bits |
 |---:|---:|---:|
@@ -15,13 +15,13 @@ Eight bits make 256 patterns. Mark 256 **levels**, evenly spaced from the smalle
 | 8 | 256 | 0.25 |
 | 4 | 16 | 0.125 |
 
-To use a weight, turn its number back into where that level lies. It comes back close, not exact.
+To use a weight, turn its number back into where that level lies: close, not exact.
 
-The program does this to sixteen weights and draws both rows.
+The program does this to sixteen weights.
 
 **In practice.** Some models are shared with their weights already rounded to four or eight bits. One way to do this is to choose the levels separately for each small group of weights. A large weight then stretches the levels of its own group alone.
 
-> **Try it.** Write `worst(before, after)`: the largest distance between a weight and what came back for it.
+> **Try it.** Write `worst(before, after)`: the largest distance between a weight and what came back for it. `zip` pairs them up.
 
 ```python start round.py id=cheap1-round-py
 # The same "chance" numbers on every run: each is worked out from the one before it.
@@ -78,7 +78,7 @@ check('nothing moved', lambda: worst([4, 5], [4, 5]), 0.0)
 check('of the sixteen, at most half a gap', lambda: _within_half_a_gap(worst(weights, back)))
 ```
 ```done
-At most half the gap between two levels, since each weight went to the nearest. The two rows of bars look the same, and one packs into 128 bits where the other took 512, plus the two numbers that place the levels. The lists here only show the sums: a real model packs each level's number into its 8 bits.
+At most half the gap between two levels, since each weight went to the nearest. The two rows of bars look the same, and one packs into 128 bits where the other took 512, plus the two numbers that place the levels. The lists here are not packed: a real model packs each level's number into its 8 bits.
 ```
 ```python answer
 seed = 7
@@ -237,15 +237,15 @@ print(f'the same, levels for each four: {worst(spiked, round_in_groups(spiked, 4
 ```
 
 # What is lost
-Rounding can move a weight. What counts is whether the model then answers differently.
+Rounding can move a weight. What counts is whether the model answers differently.
 
 A toy model has two rows of sixteen weights, one for **yes** and one for **no**. A question is sixteen numbers. A row multiplies each weight by its number and adds them up: that is its **score**. The row with the higher score is the answer.
 
 With `bits` bits there are `2 ** bits` levels (`**` is "to the power of"): 256 for 8 bits, 4 for 2. Fewer bits, less memory, coarser levels.
 
-The program asks 200 questions of the exact model and of the rounded one, and counts where they disagree.
+The program asks the exact model and the rounded one 200 questions, and counts where they disagree.
 
-Decide first at how many bits an answer changes. Then write it and run.
+Decide first: going down from 8 bits, where does the first answer change? Then write it and run.
 
 **In practice.** To test a rounded model, ask it and the original model the same questions. Count how many answers each gets right. An answer that changes need not be a worse one.
 
@@ -330,7 +330,7 @@ check('one weight alone stays', lambda: _near(rounded([5], 8)), [5])
 check('the row it was given is left as it was', lambda: _after([0, 0.4, 1], 1), [0, 0.4, 1])
 ```
 ```done
-Eight bits changed none of the 200 answers, four changed 5, and one changed 27: somewhere between lies the bargain. A changed answer is not always a worse one. This counts where the rounded model disagrees with the exact one, and whether either is right is another test, on questions whose answers are known. A toy says which way it goes, and not how far.
+Eight bits changed none of the 200 answers, four changed 5, and one changed 27: a good choice lies between. A changed answer is not always a worse one. This counts where the rounded model disagrees with the exact one, and whether either is right is another test, on questions whose answers are known. A toy says which way it goes, and not how far.
 ```
 ```python answer
 seed = 9
@@ -625,7 +625,7 @@ Nothing is written for you here, and it takes all of this part.
 The toy model of "What is lost" stands for a large one. You want the smallest card that runs it, and it must still answer well.
 
 - **Well** means: rounded to so many bits, at most `limit` of its 200 answers change.
-- Take the fewest bits, from 1 to 8, that answer well.
+- Take the fewest bits, from 1 to 8, that answer well. Eight always do: they change none.
 - A model of `billions` thousand million weights takes some GB at those bits. Take the smallest card that holds them and a fifth more, or 0 where none does.
 
 Decide first: at 4 bits a 70B model fits a card of 48 GB. Does it still answer well there, where `limit` is 3? Then write it and run.

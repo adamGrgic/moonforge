@@ -9,7 +9,7 @@ So wait **twice as long** each time: 1 s, 2 s, 4 s, up to a limit. This is backo
 
 And still all come back in the same second, since all failed in the same second. So wait a **random** time up to that. It is called jitter.
 
-- Compare the two bars: the same clients, with and without.
+- Once `wait` is written, compare the two bars: the same clients, with and without.
 
 **In practice.** Tries multiply. If an app, the service it asks and the service behind that each try three times, the database at the end can be asked 27 times for one request. Look up retry storm. Often only one of them should try again.
 
@@ -361,7 +361,7 @@ def small():
 check('room for 3, and 1 a second: how many go at 0, and at 2', small, [3, 2])
 ```
 ```done
-Say "429, try again in 2 seconds", and good clients will. The bad ones cost you almost nothing.
+429 is what HTTP answers for too many requests. Say "429, try again in 2 seconds", and good clients will. The bad ones cost you almost nothing.
 ```
 ```python answer
 class Bucket:
