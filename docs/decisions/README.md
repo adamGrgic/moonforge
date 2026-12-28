@@ -45,3 +45,4 @@
 | [0042](0042-the-last-fifty-things-deleted-can-be-put-back.md) | The last fifty things deleted can be put back, also after a reload | accepted | 2026-12-27 |
 | [0043](0043-one-shared-worker-holds-the-news-for-all-windows.md) | One shared worker holds the news for all windows of a browser | accepted | 2026-12-28 |
 | [0044](0044-one-window-does-what-the-agent-asks.md) | One window does what the agent asks, and the server says which | proposed | 2026-12-28 |
+| [0045](0045-lists-changed-in-two-windows-at-once-are-put-together.md) | The workspaces and a part's tree, changed in two places at once, are put together | proposed | 2026-12-28 |
