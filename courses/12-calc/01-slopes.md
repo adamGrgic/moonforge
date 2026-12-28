@@ -341,7 +341,7 @@ But `1 + 3x + 2x²` has the same slope, and so does `9 + 3x + 2x²`. Something i
 ```python start back.py on
 def integral(p):
     """A polynomial whose slope is p, with 0 as its number of no power."""
-    return p
+    return []  # placeholder: replace this line
 
 
 # The place, in the list of a polynomial, of the number that no slope remembers.

@@ -797,7 +797,7 @@ GUESS = None  # the grad of x in power(x, 5) at 2: decide before you run it
 
 # x multiplied by itself, n values of x in all: power(x, 3) is x * x * x. n is 1 or more.
 def power(x, n):
-    return x
+    return Value(0)  # placeholder: replace this line
 
 
 x = Value(2)
@@ -1704,13 +1704,13 @@ class Value:
 
     # Each of these three is made of add and mul. Those take a value, and stop at a plain number.
     def neg(self):
-        return self
+        return Value(0)  # placeholder: replace this line
 
     def sub(self, other):
-        return self
+        return Value(0)  # placeholder: replace this line
 
     def square(self):
-        return self
+        return Value(0)  # placeholder: replace this line
 
     def back(self):
         for i, one in enumerate(self.made_from):

@@ -173,3 +173,45 @@ export function sameCode(one: Version, other: Version): boolean {
   const [a, b] = [codeOnly(one.code, language), codeOnly(other.code, language)];
   return a !== null && b !== null && a.length === b.length && a.every((line, at) => line === b[at]);
 }
+
+/** The words that end a line which only stands in until the learner writes their own there, after the language's own sign for a comment. */
+export const MARK = 'placeholder: replace this line';
+const MARKED = new RegExp(String.raw`[ \t]*(?:#|//|;)[ \t]*${MARK}[ \t]*$`, 'gm');
+/** What stands for the mark while a code is read without its comments: a sign no program has. */
+const SIGN = '\u0001';
+/** The lines of a version without its comments, those that end in the mark with SIGN after them; null where it is not certain. */
+function markedLines(one: Version): string[] | null {
+  const language = languageIn(one);
+  if (language === null || one.code.includes(SIGN)) return null;
+  const [lines, bare] = [codeOnly(one.code.replace(/\r\n?/g, '\n').replace(MARKED, SIGN), language), codeOnly(one.code, language)];
+  // Words like the mark inside a text are the program's own, and then the two are not one.
+  return lines && bare && lines.length === bare.length && lines.every((line, at) => line.replace(SIGN, '') === bare[at]) ? lines : null;
+}
+
+/**
+ * The lines a newer version of a step's code put a marked placeholder in the place of, each with the line it stood under, where that and
+ * comments are all it changed: whatever a learner did there before is as right as it was. None where the marks are the same in both, and
+ * null where anything else changed, or where it is not certain.
+ */
+export function placeholdersPut(was: Version, now: Version): { line: string; under: string }[] | null {
+  if (languageIn(was) !== languageIn(now)) return null;
+  const [a, b] = [markedLines(was), markedLines(now)];
+  if (!a || !b || a.length !== b.length) return null;
+  const put: { line: string; under: string }[] = [];
+  for (const [at, line] of b.entries()) {
+    if (line === a[at]) continue;
+    if (!line.endsWith(SIGN)) return null;
+    put.push({ line: a[at]!.replace(SIGN, ''), under: (a[at - 1] ?? '').replace(SIGN, '') });
+  }
+  return put;
+}
+
+/** Whether a newer version of a step's code changed nothing but placeholders that the learner has replaced already in what they wrote, so
+ *  that it has nothing for them. One is there still where its line stands under the line it stood under: the same words at the end of what
+ *  they wrote themselves are theirs. A function on one line is there still wherever it is. */
+export function alreadyReplaced(was: Version, now: Version, mine: string): boolean {
+  const put = placeholdersPut(was, now);
+  const theirs = put?.length ? codeOnly(mine, languageIn(was)!) : null;
+  if (!put || !theirs) return false;
+  return !put.some(({ line, under }) => theirs.some((one, at) => one === line && (!/^\s+(?!\s|def\b)/.test(line) || theirs[at - 1] === under)));
+}

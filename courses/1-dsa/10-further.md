@@ -87,11 +87,11 @@ The other way round: what is the smallest power of two that is at least x? Table
 
 ```python start powers.py
 def power_of_two(x):
-    return False
+    return False  # placeholder: replace this line
 
 
 def next_power(x):
-    return x
+    return 0  # placeholder: replace this line
 
 
 print([x for x in range(20) if power_of_two(x)], next_power(5), next_power(1000))

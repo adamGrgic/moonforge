@@ -258,7 +258,7 @@ Here a swap is a tuple: what is at place `i` goes to place `p[i]`.
 ```python start groups.py
 def compose(p, q):
     """First q, then p."""
-    return p
+    return (0, 0, 0)  # placeholder: replace this line
 
 
 def generated(moves):

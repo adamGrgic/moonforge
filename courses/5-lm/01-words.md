@@ -553,11 +553,11 @@ SHARES = [0, 0.001, 0.01, 0.03, 0.1, 0.3, 0.5, 1]
 
 
 def mixed(chances, share):
-    return chances
+    return [0] * 10  # placeholder: replace this line
 
 
 def best_share(chances):
-    return SHARES[0]
+    return None  # placeholder: replace this line
 
 
 for share in SHARES:
@@ -906,11 +906,11 @@ TEXT = 'the thin thing is the other thing that they think of'
 
 
 def commonest(tokens):
-    return None
+    return None  # placeholder: replace this line
 
 
 def merge(tokens, pair):
-    return tokens
+    return []  # placeholder: replace this line
 
 
 tokens = list(TEXT)

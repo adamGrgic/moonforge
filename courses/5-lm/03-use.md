@@ -109,11 +109,11 @@ def softmax(scores):
 
 
 def heated(scores, temperature):
-    return softmax(scores)
+    return [0, 0, 0, 0, 0]  # placeholder: replace this line
 
 
 def top_p(chances, p):
-    return chances
+    return [0, 0, 0, 0, 0]  # placeholder: replace this line
 
 
 scores = [3.0, 2.5, 1.0, 0.5, -1.0]
@@ -437,11 +437,11 @@ It is crude, and it is a start. Change it, and count again.
 
 ```python start stems.py on
 def stem(word):
-    return word
+    return ''  # placeholder: replace this line
 
 
 def words(text):
-    return set(text.split())
+    return set()  # placeholder: replace this line
 
 
 def weight(word):
@@ -880,11 +880,11 @@ B begins as zeros, so at first nothing is changed. At the end the two can be mul
 
 ```python start lora.py
 def share(width, r):
-    return 1.0
+    return 1.0  # placeholder: replace this line
 
 
 def merged(W, B, A):
-    return W
+    return [[0, 0], [0, 0]]  # placeholder: replace this line
 
 
 print(f'{share(4096, 8):.2%} of the numbers')

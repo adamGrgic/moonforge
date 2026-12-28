@@ -104,7 +104,7 @@ FLOOR = 70  # where the axis of the paper's figure begins
 # How tall each bar is drawn in a figure whose axis begins at `floor`.
 # It gives a new list, and leaves `scores` as it was.
 def heights(scores, floor):
-    return scores
+    return [1, 1, 1, 1]  # placeholder: replace this line
 
 
 drawn = heights(BIRDS, FLOOR)

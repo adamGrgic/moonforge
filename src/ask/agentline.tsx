@@ -1,5 +1,6 @@
-// The agent over Ask's input, as the kit's AgentLine draws it: its dot, the agent by its family's name and the model it runs on, and
-// "working…" while it is at work. What it shows is the helper's: the agents here that are signed in, to switch to, and Disconnect; the
+// The agent over Ask's input, as the kit's AgentLine draws it: its dot, the agent by its family's name and the model it runs on. That it
+// is at work is said above, in the conversation (chat.tsx, `AtIt`), and the kit's "working…" is left out (app.css).
+// What it shows is the helper's: the agents here that are signed in, to switch to, and Disconnect; the
 // models its program said it offers, the one that runs checked. The one shown is the one that runs: chosen, said by its program, or its
 // provider's default chosen for it by the server; none where none is known. One pressed to switch to is shown at once, with
 // "connecting…" until it is ready.
@@ -54,7 +55,7 @@ export function AgentLine({ helper }: { helper: Helper }) {
         if ((event.target as Element).closest('.mg-agent-line-name[aria-expanded="false"]')) (setPressed(false), helper.ahead());
       }}
     >
-      {/* The kit's line says "working…" and no other words, so these are said in the same place and look. */}
+      {/* The kit's line has no such words, so these are said here, at its left end. */}
       {coming && (
         <span class="ask-line-coming" role="status">
           connecting…

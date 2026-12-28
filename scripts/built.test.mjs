@@ -1,5 +1,5 @@
-// A build from one checkout never replaces the Moonforge a person uses, built from another, unless they say so: `./moonforge` played in
-// folders of its own. Two folders stand for two checkouts, each with the script, and what a build runs is stood in for, found first in PATH.
+// A command from one checkout never replaces, changes or stops the Moonforge a person uses, built from another, unless they say so:
+// `./moonforge` played in folders of its own. Two folders stand for two checkouts, each with the script, and what a build runs is stood in for, found first in PATH.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,24 +11,30 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPT = fileURLToPath(new URL('../moonforge', import.meta.url));
 
-// Its server: it runs where its folder has a file `running`.
+// Its server: it runs where its folder has a file `running`, and keeps its settings in a file `settings`. Whatever is stood in for says in
+// the home's file `asked` that it was run.
 const SERVER = `#!/bin/sh
-way=$1 data=""
+echo "server $*" >>"$HOME/asked"
+way=$1 said="$*" data=""
 while [ $# -gt 0 ]; do [ "$1" != --data ] || data=$2; shift; done
 case $way in
   serve) printf moonforge >"$data/id"; : >"$data/running" ;;
   open) [ -f "$data/running" ] && echo "http://127.0.0.1:1/#link" ;;
   stop) rm -f "$data/running" ;;
+  reach | connect) echo "$said" >>"$data/settings" ;;
 esac
 `;
 const CARGO = `#!/bin/sh
+echo "cargo $*" >>"$HOME/asked"
 mkdir -p target/release
 cp "$STANDIN_SERVER" target/release/moonforge-server
 echo "# built in $PWD" >>target/release/moonforge-server
 `;
 // Each of the scripts a build runs, writing only the file it is asked for, which says where it is from.
 const NODE = `#!/bin/sh
+echo "node $*" >>"$HOME/asked"
 case $1 in
+  */do.mjs) printf '%s\\0' "$@" >"$HOME/done" ;;
   */panel.mjs) mkdir -p "$(dirname "$5")"; echo "a page of $3" >"$5" ;;
   */pack.mjs) mkdir -p "$3"; cp "$2" "$3/index.html" ;;
   */scripts/runner.mjs) echo "a runner of $1" >"$2" ;;
@@ -72,7 +78,7 @@ const home = (work) => {
       return tree;
     };
     const run = (tree, words, more = {}) => spawnSync('sh', [join(tree, 'moonforge'), ...words], { env: { ...env, ...more }, encoding: 'utf8' });
-    work({ at, shared, data: join(shared, 'moonforge'), first: checkout('first tree'), second: checkout('second tree'), checkout, git, run });
+    work({ at, env, shared, data: join(shared, 'moonforge'), first: checkout('first tree'), second: checkout('second tree'), checkout, git, run });
   } finally {
     rmSync(at, { recursive: true, force: true });
   }
@@ -116,14 +122,14 @@ test('one checkout, built again at a newer commit, is asked nothing, and open pr
     assert.equal(readFileSync(join(data, 'app/packs/one.json'), 'utf8'), '"newer"');
   }));
 
-test('from another checkout build, open, window, see and do end with 2, name both and the ways on, and change nothing', () =>
+test('from another checkout build, open, window and see end with 2, name both and the ways on, and change nothing', () =>
   home(({ data, first, second, git, run }) => {
     went(run(first, ['build']));
     const commit = git(first, 'rev-parse', '--short', 'HEAD');
     const had = everything(data);
     // Its server is built too, into a copy, so that what is refused is refused for the folder and not for want of a server.
     went(run(second, ['build'], { MOONFORGE_COPY: 'other' }));
-    for (const words of [['build'], ['open'], ['window'], ['see', 'window', 'picture'], ['do', 'tree']]) {
+    for (const words of [['build'], ['open'], ['window'], ['see', 'window', 'picture']]) {
       const ran = run(second, words);
       assert.equal(ran.status, 2, `${words}: ${ran.stderr}`);
       assert.equal(ran.stdout, '');
@@ -222,6 +228,146 @@ test('with MOONFORGE_DATA or MOONFORGE_COPY nothing is asked or said, also where
     assert.deepEqual(everything(data), had, 'the person’s own is as it was');
   }));
 
+/** The commands that act on a Moonforge that runs, each as it is typed. */
+const ACTING = [
+  ['do', 'tree'],
+  ['do', 'acts'],
+  ['do', '--dry', 'tidy'],
+  ['do', 'tidy'],
+  ['do'],
+  ['reach', 'add', 'my-computer.example.net:8443'],
+  ['reach', 'remove', 'my-computer.example.net:8443'],
+  ['connect', 'http://127.0.0.1:7700'],
+  ['connect', '--off'],
+  ['stop'],
+];
+/** What the stood-in programs were asked so far, a line each. */
+const asked = (at) => (existsSync(join(at, 'asked')) ? readFileSync(join(at, 'asked'), 'utf8') : '');
+/** The act the last `do` handed on, as its words, and the folder it was for. */
+const done = (at) => {
+  const [, , data, ...words] = readFileSync(join(at, 'done'), 'utf8').split('\0').slice(0, -1);
+  return { data, words };
+};
+
+test('from another checkout do, stop, connect, reach add and reach remove end with 2, say the ways on, and ask, start and write nothing', () =>
+  home(({ at, data, first, second, git, run }) => {
+    went(run(first, ['open']));
+    const commit = git(first, 'rev-parse', '--short', 'HEAD');
+    const had = everything(data);
+    const refused = (when) => {
+      const before = asked(at);
+      // The server's own parser takes add after other words too, so that is held as well.
+      for (const words of [...ACTING, ['reach', '--data', 'elsewhere', 'add', 'my-computer.example.net:8443']]) {
+        const ran = run(second, words);
+        assert.equal(ran.status, 2, `${when}, ${words}: ${ran.stderr}`);
+        assert.equal(ran.stdout, '');
+        assert.equal(
+          ran.stderr,
+          `moonforge: nothing was changed. The Moonforge in ${data} is from another checkout, ${first} (commit ${commit}), and this was asked from ${second}.\n` +
+            `In the one you use: '${first}/moonforge' ${words.join(' ')}\n` +
+            `In a trial beside it: MOONFORGE_COPY=trial ./moonforge ${words.join(' ')}\n`,
+        );
+        assert.deepEqual(everything(data), had, `${when}, ${words} changes nothing, and it runs on`);
+        assert.equal(asked(at), before, `${when}, ${words} runs nothing`);
+      }
+    };
+    refused('with no server built there');
+    assert.ok(!existsSync(join(second, 'server/target')));
+    went(run(second, ['build'], { MOONFORGE_COPY: 'other' }));
+    refused('with its own server built');
+    rmSync(join(data, 'running'));
+    had.splice(0, had.length, ...everything(data));
+    refused('with nothing running');
+  }));
+
+test('from another checkout reach alone and reach list still say the names, and engine and reset answer as they did', () =>
+  home(({ data, first, second, run }) => {
+    went(run(first, ['open']));
+    went(run(second, ['build'], { MOONFORGE_COPY: 'other' }));
+    went(run(second, ['reach']));
+    went(run(second, ['reach', 'list']));
+    assert.equal(readFileSync(join(data, 'settings'), 'utf8'), `reach --data ${data}\nreach --data ${data} list\n`);
+    writeFileSync(join(second, 'checked-with.toml'), 'mythwright = "1.0.0"\n');
+    assert.match(run(second, ['engine']).stderr, /^moonforge: the Mythwright it carries is not at/);
+    assert.match(run(second, ['reset']).stderr, /^moonforge: reset is for a copy alone/);
+  }));
+
+/** Each command goes on in a folder, a `do` with its words and `stop` last: nothing is said of another checkout. */
+const goesOn = ({ at, run }, tree, data, more = {}) => {
+  for (const words of ACTING) {
+    const ran = run(tree, words, more);
+    went(ran);
+    assert.equal(ran.stderr, '', `${words}`);
+    if (words[0] === 'do') assert.deepEqual(done(at), { data, words: words.slice(1) });
+    else if (words[0] === 'stop') assert.ok(!existsSync(join(data, 'running')));
+    else assert.match(readFileSync(join(data, 'settings'), 'utf8'), new RegExp(`^${words[0]} .* ${words.at(-1)}\n$`, 'm'));
+  }
+};
+
+test('from the checkout the folder was built from each of them goes on, also by a link to it', () =>
+  home((it) => {
+    const link = join(it.at, 'a link');
+    symlinkSync(it.first, link);
+    for (const tree of [it.first, link]) {
+      went(it.run(it.first, ['open']));
+      goesOn(it, tree, it.data);
+    }
+  }));
+
+test('with MOONFORGE_DATA naming a person’s own folder, or with MOONFORGE_COPY, each of them goes on from another checkout', () =>
+  home((it) => {
+    went(it.run(it.second, ['open'], { MOONFORGE_COPY: 'trial' }));
+    went(it.run(it.first, ['open']));
+    const had = everything(it.data);
+    goesOn(it, it.second, join(it.shared, 'moonforge-trial'), { MOONFORGE_COPY: 'trial' });
+    assert.deepEqual(everything(it.data), had, 'the person’s own is as it was');
+    goesOn(it, it.second, it.data, { MOONFORGE_DATA: it.data });
+  }));
+
+test('a folder that does not say what it was built from, or whose checkout is gone, holds none of them up', () =>
+  home((it) => {
+    went(it.run(it.second, ['build'], { MOONFORGE_COPY: 'other' }));
+    went(it.run(it.first, ['open']));
+    const note = readFileSync(join(it.data, 'built'), 'utf8');
+    rmSync(join(it.data, 'built'));
+    goesOn(it, it.second, it.data);
+    went(it.run(it.first, ['open', '--replace']));
+    writeFileSync(join(it.data, 'built'), note);
+    renameSync(it.first, `${it.first} moved`);
+    goesOn(it, it.second, it.data);
+  }));
+
+test('a refusal says what was typed so that it can be typed again, with its spaces, quotes and lines', () =>
+  home(({ at, env, shared, data, first, second, run }) => {
+    went(run(first, ['open']));
+    const words = ['write', `text=it's "two"  words`, '', "'", '$HOME `ls` \\ * ; # !', 'first line\nsecond line\n', '=ls', '~', 'at=a/b-c_d.e:1', 'é'];
+    const said = run(second, ['do', ...words]);
+    assert.equal(said.status, 2);
+    const [, own, trial] = said.stderr.match(/\nIn the one you use: ([^]*)\nIn a trial beside it: ([^]*)\n$/);
+    assert.match(own, / at=a\/b-c_d\.e:1 /, 'what needs no quotes has none');
+    for (const [line, folder] of [[own, data], [trial, join(shared, 'moonforge-trial')]]) {
+      const ran = spawnSync('sh', ['-c', line], { cwd: second, env, encoding: 'utf8' });
+      went(ran);
+      assert.deepEqual(done(at), { data: folder, words });
+    }
+  }));
+
+test('a refusal comes before a folder kept under the name it had before is moved, or its server stopped', () =>
+  home(({ shared, data, first, second, run }) => {
+    went(run(first, ['open']));
+    const old = join(shared, 'pluto');
+    renameSync(data, old);
+    symlinkSync('pluto', data);
+    const had = everything(old);
+    for (const words of ACTING) {
+      const ran = run(second, words);
+      assert.equal(ran.status, 2, `${words}: ${ran.stderr}`);
+      assert.match(ran.stderr, /^moonforge: nothing was changed\./);
+      assert.ok(lstatSync(data).isSymbolicLink() && !lstatSync(old).isSymbolicLink());
+      assert.deepEqual(everything(old), had, `${words} changes nothing`);
+    }
+  }));
+
 test('a build that fails half way does not note that it was built', () =>
   home(({ data, first, second, run }) => {
     writeFileSync(join(first, 'scripts/fails'), '');
@@ -250,6 +396,16 @@ test('a checkout with no git has no commit, and that is no fault, also inside a 
     const refused = run(second, ['build']);
     assert.equal(refused.status, 2);
     assert.ok(refused.stderr.includes(`another checkout, ${plain}, and`), refused.stderr);
+  }));
+
+test('a checkout that built with --replace may stop the server that still runs from the one before, as desktop/windows.sh does', () =>
+  home(({ data, first, second, run }) => {
+    went(run(first, ['open']));
+    assert.equal(run(second, ['stop']).status, 2);
+    went(run(second, ['build', '--replace']));
+    assert.ok(existsSync(join(data, 'running')));
+    went(run(second, ['stop']));
+    assert.ok(!existsSync(join(data, 'running')));
   }));
 
 test('desktop/windows.sh, which is asked for by name, builds with --replace', () =>

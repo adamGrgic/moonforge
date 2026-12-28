@@ -260,7 +260,7 @@ def shares(rows):
     """Line i says how much word i listens to each word. The paper's Q is what each word asks,
     times(WQ, its row), and its K what each answers to, times(WK, its row). How well word i's
     question fits word j's answer is their dot product, which is divided by the root of D."""
-    return [[1 / len(rows) for _ in rows] for _ in rows]
+    return [[0, 0, 0], [0, 0, 0], [0, 0, 0]]  # placeholder: replace this line
 
 
 def attention(rows):
@@ -273,7 +273,7 @@ def attention(rows):
 def block(rows):
     """The paper's block for reading (its encoder). To each row add what attention says, and
     norm. Then to each of those add what thinking makes of it, and norm."""
-    return rows
+    return [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]  # placeholder: replace this line
 
 
 print('@grid listens-to', [[round(one, 3) for one in line] for line in shares(ROWS)])
@@ -361,7 +361,7 @@ def placed(rows):
     """The rows, each with its position added to it, in new rows. For the row at position pos,
     number k gets sin(pos / 10000 ** (k / D)) added where k is even, and
     cos(pos / 10000 ** ((k - 1) / D)) where k is odd."""
-    return rows
+    return [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]  # placeholder: replace this line
 
 
 for word, row in zip(WORDS, block(placed(ROWS))):

@@ -155,6 +155,8 @@ cargo fetch --manifest-path server/Cargo.toml   # once
 
 With a second checkout, a build from it does not replace the Moonforge you use: it stops and says so, unless you add
 `--replace`. `MOONFORGE_COPY=trial ./moonforge open` tries it beside yours.
+From there `do`, `stop`, `connect`, `reach add` and `reach remove` are refused too, and change nothing of yours, unless
+`MOONFORGE_DATA` names your folder.
 
 <a id="python-in-the-page"></a>**Python in the page.** A build that is given the four files of Pyodide runs Python in the page, in a frame that reaches
 nothing, and nobody is asked first. Fetch them yourself, put them in a folder `python`, and name the folder that one is in, once:

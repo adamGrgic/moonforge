@@ -251,7 +251,7 @@ w, b = 1.0, 0.0
 
 
 def sigmoid(z):
-    return z
+    return 0.0  # placeholder: replace this line
 
 
 def passes(hours):

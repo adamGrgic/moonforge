@@ -666,7 +666,7 @@ sitting
 
 ```python start lined_up.py on
 def lined_up(a, b):
-    return a, b
+    return '', ''  # placeholder: replace this line
 
 
 for top, under in [lined_up('kitten', 'sitting'), lined_up('flaw', 'lawn')]:

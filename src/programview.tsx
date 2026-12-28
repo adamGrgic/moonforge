@@ -146,6 +146,16 @@ export function Outcome({ app, bench, file, ran }: { app: MoonGlass; bench: Benc
   const { came, read } = ran;
   if (!came || !read) return null;
   const steps = stepsOf(read.drawings);
+  const wrong = came.errors.trim();
+  // Under a picture or checks, a line printed reads as their caption: there the words have a part of their own, which says where to look.
+  const shows = read.drawings.length > 0 || read.cases.length > 0;
+  const printed = (
+    <>
+      <OwnFirst key={file} text={read.words} above={bench.printedAbove(file)} draw={(text) => <Printed text={text} />} />
+      <Printed text={wrong} isWrong />
+      {came.cut && <p class="cp-note">It printed more than is kept.</p>}
+    </>
+  );
   const more = [[read.drawings.length - MOST_DRAWN, 'pictures'], [read.cases.length - MOST_CASES, 'checks']].flatMap(([n, what]) => (Number(n) > 0 ? [`${Number(n).toLocaleString('en')} more ${what}`] : []));
   return (
     <>
@@ -163,9 +173,14 @@ export function Outcome({ app, bench, file, ran }: { app: MoonGlass; bench: Benc
         </ul>
       )}
       {more.length > 0 && <p class="cp-note">There are {more.join(' and ')}, which are not drawn.</p>}
-      <OwnFirst key={file} text={read.words} above={bench.printedAbove(file)} draw={(text) => <Printed text={text} />} />
-      <Printed text={came.errors.trim()} isWrong />
-      {came.cut && <p class="cp-note">It printed more than is kept.</p>}
+      {shows ? (
+        <section class="mf-log" aria-label="Printed">
+          <h3>Printed</h3>
+          {read.words || wrong || came.cut ? printed : <p class="cp-note">No text was printed.</p>}
+        </section>
+      ) : (
+        printed
+      )}
       {came.notes?.map((one) => (
         <p key={one} class="cp-note">
           {one}

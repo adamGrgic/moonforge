@@ -342,6 +342,7 @@ Run it. The window is said to be 12 tokens, and still it sees all 31. The bars a
 
 > **Try it.** Write `seen` so that it gives back only the last `size` tokens. What will it say of your name then? Decide, then run.
 
+<!-- as it begins: seen, since the words have the learner see the model read past its window first -->
 ```python start window.py id=talk1-window-py
 WINDOW = 12  # how many tokens the model reads at once
 
@@ -354,7 +355,7 @@ TALK = [
 ]
 
 
-# What the model sees: the chat program cuts, and sends on the last `size` tokens.
+# What the model sees: the last `size` tokens. Now nothing is cut: all of them are sent on.
 # tokens[-3:] is the last three of a list, and tokens[:3] the first three.
 def seen(tokens, size):
     return tokens

@@ -339,7 +339,7 @@ Divide every list by its own length once, when it is stored, and each has length
 # The list pointing the same way as a, with length 1.
 # The length of a list of zeros is 0, and Python stops at a division by 0: look for that first.
 def unit(a):
-    return a
+    return [0, 0, 0]  # placeholder: replace this line
 
 
 print(QUESTION['says'])

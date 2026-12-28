@@ -182,7 +182,7 @@ Each passage in the prompt is paid for and read, every time. So a program keeps 
 # `len(one['says'].split(' '))` is how many words a passage holds.
 # `break` leaves a loop before its end.
 def fitting(found, most):
-    return found
+    return []  # placeholder: replace this line
 
 
 ranked = rank(QUESTION['at'], PASSAGES)

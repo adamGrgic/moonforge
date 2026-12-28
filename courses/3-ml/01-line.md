@@ -1032,7 +1032,7 @@ Each such step is surer, since it has heard from everyone. But there are far few
 
 ```python start batch.py on
 def batch_step(w, b, rate):
-    return w, b
+    return [0.0, 0.0, 0.0], 0.0  # placeholder: replace this line
 
 
 FEWER = None        # 'one by one' or 'all at once'

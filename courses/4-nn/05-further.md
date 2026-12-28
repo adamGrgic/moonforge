@@ -519,7 +519,7 @@ def better(x, s):
 
 
 def step(x, s, t):
-    return x
+    return 0.0  # placeholder: replace this line
 
 
 def paint(steps=30):

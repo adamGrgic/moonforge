@@ -3,6 +3,7 @@
 
 import { languageNamed } from './program.ts';
 import type { Act } from './ask/helper.ts';
+import { STANDS_IN } from './lessons.ts';
 import { beforeSaid } from './before.ts';
 import type { Bench } from './bench.ts';
 import { saidOf } from './bench.ts';
@@ -268,6 +269,7 @@ export function screenOf(bench: Bench, { open, chosen, where, projects = '', als
   if (projects) said.push(projects);
   if (also) said.push(also);
   if (chosen) said.push(`## What they have selected\n\nA question about "this" is about it.\n\n\`\`\`\n${chosen}\n\`\`\``);
+  if (lesson || code) said.push(STANDS_IN);
   if (page) {
     // The lesson is told once, as its cells, with each run as it stands on the page.
     said.push(pageOf(bench, page));

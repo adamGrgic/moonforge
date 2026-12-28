@@ -556,7 +556,7 @@ def surprise(p):
 
 # The belief q, with a share a of all the chance spread evenly over every word.
 def smoothed(q, a):
-    return q
+    return [0, 0, 0]  # placeholder: replace this line
 
 
 for a in [0.01, 0.1, 0.3, 0.5]:

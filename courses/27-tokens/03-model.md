@@ -235,7 +235,7 @@ This tokenizer never joins a pair that holds a space. So in `s t r a w`, no lett
 # The letters of a word with a space between each two: 'cat' becomes 'c a t'.
 # list(word) is its letters, and ' '.join(letters) puts a space between them.
 def spelled_out(word):
-    return word
+    return ''  # placeholder: replace this line
 
 
 # How often a letter is in a word, looking only at the pieces of the word spelled out.
@@ -1399,7 +1399,7 @@ SENTENCE = 'The strawberry cost 2001 in Raspberry town'
 
 # The longest beginning of whole words, one space between each two, that fits in room pieces.
 def fit_in(text, room):
-    return text
+    return ''  # placeholder: replace this line
 
 
 for room in [2, 3, 9, 10, 17, 18, 30]:

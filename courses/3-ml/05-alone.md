@@ -33,7 +33,7 @@ points = [(random.gauss(x, 0.6), random.gauss(y, 0.6))
 
 
 def step(points, centres):
-    return centres
+    return [(0, 0), (0, 0), (0, 0)]  # placeholder: replace this line
 
 
 centres = [points[0], points[40], points[80]]
@@ -275,7 +275,7 @@ START = [picture[0][0], picture[2][9], picture[11][11], picture[7][3]]
 
 
 def fewer(pixels, centres, rounds=10):
-    return pixels
+    return [(0, 0, 0)] * 144  # placeholder: replace this line
 
 
 bright = lambda p: sum(p) / 3

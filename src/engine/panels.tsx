@@ -245,8 +245,8 @@ export function ThisStep({ app, bench, alone = false }: { app: MoonGlass; bench:
             class="mg-control mg-button quiet"
             aria-haspopup="menu"
             onClick={(event) => {
-              const { left, bottom } = event.currentTarget.getBoundingClientRect();
-              app.menus.show('commands', { x: left, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
+              const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+              app.menus.show('commands', { left, top, width, height }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
             }}
           >
             Add a step

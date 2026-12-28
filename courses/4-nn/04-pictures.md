@@ -190,7 +190,7 @@ The zeros are not nothing, though. To a kernel they are dark dots like any other
 
 ```python start frame.py on
 def padded(picture, p):
-    return picture
+    return [[0] * 6] * 6  # placeholder: replace this line
 
 
 BRIGHT = [[5] * 4 for _ in range(4)]
@@ -499,12 +499,12 @@ PAPER = None
 
 def through(n, layers):
     """How wide a picture of n is after the layers, each (kind, k, p, s)."""
-    return n
+    return 0  # placeholder: replace this line
 
 
 def flat(n, layers, kernels):
     """How many numbers the dense layer at the end is given."""
-    return 0
+    return 0  # placeholder: replace this line
 
 
 print(through(28, LAYERS), 'wide, and', flat(28, LAYERS, 16), 'numbers for the dense layer')
@@ -562,11 +562,11 @@ Layer upon layer: edges, then corners, then eyes, then faces.
 
 ```python start pool.py
 def pool(grid, size=2):
-    return grid
+    return [[0, 0], [0, 0]]  # placeholder: replace this line
 
 
 def sees(layers):
-    return 1
+    return 0  # placeholder: replace this line
 
 
 grid = [[1, 3, 2, 0], [4, 2, 0, 1], [0, 1, 5, 6], [2, 2, 7, 1]]
@@ -617,7 +617,7 @@ Here are two squares. In one, a single dot is bright, 8, and the rest are dark. 
 
 ```python start mean.py on
 def mean_pool(grid, size=2):
-    return grid
+    return [[0]]  # placeholder: replace this line
 
 
 ONE = [[8, 0], [0, 0]]

@@ -2,6 +2,7 @@
 // a block marked `start`. The block becomes a file beside the lesson, to be run and changed. Pure.
 
 import { endingFor } from './program.ts';
+import { MARK } from './samecode.ts';
 import type { Code } from './tree.ts';
 
 export interface Lesson {
@@ -37,6 +38,13 @@ export function lessonOf(markdown: string, named: string): Lesson {
   };
 }
 
+/** What an agent is told of the lines that only stand in, where it is told how it helps and again in every screen it reads: one that was
+ *  connected before it was told so reads it there. */
+export const STANDS_IN = `A line that ends in "${MARK}" only stands in, so that the program runs until they write their own there. Asked about
+it, say that in your first sentence, and never explain it as part of the lesson. Older cells have such lines with no mark: a function
+they are asked to write that is only \`return a\`, which hands back what it was given, or only a fixed value or \`pass\`, is one. In code you write for them
+to finish, end each such line in the same words, after the language's own sign for a comment, and never hand back what was given.`;
+
 /** How one is written, for an agent to read. */
 export const HOW = `- A lesson: where they ask to be taught something, write one .md file and attach it the same way, or give it whole by act=lesson
   text="…". They get a button that adds it to their project. Its first line is "# " and its title. Then at most 150 words in short plain sentences: what it is, why it is so,
@@ -46,6 +54,10 @@ export const HOW = `- A lesson: where they ask to be taught something, write one
   the language's own, within ten seconds. Printed lines of these forms are drawn: \`@line loss 1 0.5\` a point of a line chart,
   \`@dot data/red 1 2\` a point of a scatter, \`@bars list [3, 1, 2] 0 1\` a row of bars with some marked, \`@grid weights [[1, 2], [3, 4]]\`
   a table in colours; several \`@bars\` or \`@grid\` of one name are gone through step by step.
+  A function they are to write begins with a line that only stands in, so that the program runs: a fixed value of the right kind, plainly
+  no answer, with these words at the line's end, after the language's own sign for a comment: \`return [0, 0]  # ${MARK}\`.
+  Every such line in a program has them. Never hand back what the function was given: it reads as a first step. So it is in any code you
+  write for them to finish.
   It can be read as a notebook too: every other block that begins \`\`\`asm, \`\`\`glsl or \`\`\`rf runs where it stands, with what came of it
   under it. Each goes on from the one above (registers, memory, the picture), and one that begins \`\`\`asm anew does not. Use this to show
   a thing a step at a time. Say in your message only what it is about.

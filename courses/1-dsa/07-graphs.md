@@ -1327,11 +1327,11 @@ class Groups:
     def __init__(self, n):
         self.up = list(range(n))
 
-    def head(self, one):
-        return one                   # follow self.up to the head, and shorten the way
+    def head(self, one):         # follow self.up to the head, and shorten the way
+        return 0  # placeholder: replace this line
 
     def join(self, a, b):
-        return False
+        return False  # placeholder: replace this line
 
 
 g = Groups(6)

@@ -109,7 +109,7 @@ How the scribes found it is not written on the tablet. One method often suggeste
 ```python start root.py
 def better(x):
     """A better guess at the root of 2, from the guess x."""
-    return x
+    return 0.0  # placeholder: replace this line
 
 
 def in_sixties(x, places=3):
@@ -157,7 +157,7 @@ This is a case of the method Newton wrote down three thousand years later, which
 ```python start cube.py on
 def better3(x):
     """A better guess at the cube root of 2."""
-    return x
+    return 0.0  # placeholder: replace this line
 
 
 x, steps = 1.0, 0

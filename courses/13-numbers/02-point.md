@@ -585,7 +585,7 @@ def number(bits):
 
 def next_up(bits):
     """The pattern after this one."""
-    return bits
+    return '0' * 32  # placeholder: replace this line
 
 
 for bits in (pattern(1.0), '0' + '01111111' + '1' * 23):
@@ -1078,7 +1078,7 @@ To see which that is, count in gaps. The gap here is 2, and 16 777 217 / 2 is 8 
 def on_grid(x, gap):
     """The multiple of gap nearest to x. Halfway, the one whose count of gaps is even.
     `int(8.5)` is 8: it drops what stands after the point."""
-    return x
+    return 0.0  # placeholder: replace this line
 
 
 for n in (16777216, 16777217, 16777218, 16777219, 16777220, 16777221):

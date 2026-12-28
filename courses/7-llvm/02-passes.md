@@ -347,7 +347,7 @@ def fold(lines):
 
 def optimise(lines, out):
     """Fold, then clean: the lines left, and what is given back (a name or a number)."""
-    return lines, out
+    return [], 0  # placeholder: replace this line
 
 
 lines, given = optimise([('%h', 'mul', 60, 60), ('%d', 'mul', '%h', 24), ('%u', 'add', '%n', 1),
@@ -802,7 +802,7 @@ Careful: `x / 4` is not `x >> 2` when x may be below 0. -7 / 4 is -1, and -7 >> 
 
 ```python start cheap.py
 def cheaper(op, a, b):
-    return (op, a, b)
+    return ('', '', 0)  # placeholder: replace this line
 
 
 for op, b in [('mul', 8), ('mul', 1), ('add', 0), ('mul', 0), ('mul', 7), ('sdiv', 4)]:

@@ -210,7 +210,7 @@ Inside `negate`, `bits` is the pattern it is given, and not the function of that
 ```python start negate.py on
 def negate(bits):
     """The pattern of minus the number, by flipping each bit and adding one."""
-    return bits
+    return '00000000'  # placeholder: replace this line
 
 
 for n in (5, 1, 127, 0, -128):
@@ -274,12 +274,12 @@ Models squeezed into 8 bits saturate. A weight that is clipped is a little wrong
 ```python start overflow.py
 def wrap(n, width=8):
     """What is left of n when only its low bits are kept, read as a signed number."""
-    return n
+    return 0  # placeholder: replace this line
 
 
 def saturate(n, width=8):
     """n, or the nearest number that fits."""
-    return n
+    return 0  # placeholder: replace this line
 
 
 for a, b in ((100, 27), (100, 28), (100, 100), (-100, -100)):

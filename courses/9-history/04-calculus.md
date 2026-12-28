@@ -212,7 +212,7 @@ def slope(f, x, h=1e-6):
 
 def step(f, x):
     """Where the tangent of f at x crosses 0."""
-    return x
+    return 0.0  # placeholder: replace this line
 
 
 f = lambda x: x ** 3 - 2 * x - 5     # the equation Newton showed it on

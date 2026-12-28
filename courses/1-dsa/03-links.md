@@ -378,7 +378,7 @@ The turning is what you just wrote, stopped after k. The new part is the join. A
 ```python start some.py on
 def reverse_first(first, k):
     """Turns round the first k nodes, and keeps the rest after them."""
-    return first
+    return None  # placeholder: replace this line
 
 
 print(to_list(reverse_first(chain(1, 2, 3, 4, 5), 3)))
@@ -473,7 +473,7 @@ def to_list(node):
 
 
 def merge(a, b):
-    return a
+    return None  # placeholder: replace this line
 
 
 print(to_list(merge(chain(1, 4, 6), chain(2, 3, 7, 8))))

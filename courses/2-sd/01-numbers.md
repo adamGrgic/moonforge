@@ -338,7 +338,7 @@ import random
 
 
 def law(service, busy):
-    return service
+    return 0  # placeholder: replace this line
 
 
 def simulate(service, busy, n=40_000):
@@ -347,7 +347,7 @@ def simulate(service, busy, n=40_000):
     # random.expovariate(1 / t) draws a time by chance: now short, now long, and t on average
     for _ in range(n):
         now += random.expovariate(busy / service)      # the next one arrives
-        begins = now                                   # or later...
+        begins = now                                   # placeholder: replace this line
         free = begins + random.expovariate(1 / service)
         total += free - now
     return total / n

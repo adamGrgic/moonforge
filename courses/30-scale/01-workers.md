@@ -391,12 +391,12 @@ A reduce-scatter and then an all-gather is an all-reduce. Each half is also used
 ```python start collectives.py
 def all_gather(pieces):
     """Worker i has pieces[i]. Each ends with all of them, joined in order."""
-    return pieces
+    return [[0, 0, 0, 0], [0, 0, 0, 0]]  # placeholder: replace this line
 
 
 def reduce_scatter(lists):
     """Worker i has lists[i], all as long. Each ends with its piece of their sum, place by place."""
-    return lists
+    return [[0, 0], [0, 0]]  # placeholder: replace this line
 
 
 def all_reduce(lists):

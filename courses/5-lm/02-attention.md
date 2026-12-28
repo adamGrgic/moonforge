@@ -305,11 +305,11 @@ After 32 layers with a window of 4096, how far back can the last place hear? Dec
 
 ```python start saves.py on
 def fits(n, w=None):
-    return n * n
+    return 0  # placeholder: replace this line
 
 
 def reach(layers, w):
-    return w
+    return 0  # placeholder: replace this line
 
 
 for n in range(0, 4097, 256):

@@ -493,7 +493,7 @@ def noise():
 # In here `noise` is the number that was handed over, and not the function above.
 # A way out with no `return` gives None, and `look` stops: None cannot be added to a number.
 def wild(noise, roll):
-    return noise
+    return 0.0  # placeholder: replace this line
 
 
 # One look at a thing, with noise that is now and then wild.

@@ -500,13 +500,13 @@ def dots(rows):
 
 def convolve(picture, kernel):
     """The kernel laid on every place where it fits: for each, the sum of weight times dot."""
-    return [[0]]
+    return [[0]]  # placeholder: replace this line
 
 
 def shrink(grid):
     """Half as wide and half as high: the mean of each 2 by 2, much as the network of 1998
     shrinks its maps. That of 1989 moved its windows two dots at a time."""
-    return grid
+    return [[0]]  # placeholder: replace this line
 
 
 for name, digit in [('seven', SEVEN), ('one', ONE)]:

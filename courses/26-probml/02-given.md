@@ -48,7 +48,7 @@ def count(text):
 
 # The same table, each row made into chances that add up to 1. `sum(row)` adds up a list.
 def hats(counts):
-    return counts
+    return [[0] * 5] * 5  # placeholder: replace this line
 
 
 # In f'{word:<4}' the word takes the room of four letters, so that the rows stand under each other.

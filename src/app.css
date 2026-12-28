@@ -713,6 +713,18 @@ html {
   min-height: 0;
 }
 
+/* The kit's writing box makes its height `auto` for a moment to measure its words, which is one line. A conversation over it that stood a
+   little above its end was thrown to its end at a Backspace. Sized by its words, `auto` is the height it has. Goes once moonglass measures without it. */
+.ask-write textarea {
+  field-sizing: content;
+}
+
+/* The moving sky is drawn in one pass with the page. On a graphics card a browser may show a whole canvas on a layer of its own, which
+   then moves out of step with the words over it: a tear as one types. moonglass does this itself from 0.412.0. */
+.mg-backdrop-layer {
+  filter: opacity(1);
+}
+
 /* An agent beside the person (ask/chat.tsx). */
 .ask {
   display: flex;
@@ -822,9 +834,14 @@ html {
   color: inherit;
 }
 
-/* The agent's line, and "connecting…" at its left end while one is on its way, where the kit's line says "working…". */
+/* The agent's line, and "connecting…" at its left end while one is on its way. */
 .ask-line {
   position: relative;
+}
+
+/* The kit's "working…" is left out: the line over the box (`.ask-at`) says who is at work, on what and for how long. */
+.ask-line .mg-agent-line-state {
+  display: none;
 }
 
 .ask-line.is-pressed .mg-popup:has([data-picker='agent']) {
@@ -1114,12 +1131,6 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   clip-path: inset(0 round 2px);
 }
 
-/* A notebook's code block has the room of three more lines under its last, as empty lines of its own box (notebook.ts, `roomed`),
-   numbered faintly: they are never part of the code. */
-.nb .mg-code-line:nth-last-child(-n + 3 of .mg-code-line) .mg-code-num {
-  color: var(--mg-faint);
-  opacity: 0.6;
-}
 .nb-words {
   position: relative;
 }
@@ -1897,6 +1908,29 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 
 .mf-output > * {
   flex: none;
+}
+
+/* What was printed, under a run's pictures: a box of its own with its name over it. */
+.mf-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--mg-line);
+  background: var(--mg-bg);
+}
+
+.mf-log > h3 {
+  margin: 0;
+  color: var(--mg-dim);
+  font-size: calc(12px * var(--mg-size));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mf-log > .cp-note {
+  margin: 0;
 }
 
 .mf-printed {

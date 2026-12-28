@@ -316,6 +316,22 @@ test('once followed it is merged as where it ships: what only they changed stays
   assert.equal(tree().markOf(tree().get('f-gg-a')!), 'update');
 });
 
+test('a line that stood in unsaid is replaced there by one that says so: what was right stays right, and who had written there is told of no update', () => {
+  const stood = 'def add(a, b):\n    return a\n\n\nprint(add(1, 2))\n';
+  const says = stood.replace('return a\n', 'return 0  # placeholder: replace this line\n');
+  const wrote = stood.replace('return a\n', 'return a + b\n');
+  const begun = (code: string) => py('gx').map((one) => ({ ...one, start: code, steps: one.steps.map((step) => ({ ...step, start: code })) }));
+  const files = ['gx-a', 'gx-a--s-two', 'gx-b', 'gx-b--s-two'];
+  const { kept, own, tree, update } = mine('gx', undefined, { version: begun(stood) });
+  update(begun(stood));
+  for (const id of files.slice(0, 2)) tree().write(id, wrote);
+  markRight(keptIn(kept, own.id), ...files);
+  update(begun(stood), begun(says));
+  assert.deepEqual(files.map((id) => tree().words(id)), [wrote, wrote, says, says], 'what they wrote stays, and a cell never written in has the new line');
+  assert.deepEqual([[...rightIn(keptIn(kept, own.id).read(RIGHT))], [...againOf(keptIn(kept, own.id))]], [files, []]);
+  assert.deepEqual([tree().update('gx-a'), tree().markOf(tree().get('f-gx-a')!)], [[], null]);
+});
+
 test('a lesson they deleted does not come back, none is added to a part of theirs, and one that ships no longer stays there', () => {
   for (const since of [false, true]) {
     const id = since ? 'gh1' : 'gh0';

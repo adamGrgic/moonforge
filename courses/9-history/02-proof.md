@@ -99,7 +99,7 @@ import math
 
 def double(outside, inside):
     """From the polygons of n sides about and in a circle of width 1, those of 2n sides."""
-    return outside, inside
+    return 0.0, 0.0  # placeholder: replace this line
 
 
 outside, inside, sides = 2 * math.sqrt(3), 3.0, 6

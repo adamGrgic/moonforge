@@ -260,7 +260,7 @@ Add up a few, each bending elsewhere, and you can draw any curve. Here are three
 
 ```python start bend.py
 def relu(x):
-    return x
+    return 0  # placeholder: replace this line
 
 
 WEIGHTS = [1, 0, 0]
@@ -487,7 +487,7 @@ import math
 
 
 def softmax(scores):
-    return scores
+    return [0, 0, 0]  # placeholder: replace this line
 
 
 for lead in range(0, 61):
