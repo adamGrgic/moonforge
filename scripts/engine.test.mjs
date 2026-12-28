@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dataLines } from '../src/hall/data.ts';
 import { largest } from '../src/hall/largest.ts';
-import { prepared } from '../src/program.ts';
+import { answerOf, prepared, timeSaid } from '../src/program.ts';
 import { carriedIn, carry, PROGRAM, tested } from './engine.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
@@ -563,6 +563,15 @@ test('the Mythwright the build carried starts on a folder and port of its own, r
           assert.equal(came.output.trim(), '400\n@checks\n@ok both sets are here\n@checked', JSON.stringify(came).slice(0, 2000));
           assert.match(broken.said(await outcomeOf(broken.text)).errors, /line 3, in <module>/);
         }
+        // One that is too slow is told so in our words, and after which check. What runs it says it in its own, which a newer one may change:
+        // then this fails, and TIME_OVER in src/program.ts is to know the new ones too.
+        const slow = { file: 'slow.py', tests: 'check("the first", lambda: f(1), 1)\ncheck("the second", lambda: f(2), 2)' };
+        const { text, said } = prepared('def f(n):\n    while n > 1:\n        pass\n    return n', slow, true);
+        const ended = said(await outcomeOf(text));
+        const late = timeSaid(ended);
+        assert.match(late.stopped, /^It ran longer than [\d.]+ seconds?\.$/, JSON.stringify(ended));
+        assert.equal(late.output.trim(), '@checks\n@ok the first', JSON.stringify(ended));
+        assert.match(answerOf(slow, late).says, /^It was stopped: it ran longer than [\d.]+ seconds?, after the check “the first”\. /);
       }
       await stop();
       const gone = await fetch(`http://127.0.0.1:${port}/api/me`).then(() => false, () => true);

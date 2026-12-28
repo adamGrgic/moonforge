@@ -75,9 +75,17 @@ export const GONE = 'The browser ended it, most likely for the memory it took.';
 export const GONE_TOO = 'The browser ended all that ran in the page, most likely for the memory one of them took.';
 /** Why a run was stopped where its time was over. With `isSilent`, what it ran in did not answer then either, which has two likely reasons. */
 export const lateSaid = (seconds: number, isSilent = false): string =>
-  `It ran longer than ${seconds} seconds${isSilent ? ', and what it ran in no longer answered: it may have taken more memory than the browser gives' : ''}.`;
+  `It ran longer than ${seconds} ${seconds === 1 ? 'second' : 'seconds'}${isSilent ? ', and what it ran in no longer answered: it may have taken more memory than the browser gives' : ''}.`;
+/** How what runs a program on the computer says that its time was over: with the seconds, and then in words for whoever set the limit. */
+const TIME_OVER = /^Stopped after (\d+(?:\.\d+)?) seconds?: that is the most\b/;
+/** What came of a run, with a time that was over said as the page says it (`lateSaid`), wherever it ran. A stop for any other reason keeps
+ *  the words it came with. */
+export function timeSaid(came: Came): Came {
+  const seconds = TIME_OVER.exec(came.stopped ?? '')?.[1];
+  return seconds === undefined ? came : { ...came, stopped: lateSaid(Number(seconds)) };
+}
 /** Why a run was stopped, as it goes on after `Stopped after 10.0 s.`: nothing where that says it all, by its time or by a hand. */
-export const stopSaid = ({ stopped }: Pick<Came, 'stopped'>): string => (!stopped || stopped === STOPPED || /^It ran longer than [\d.]+ seconds\.$/.test(stopped) ? '' : ` ${stopped}`);
+export const stopSaid = ({ stopped }: Pick<Came, 'stopped'>): string => (!stopped || stopped === STOPPED || /^It ran longer than [\d.]+ seconds?\.$/.test(stopped) ? '' : ` ${stopped}`);
 
 /** Where a program ran and what ran it, as the line over its output goes on: `, in the page, by …`. */
 export function placeSaid({ by, gpu, stood }: Pick<Came, 'by' | 'gpu' | 'stood'>): string {
@@ -331,7 +339,8 @@ export const stepsOf = (drawings: readonly Drawing[]): number => Math.max(0, ...
  *  One written with no wanted value wants True, and where it is not so says only "Not yet.": the learner wrote no True or False. Its
  *  default is an object of its own, so that a True written out is told apart and says what it gave, and no name is added.
  *  It speaks by Python's own `print`, as the marks do: what is called `print` may be the learner's, or be silent for a while, and a check
- *  nobody hears would be taken for none. */
+ *  nobody hears would be taken for none. Each line is handed over at once, as the two marks are: where nobody watches, Python keeps what it
+ *  prints until there is enough of it, and a program that is ended for its time would lose it, and with it how far its checks came. */
 const PYTHON = `
 def check(says, got, want=object()):
     named = want is not check.__defaults__[0]
@@ -340,9 +349,9 @@ def check(says, got, want=object()):
         got = got() if callable(got) else got
         near = isinstance(want, float) and abs(want) < float('inf') and isinstance(got, (int, float)) and abs(got - want) <= 1e-6 * max(1.0, abs(want))
     except Exception as wrong:
-        __import__("builtins").print(f"@no {says}: {type(wrong).__name__}: {wrong}".replace("\\n", " ")[:400])
+        __import__("builtins").print(f"@no {says}: {type(wrong).__name__}: {wrong}".replace("\\n", " ")[:400], flush=True)
         return
-    __import__("builtins").print((f"@ok {says}" if near or got == want else f"@no {says}. It gave {got!r}, and should give {want!r}" if named else f"@no {says}. Not yet.").replace("\\n", " ")[:400])
+    __import__("builtins").print((f"@ok {says}" if near or got == want else f"@no {says}. It gave {got!r}, and should give {want!r}" if named else f"@no {says}. Not yet.").replace("\\n", " ")[:400], flush=True)
 `;
 /** The same for a JavaScript lesson: check('what it says', () => f(1), 2). Numbers are held to a millionth where the one wanted is
  *  finite, also inside a list or an object; an endless one only by itself. It uses the language's own alone, so that it runs wherever
@@ -399,11 +408,11 @@ builtins.print = quiet(builtins.print, re.compile(r"${PICTURE}").match)
  *  and not right after the program: of a program that is not whole Python shows the line that comes next. It takes the place of an empty
  *  line, so the lines of the checks keep their numbers. Python's own `print` does it, for what the learner called `print` is theirs. */
 const CHECKS: Readonly<Record<string, string>> = {
-  py: `${PYTHON}__import__("builtins").print("@checks"); __import__("builtins").exec(${JSON.stringify(QUIET)}, {})`,
+  py: `${PYTHON}__import__("builtins").print("@checks", flush=True); __import__("builtins").exec(${JSON.stringify(QUIET)}, {})`,
   js: `${JAVASCRIPT}check.say = console.log.bind(console); check.say('@checks'); console.log = (...all) => { if (typeof all[0] !== 'string' || !/^${PICTURE}/.test(all[0])) check.say(...all); };`,
 };
 /** The line that says every check was looked at (`END`), after the last of them, by what the checks themselves speak by. */
-const CHECKED: Readonly<Record<string, string>> = { py: '__import__("builtins").print("@checked")\n', js: "check.say('@checked');\n" };
+const CHECKED: Readonly<Record<string, string>> = { py: '__import__("builtins").print("@checked", flush=True)\n', js: "check.say('@checked');\n" };
 /** What the tests of a lesson of the factory hand their counts over with, beside `check`: _result(bad=100, missed=12, good=300, stopped=31).
  *  It asks for `json` itself, for what the learner called `json` is theirs, and its own name is one a learner is not likely to use. What
  *  JSON cannot say is said in Python's words, so that a right answer never breaks on it. */
@@ -489,7 +498,7 @@ export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'> & Pa
   const after = last && `after the check “${last.says}”`;
   if (came.stopped) {
     const far = after ?? (isBegun ? 'in the first check' : null);
-    const said = came.stopped.replace(/^It\b/, 'it').replace(/^it ran longer than [\d.]+ seconds/, (time) => (far ? `${time}, ${far}` : time));
+    const said = came.stopped.replace(/^It\b/, 'it').replace(/^it ran longer than [\d.]+ seconds?/, (time) => (far ? `${time}, ${far}` : time));
     return no(`It was stopped: ${said} Is there a loop that never ends, or is it too slow for so much?`);
   }
   if (came.exit !== 0) return no(`It broke before it ended. ${why(came.errors)}`);
