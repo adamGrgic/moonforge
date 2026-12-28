@@ -106,7 +106,8 @@ it went in. A lesson still counts as done only once somebody who is learning has
 Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*` runs every lesson as it begins and
 with its answer, and warns of a name that strays from the convention, in a course or among the app's own lessons ([decision 0016](docs/decisions/0016-names-follow-one-convention.md),
 a guide since [0037](docs/decisions/0037-names-follow-a-guide-and-no-rule.md)) without failing for it. A lesson
-whose language is not on the machine is not run, and the check says how many those were.
+whose language is not on the machine is not run, and the check says how many those were. A lesson in WGSL is run there by a reader of the
+language (`scripts/wgsl.mjs`) and not on a graphics card, and the check says so. In the page, WGSL runs on the card alone.
 
 AI Fundamentals keeps changing, and what you change of it stays yours. When a newer version comes, a lesson only it changed is taken as it
 is, and one only you changed stays as you left it. One you both changed keeps yours, and says an update is available, with Compare,

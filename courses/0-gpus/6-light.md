@@ -846,6 +846,7 @@ vec3 colour(vec2 p) {
 at -0.525 -0.525 colour 0.15 0.2 0.4: The square at the corner `a` should be dark, as (0, 0) on the pattern is.
 at -0.375 -0.525 colour 1 0.9 0.7: The next square along should be light. Is `uv` mixed from all three corners' places, each by its share?
 at -0.525 -0.375 colour 1 0.9 0.7: The square above the corner `a` should be light too. Does `share.y` go with `ub` and `share.z` with `uc`?
+at -0.2625 -0.2625 colour 0.15 0.2 0.4: The third square along and up should be dark, as the corner `a` is. Is each corner's place taken by its own share, and none of the shares twice?
 at 0.225 0.375 colour 1 0.9 0.7: The board should go on across the second triangle, with no seam. Its corners have their own places, given in `colour`.
 at 0.375 0.375 colour 0.15 0.2 0.4: Every square should have its own colour: 8 across and 8 up.
 at -0.11 0.2 time 2 colour 1 0.9 0.7: After 2 seconds the square has turned, and the board should turn with it. Is `uv` worked out from the shares, and not from where the dot is on the screen?
@@ -864,6 +865,32 @@ vec3 painted(vec2 a, vec2 b, vec2 c, vec2 ua, vec2 ub, vec2 uc, vec2 p, vec3 sho
   if (to_a < 0.0 || to_b < 0.0 || to_c < 0.0) return shown;
   vec3 share = vec3(to_a, to_b, to_c) / (to_a + to_b + to_c);
   vec2 uv = share.x * ua + share.y * ub + share.z * uc;   // where on the pattern this dot is
+  float square = mod(floor(uv.x * 8.0) + floor(uv.y * 8.0), 2.0);
+  return mix(vec3(0.15, 0.2, 0.4), vec3(1.0, 0.9, 0.7), square);
+}
+
+vec3 colour(vec2 p) {
+  float s = sin(time * 0.4), c_ = cos(time * 0.4);
+  mat2 turn = mat2(c_, s, -s, c_);
+  vec2 a = turn * vec2(-0.6, -0.6), b = turn * vec2(0.6, -0.6), c = turn * vec2(-0.6, 0.6);
+  vec2 d = turn * vec2(0.6, 0.6);
+
+  vec3 shown = vec3(0.04, 0.05, 0.1);
+  shown = painted(a, b, c, vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(0.0, 1.0), p, shown);
+  shown = painted(b, d, c, vec2(1.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0), p, shown);
+  return shown;
+}
+```
+```glsl fails one-share-twice
+float edge(vec2 a, vec2 b, vec2 p) {
+  return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+}
+
+vec3 painted(vec2 a, vec2 b, vec2 c, vec2 ua, vec2 ub, vec2 uc, vec2 p, vec3 shown) {
+  float to_a = edge(b, c, p), to_b = edge(c, a, p), to_c = edge(a, b, p);
+  if (to_a < 0.0 || to_b < 0.0 || to_c < 0.0) return shown;
+  vec3 share = vec3(to_a, to_b, to_c) / (to_a + to_b + to_c);
+  vec2 uv = share.x * ua + share.x * ub + share.z * uc;
   float square = mod(floor(uv.x * 8.0) + floor(uv.y * 8.0), 2.0);
   return mix(vec3(0.15, 0.2, 0.4), vec3(1.0, 0.9, 0.7), square);
 }

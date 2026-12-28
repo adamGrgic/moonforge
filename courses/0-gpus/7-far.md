@@ -844,7 +844,7 @@ add --> mix[mix, for this row]:::4
 ```wgsl start mix.wgsl
 //! q = 1 0, 0 1, 1 1, 2 0, 0 2, 1 1
 //! k = 1 0, 0 1, 1 0, 0 1, 1 1, 0 0
-//! v = 0 10 20 30 40 50
+//! v = 60 10 20 30 40 50
 //! mix = 6 * 0
 //! run main 1 6
 //! bars mix
@@ -876,7 +876,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 ```
 ```expect
-mix: 0 7.31 10 11.19 25.29 26.41
+mix: 60 23.45 30 37.62 27.77 34.87
 ```
 ```done
 That is attention whole: fits, shares, and the mix of values. A real head does it with values of 64 numbers and rows of thousands, and the table is the same idea.
@@ -884,7 +884,7 @@ That is attention whole: fits, shares, and the mix of values. A real head does i
 ```wgsl answer
 //! q = 1 0, 0 1, 1 1, 2 0, 0 2, 1 1
 //! k = 1 0, 0 1, 1 0, 0 1, 1 1, 0 0
-//! v = 0 10 20 30 40 50
+//! v = 60 10 20 30 40 50
 //! mix = 6 * 0
 //! run main 1 6
 //! bars mix
@@ -919,6 +919,44 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   }
 }
 ```
+```wgsl fails without-the-first
+//! q = 1 0, 0 1, 1 1, 2 0, 0 2, 1 1
+//! k = 1 0, 0 1, 1 0, 0 1, 1 1, 0 0
+//! v = 60 10 20 30 40 50
+//! mix = 6 * 0
+//! run main 1 6
+//! bars mix
+//! show mix
+@group(0) @binding(0) var<storage, read> q: array<vec2f>;
+@group(0) @binding(1) var<storage, read> k: array<vec2f>;
+@group(0) @binding(2) var<storage, read> v: array<f32>;
+@group(0) @binding(3) var<storage, read_write> mix: array<f32>;
+var<workgroup> fits: array<f32, 6>;
+var<workgroup> table: array<f32, 6>;
+var<workgroup> parts: array<f32, 6>;
+fn hundredths(x: f32) -> f32 { return round(x * 100.0) / 100.0; }
+@compute @workgroup_size(6)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let row = id.y;
+  let column = id.x;
+  fits[column] = select(dot(q[row], k[column]), -1e30, column > row);
+  workgroupBarrier();
+  var top = fits[0];
+  for (var i = 1u; i < 6; i++) { top = max(top, fits[i]); }
+  table[column] = exp(fits[column] - top);
+  workgroupBarrier();
+  var sum = 0.0;
+  for (var i = 0u; i < 6; i++) { sum += table[i]; }
+  let share = table[column] / sum;
+  parts[column] = share * v[column];
+  workgroupBarrier();
+  if (column == 0) {
+    var total = 0.0;
+    for (var i = 1u; i < 6; i++) { total += parts[i]; }
+    mix[row] = hundredths(total);
+  }
+}
+```
 
 # It learns, right here
 Last of all, let your card learn by itself. 64 examples, one for each thread, of the line `y = 3x + 2`. The model `w` begins at 0 and 0.
@@ -937,7 +975,7 @@ Each round: every thread works out its error and its share of the slopes. The gr
 //! found = 2 * 0
 //! run main 1 times 400
 //! bars w every 10
-//! show found
+//! show found every 50
 
 @group(0) @binding(0) var<storage, read> x: array<f32>;
 @group(0) @binding(1) var<storage, read_write> w: array<f32>;
@@ -964,6 +1002,13 @@ fn main(@builtin(local_invocation_index) i: u32) {
 }
 ```
 ```expect
+found: 2.93 2.03
+found: 3 2
+found: 3 2
+found: 3 2
+found: 3 2
+found: 3 2
+found: 3 2
 found: 3 2
 ```
 ```done
@@ -975,7 +1020,7 @@ You began with one blue dot. Now your card finds a rule by itself, and you know 
 //! found = 2 * 0
 //! run main 1 times 400
 //! bars w every 10
-//! show found
+//! show found every 50
 @group(0) @binding(0) var<storage, read> x: array<f32>;
 @group(0) @binding(1) var<storage, read_write> w: array<f32>;
 @group(0) @binding(2) var<storage, read_write> found: array<f32>;
@@ -985,6 +1030,35 @@ fn main(@builtin(local_invocation_index) i: u32) {
   let y = 3.0 * x[i] + 2.0;
   let error = w[0] * x[i] + w[1] - y;
   table[i] = vec2f(2.0 * error * x[i], 2.0 * error);
+  workgroupBarrier();
+  for (var half = 32u; half > 0; half /= 2) {
+    if (i < half) { table[i] += table[i + half]; }
+    workgroupBarrier();
+  }
+  if (i == 0) {
+    w[0] -= 0.5 * table[0].x / 64.0;
+    w[1] -= 0.5 * table[0].y / 64.0;
+    found[0] = round(w[0] * 100.0) / 100.0;
+    found[1] = round(w[1] * 100.0) / 100.0;
+  }
+}
+```
+```wgsl fails half-a-slope
+//! x = 64 random
+//! w = 2 * 0
+//! found = 2 * 0
+//! run main 1 times 400
+//! bars w every 10
+//! show found every 50
+@group(0) @binding(0) var<storage, read> x: array<f32>;
+@group(0) @binding(1) var<storage, read_write> w: array<f32>;
+@group(0) @binding(2) var<storage, read_write> found: array<f32>;
+var<workgroup> table: array<vec2f, 64>;
+@compute @workgroup_size(64)
+fn main(@builtin(local_invocation_index) i: u32) {
+  let y = 3.0 * x[i] + 2.0;
+  let error = w[0] * x[i] + w[1] - y;
+  table[i] = vec2f(error * x[i], 2.0 * error);
   workgroupBarrier();
   for (var half = 32u; half > 0; half /= 2) {
     if (i < half) { table[i] += table[i + half]; }

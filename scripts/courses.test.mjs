@@ -661,6 +661,49 @@ vec3 colour(vec2 p) {
   assert.deepEqual(await shaderWrong({ file: 'look.glsl', start: 'vec3 colour(vec2 p) { return vec3(p, 0.0); }' }), [], 'one with no check need only compile');
 });
 
+test('a wrong answer that a lesson of a shader names must be drawn, and be refused', async () => {
+  const of = (light) => `vec3 colour(vec2 p) {\n  return vec3(${light});\n}`;
+  const one = { file: 'light.glsl', start: of('0.0'), expect: ['at 0.5 0 lit'], answer: of('p.x > 0.0 ? 1.0 : 0.0') };
+  const failing = (name, light) => shaderWrong({ ...one, fails: [{ name, code: of(light) }] });
+  assert.deepEqual(await failing('the-left', 'p.x < 0.0 ? 1.0 : 0.0'), []);
+  assert.deepEqual(await failing('all-of-it', '1.0'), ['"all-of-it" is right, and must fail']);
+  assert.match((await failing('broken', 'nothing'))[0], /^"broken" must be drawn and not be right, and it breaks: /);
+});
+
+test('a lesson in WGSL is run by a reader as it begins, with its answer and with the wrong ones it names, and the check says it was no card', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'wgsl-'));
+  const small = (body) => `//! run main 4\n//! show out\n//! out = 4 * 0\n@group(0) @binding(0) var<storage, read_write> out: array<u32, 4>;\n@compute @workgroup_size(1)\nfn main(@builtin(global_invocation_id) id: vec3u) {\n${body}\n}`;
+  const block = (head, body) => `\`\`\`${head}\n${body}\n\`\`\`\n`;
+  const checked = (expect, answer, fails) => {
+    const programs = [block('wgsl start small.wgsl', small('')), block('expect', expect), block('wgsl answer', small(answer)), fails ? block('wgsl fails doubled', small(fails)) : ''];
+    writeFileSync(join(folder, '1.md'), `workspace: w | W\nproject: w1 | 1 · One\n\n# Small\nWords.\n\n> **Try it.** Write it.\n\n${programs.join('')}`);
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', folder], { encoding: 'utf8' });
+    return { status, said: stdout + stderr };
+  };
+  try {
+    const [squares, doubled] = ['  out[id.x] = id.x * id.x;', '  out[id.x] = id.x * 2u;'];
+    const right = checked('out: 0 1 4 9', squares, doubled);
+    assert.equal(right.status, 0, right.said);
+    assert.match(right.said, /^The WGSL was run by a reader of it .*, and not on a card: 1 programs, 1 of them with an answer to hold\.$/m);
+    assert.doesNotMatch(right.said, /not run/);
+
+    const weak = checked('out: 0 1 4 9', squares, `${squares} // and as it should be`);
+    assert.equal(weak.status, 1);
+    assert.match(weak.said, /"doubled" is right, and must fail/);
+
+    const leans = checked('out: 3 0 0 0', '  out[0] = id.x;');
+    assert.equal(leans.status, 1, 'the thread that comes last leaves its number, and no card says which that is');
+    assert.match(leans.said, /its answer is not right: .*order/);
+
+    const more = checked('out: 0 1 1 1', '  out[id.x] = u32(sign(f32(id.x)));');
+    assert.equal(more.status, 0, more.said);
+    assert.match(more.said, /^not run here: .*line 7/m);
+    assert.match(more.said, /, 1 in WGSL not run: more than its reader takes/);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test('a figure is packed whole from the course’s folder, a missing one or a diagram or simulation that cannot play is wrong, and none of them is among the words', () => {
   const at = mkdtempSync(join(tmpdir(), 'figures-'));
   try {

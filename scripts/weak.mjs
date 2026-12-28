@@ -1,4 +1,5 @@
-// How many slightly wrong answers the checks of the lessons in Python call right: courses.mjs weak <folder…> [--only words] runs it.
+// How many slightly wrong answers the checks of the lessons in Python and in WGSL call right:
+// courses.mjs weak <folder…> [--only words] [--most n] runs it.
 //
 // It takes the answer of each program that has tests or expect, changes one place in it as a person might get it wrong, and judges that just
 // as an answer is judged. It is a measure and not a test: what it finds may well mean the same as the answer, which is for a reader to say,
@@ -17,12 +18,21 @@
 //
 // Not tried, for they are sure to mean the same or to break: the arguments of min and max the other way round, those of isinstance, and - for
 // + beside a string.
+//
+// In WGSL the kinds are the same, with && and || for and and or, but for `not`, and with these besides:
+//   number    the numbers in a line that begins with //! too, and any number with a point: a whole one off, or half as much again
+//   equal     == for !=, and the other way round
+//   seat      .x for .y, and the other way round
+//   name      a list for another of the same type, and a name made in a function for the one made before it
+// A statement left out leaves nothing in its place, and none that makes a name is, for without it nothing runs. A program in WGSL is judged
+// as the check judges it, by both the ways the reader runs it (scripts/wgsl.mjs); a change the reader cannot run is counted apart.
 
 import { createHash } from 'node:crypto';
 import { dataLines } from '../src/hall/data.ts';
 import { answerOf, prepared } from '../src/program.ts';
+import { eitherWay } from './wgsl.mjs';
 
-/** The most changes tried for a program, and how many are run at once: this machine is not ours alone. */
+/** The most changes tried for a program where --most does not say, and how many are run at once: this machine is not ours alone. */
 const MOST = 6;
 const AT_ONCE = 2;
 
@@ -169,43 +179,124 @@ function allChanges(start, answer, pick) {
   return found;
 }
 
-/** The changes that are tried of a program: at most six, one of each kind in turn, always the same for the same id and the same texts. */
-export function changesOf({ id, start, answer }) {
+const WGSL = /(?<told>\/\/![^\n]*)|(?<remark>\/\/[^\n]*)|(?<number>(?:\d+\.\d*|\.\d+|\d+)(?:e[-+]?\d+)?[iuf]?)|(?<name>[\p{L}_][\p{L}\p{N}_]*)|(?<sign><<=|>>=|\+\+|--|->|[-+*/%&|^=!<>]=|&&|\|\||<<|>>|[^\s])/giu;
+const WGSL_SWAPS = {
+  bound: SWAPS.bound,
+  sign: SWAPS.sign,
+  logic: { '&&': '||', '||': '&&' },
+  equal: { '==': '!=', '!=': '==' },
+  least: { ...SWAPS.least, atomicMin: 'atomicMax', atomicMax: 'atomicMin' },
+};
+const WGSL_STAND = new Set('@ { } ; const else fn for if let var while'.split(' '));
+/** The same as `allChanges`, of an answer in WGSL. */
+function allChangesInWgsl(start, answer, pick) {
+  const bare = (line) => (line.trim().startsWith('//!') ? line : line.replace(/\/\/.*$/, '')).trim();
+  const had = new Set(start.split('\n').map(bare));
+  const lines = answer.split('\n');
+  const isOwn = lines.map((line) => bare(line) !== '' && !had.has(bare(line)));
+  const lineAt = (at) => answer.slice(0, at).split('\n').length - 1;
+  const [code, found] = [[], []];
+  const change = (kind, at, end, put) => {
+    const line = lineAt(at);
+    const text = answer.slice(0, at) + put + answer.slice(end);
+    found.push({ kind, at, line: line + 1, code: text, before: lines[line].trim(), after: text.split('\n')[line].trim() || '(left out)' });
+  };
+  const number = (text, at) => {
+    const [, digits, ends] = /^(.*?)([iuf]?)$/i.exec(text);
+    const n = Number(digits);
+    const near = n === 0 ? 1 : n === 1 ? pick(`${at} one`, 2) * 2 : n + (pick(`${at} off`, 2) ? 1 : -1);
+    const put = Number.isInteger(n) && near !== n ? (/[.e]/i.test(digits) ? near.toFixed(1) : String(near)) : String(Number((n * 1.5).toPrecision(6)));
+    change('number', at, at + text.length, put + ends);
+  };
+  let depth = 0;
+  for (const { 0: text, index: at, groups } of answer.matchAll(WGSL)) {
+    if (groups.remark) continue;
+    if (groups.told) {
+      // The numbers of such a line, but for one that is a part of a name.
+      if (isOwn[lineAt(at)]) for (const one of text.matchAll(/(?<![\w.])\d+(?:\.\d+)?(?![\w])/g)) number(one[0], at + one.index);
+      continue;
+    }
+    if (/^[)\]]$/.test(text)) depth -= 1;
+    code.push({ kind: groups.number ? 'number' : groups.name ? 'name' : 'sign', text, at, end: at + text.length, depth, own: isOwn[lineAt(at)] });
+    if (/^[([]$/.test(text)) depth += 1;
+  }
+  const lists = [...answer.matchAll(/\bvar\s*<[^>]*>\s*(\w+)\s*:\s*([^;]+);/g)].map(([, name, type]) => ({ name, type }));
+  const locals = [...new Set(code.flatMap(({ text }, i) => (/^(?:let|var)$/.test(text) && code[i + 1]?.kind === 'name' ? [code[i + 1].text] : [])))];
+  code.forEach((one, i) => {
+    if (!one.own) return;
+    const [before, after] = [code[i - 1], code[i + 1]];
+    if (one.kind === 'name' && !/^(?:\.|@|let|var|const|fn|>)$/.test(before?.text ?? '')) {
+      const list = lists.find(({ name }) => name === one.text);
+      for (const { name, type } of lists) if (list && name !== list.name && type === list.type) change('name', one.at, one.end, name);
+      const at = locals.indexOf(one.text);
+      if (at >= 0 && locals.length > 1) change('name', one.at, one.end, locals.at(at - 1));
+    }
+    if (!one.depth && /^[;{}]$/.test(before?.text ?? '') && !WGSL_STAND.has(one.text)) {
+      const last = code.find((each, j) => j > i && !each.depth && each.text === ';');
+      if (last?.own && lineAt(last.at) === lineAt(one.at)) change('left out', one.at, last.end, '');
+    }
+    const isAfterValue = before && (before.kind === 'sign' ? /^[)\]]$/.test(before.text) : before.text !== 'return');
+    if (one.kind === 'number') return number(one.text, one.at);
+    for (const [kind, swaps] of Object.entries(WGSL_SWAPS)) if (Object.hasOwn(swaps, one.text) && (kind !== 'sign' || isAfterValue || one.text === '-')) change(kind, one.at, one.end, swaps[one.text]);
+    if (before?.text === '.' && /^[xy]$/.test(one.text)) change('seat', one.at, one.end, one.text === 'x' ? 'y' : 'x');
+    if (one.text !== '(' || before?.kind !== 'name' || code[i - 2]?.text === 'fn' || code[i - 2]?.text === '@' || EITHER_WAY.has(before.text) || before.text === 'dot' || after?.text === ')') return;
+    const all = [[]];
+    for (const each of code.slice(i + 1)) {
+      if (each.depth === one.depth && each.text === ')') break;
+      if (each.depth === one.depth + 1 && each.text === ',') all.push([]);
+      else all.at(-1).push(each);
+    }
+    const textOf = (each) => answer.slice(each[0].at, each.at(-1).end);
+    all.slice(1).forEach((other, j) => {
+      const first = all[j];
+      if (!first.length || !other.length || lineAt(first[0].at) !== lineAt(other.at(-1).at) || textOf(first) === textOf(other)) return;
+      change('order', first[0].at, other.at(-1).end, textOf(other) + answer.slice(first.at(-1).end, other[0].at) + textOf(first));
+    });
+  });
+  return found;
+}
+
+/** The changes that are tried of a program: at most six, or as many as `most` says, one of each kind in turn, always the same for the same
+ *  id and the same texts. */
+export function changesOf({ id, start, answer, file = 'main.py' }, most = MOST) {
   const number = (words) => createHash('sha256').update(`${id} ${words}`).digest().readUInt32BE();
   const kinds = new Map();
-  for (const one of allChanges(start, answer, (words, below) => number(words) % below)) kinds.set(one.kind, [...(kinds.get(one.kind) ?? []), one]);
+  for (const one of (file.endsWith('.wgsl') ? allChangesInWgsl : allChanges)(start, answer, (words, below) => number(words) % below)) kinds.set(one.kind, [...(kinds.get(one.kind) ?? []), one]);
   const inTurn = (all, wordsOf) => [...all].sort((one, other) => number(wordsOf(one)) - number(wordsOf(other)));
   const left = inTurn(kinds.keys(), (kind) => kind).map((kind) => inTurn(kinds.get(kind), ({ at }) => `${kind} ${at}`));
   const chosen = [];
-  while (chosen.length < MOST && left.some((all) => all.length)) for (const all of left) if (all.length && chosen.length < MOST) chosen.push(all.shift());
+  while (chosen.length < most && left.some((all) => all.length)) for (const all of left) if (all.length && chosen.length < most) chosen.push(all.shift());
   return chosen.sort((one, other) => one.at - other.at);
 }
 
-/** Tries the changes of every program in Python of these parts, and says which were called right, course by course. `ran` runs a file's text
+/** Tries the changes of every program in Python or WGSL of these parts, and says which were called right, course by course. `ran` runs a file's text
  *  as the check of the courses does, and `factoriesOf` gives the factories a lesson of the factory is tried in: a change is called right
  *  where it is in each. */
-export async function weak(parts, only, { ran, factoriesOf, say = console.log }) {
+export async function weak(parts, only, { ran, factoriesOf, most, say = console.log }) {
   const began = performance.now();
   const courses = new Map();
   for (const { file, workspace, part } of parts) {
     if (!courses.has(workspace.id)) courses.set(workspace.id, { ...workspace, programs: [] });
     for (const lesson of part.lessons.filter((one) => !only || one.id.includes(only))) {
       const given = lesson.hall ? factoriesOf(file).factories.map(({ file: made }) => dataLines(made, lesson.hall)) : [null];
-      for (const one of [lesson, ...lesson.steps]) if (/\.py$/.test(one.file) && (one.tests || one.expect) && one.answer && given.length) courses.get(workspace.id).programs.push({ one, given });
+      for (const one of [lesson, ...lesson.steps]) if (/\.(?:py|wgsl)$/.test(one.file) && (one.tests || one.expect) && one.answer && given.length) courses.get(workspace.id).programs.push({ one, given });
     }
   }
+  let beyond = 0;
   const isRight = async ({ one, given }, code) => {
     for (const each of given) {
       const ready = prepared(code, one, true, each);
       const { text, said } = ready.there ?? ready;
-      if (!answerOf(one, said(await ran(one.file, text))).right) return false;
+      const came = said(await ran(one.file, text));
+      if (came.beyond) beyond += 1;
+      if (!eitherWay((way) => answerOf(one, way), came).right) return false;
     }
     return true;
   };
   const counts = [];
   for (const { id, name, programs } of courses.values()) {
     if (!programs.length) continue;
-    const tries = programs.flatMap((program) => changesOf(program.one).map((change) => ({ program, change, right: false })));
+    const tries = programs.flatMap((program) => changesOf(program.one, most).map((change) => ({ program, change, right: false })));
     let waiting = 0;
     const next = async () => {
       while (waiting < tries.length) {
@@ -222,5 +313,6 @@ export async function weak(parts, only, { ran, factoriesOf, say = console.log })
   for (const one of counts) say(said(one));
   const sum = (key) => counts.reduce((all, one) => all + one[key], 0);
   say(said({ says: 'All', programs: sum('programs'), tried: sum('tried'), right: sum('right') }));
+  if (beyond) say(`${beyond} of the changes in WGSL are more than its reader takes, and were not run.`);
   say(`It took ${((performance.now() - began) / 1000).toFixed(1)} s, ${AT_ONCE} at a time.`);
 }

@@ -216,7 +216,14 @@ All of these marks go with a lesson that is moved to another part, as its opened
 a `colour r g b`, `above` or `below` a brightness, or `brighter than` or `darker than` another place, and `time 2` looks two seconds on.
 The words after `:` are said where the place is not so. The app draws the picture at each time named and holds it to those places
 (`src/course/looked.ts`). The course check reads the shader as GLSL ES 3.00 does (`scripts/glsl.mjs`), refuses what a compiler would,
-and draws the places with JavaScript's numbers. So the start must be refused, the answer must pass, and a step may go `on`.
+and draws the places with JavaScript's numbers. So the start must be refused, the answer must pass, a wrong answer the lesson names in
+`glsl fails` must be refused, and a step may go `on`.
+
+**WGSL in the course check.** The page runs WGSL on the graphics card. The course check has no card, so it runs the lessons in WGSL with a
+reader of its own (`scripts/wgsl.mjs`), which knows the part of the language the lessons use. What a card would refuse is wrong, by its
+line. What is only more than the reader takes is counted as not run, with the reason. Each program is run twice, with its threads first to
+last and last to first, and an answer is right only where it is right both ways: one that differs leans on what no card promises. Two
+threads that come between each other's reading and writing are not shown, and the last digit of `exp` may differ on a card.
 
 **Examples, and text cells in a row.** `python example walk.py` is a program the learner runs and nobody judges: it has no `tests`,
 `expect`, `done`, `hint` or `answer`, and the course check holds it to running without an error. It may stand anywhere, the first cell too.

@@ -668,6 +668,7 @@ A comparison gives one bit. `zext i1 %bit to i32` widens it to a whole number, 0
 ```ll start over.ll on
 ; run over([3, 9, 4, 7], 4, 5)
 ; run over([1, 2, 3], 3, 10)
+; run over([5, 8, 5, 2], 4, 5)
 
 define i32 @over(ptr %list, i32 %n, i32 %limit) {
 entry:
@@ -677,6 +678,7 @@ entry:
 ```expect
 over([3, 9, 4, 7], 4, 5) = 2
 over([1, 2, 3], 3, 10) = 0
+over([5, 8, 5, 2], 4, 5) = 1
 ```
 ```done
 A bit made a number and added: the commonest trick of fast loops, here written out by hand.
@@ -706,6 +708,7 @@ done:
 
 ; run over([3, 9, 4, 7], 4, 5)
 ; run over([1, 2, 3], 3, 10)
+; run over([5, 8, 5, 2], 4, 5)
 
 define i32 @over(ptr %list, i32 %n, i32 %limit) {
 entry:
@@ -716,6 +719,29 @@ loop:
   %at = getelementptr i32, ptr %list, i32 %k
   %one = load i32, ptr %at
   %above = icmp sgt i32 %one, %limit
+  %bit = zext i1 %above to i32
+  %counted = add i32 %count, %bit
+  %next = add i32 %k, 1
+  %more = icmp slt i32 %next, %n
+  br i1 %more, label %loop, label %done
+done:
+  ret i32 %counted
+}
+```
+```ll fails counts-equal-ones
+; run over([3, 9, 4, 7], 4, 5)
+; run over([1, 2, 3], 3, 10)
+; run over([5, 8, 5, 2], 4, 5)
+
+define i32 @over(ptr %list, i32 %n, i32 %limit) {
+entry:
+  br label %loop
+loop:
+  %k = phi i32 [ 0, %entry ], [ %next, %loop ]
+  %count = phi i32 [ 0, %entry ], [ %counted, %loop ]
+  %at = getelementptr i32, ptr %list, i32 %k
+  %one = load i32, ptr %at
+  %above = icmp sge i32 %one, %limit
   %bit = zext i1 %above to i32
   %counted = add i32 %count, %bit
   %next = add i32 %k, 1
