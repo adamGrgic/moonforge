@@ -9,7 +9,7 @@ import type { DoingStep } from '../../../moonglass/src/core/doing.ts';
 import type { Message, MessageSource } from '../../../moonglass/src/core/messages.ts';
 import type { Stands } from '../../../moonglass/src/core/stands.ts';
 import type { Door } from './connecting.ts';
-import { call, follow, Refused } from './link.ts';
+import { call, follow, PAGE, PANEL, Refused } from './link.ts';
 import type { Arrived, Heard, Said } from './link.ts';
 import type { How } from './standing.ts';
 import { howOf, TAKEN_UP_WITHIN, UNREACHED } from './standing.ts';
@@ -85,7 +85,28 @@ export interface AskedApp {
   makes?: string;
   /** Whether the person asked for what changes their work to be put to them first; else it is done at once, and can be undone. */
   asks?: () => boolean;
+  /** Whether the person is in this window, and not in another or elsewhere: as the browser says it, where the app does not. */
+  inFront?: () => boolean;
 }
+
+// However many windows hear an act, in one browser or in several, one does it (decision 0044). Each asks the server for it, which gives it
+// to the first that asks. The one the act is for asks at once; the others wait, in thousandths of a second, and then ask for what may have
+// been left by one that is gone. A panel in a window of its own asks after any whole window has.
+export const OTHERS_WAIT = 2000;
+export const PANEL_WAITS = 5000;
+/** The same for a panel where the server knows of no whole window. */
+export const PANEL_WAITS_ALONE = 500;
+/** How long a window leaves the agent's screen to the one that does an act, so that what came of it is read there. */
+export const LEFT_FOR = 10_000;
+/** How often a window asks for an act where the server does not answer, a second apart. */
+const MOST_ASKED = 10;
+
+/** A window of the app: its page, and whether it is one panel alone. */
+export interface OneWindow {
+  page: string;
+  isPanel: boolean;
+}
+const after = (ms: number) => new Promise<void>((then) => setTimeout(then, ms));
 
 export interface Program {
   name: string;
@@ -253,6 +274,13 @@ export class Helper {
   private written = '';
   private writing: Promise<unknown> = Promise.resolve();
   private later: ReturnType<typeof setTimeout> | undefined;
+  /** Whether its screen is shown to the agent in place of another window's: as it opens, as it is asked in, and as it did an act. Else
+   *  only the one the person is in takes another's place. */
+  private takesOver = true;
+  /** Until when it leaves the screen to the window that does an act. */
+  private leaves = 0;
+  /** The acts it heard, each asked for in its turn. */
+  private turns: Promise<unknown> = Promise.resolve();
   private here: Arrived['how'] = 'none';
   private begun = false;
   /** Whether what went wrong is that it was not reached. */
@@ -264,9 +292,11 @@ export class Helper {
   private shown = 0;
   private readonly heard = new Set<() => void>();
   readonly app: AskedApp;
+  private readonly window: OneWindow;
 
-  constructor(app: AskedApp) {
+  constructor(app: AskedApp, window: OneWindow = { page: PAGE, isPanel: PANEL }) {
     this.app = app;
+    this.window = window;
   }
 
   listen = (heard: () => void): (() => void) => {
@@ -323,6 +353,8 @@ export class Helper {
       () => {
         follow(this.hear, () => void this.read().catch(() => {}));
         this.app.listen(() => this.look());
+        // Its screen may have waited behind that of a window the person has left.
+        globalThis.addEventListener?.('focus', () => this.look());
       },
       () => (this.begun = false),
     );
@@ -427,7 +459,7 @@ export class Helper {
   private async bring(program: string): Promise<void> {
     const project = this.app.project();
     const looked = await call<Looked>('POST', this.at('/connect'), { program, told: told(this.app, false) });
-    [this.steps, this.began, this.written, this.trouble] = [[], null, '', null];
+    [this.steps, this.began, this.written, this.takesOver, this.trouble] = [[], null, '', true, null];
     // Whatever was asked for until now may say who answered before.
     if (project === this.app.project()) this.show(looked, project, ++this.looks);
     else await this.read();
@@ -517,6 +549,7 @@ export class Helper {
     try {
       await this.switching;
       clearTimeout(this.later);
+      this.takesOver = true;
       await this.write();
       this.app.talks?.(this.app.project());
       await call('POST', this.at('/say'), text);
@@ -537,22 +570,33 @@ export class Helper {
   private look(): void {
     if (!this.on) return;
     clearTimeout(this.later);
-    this.later = setTimeout(() => void this.write().catch(() => {}), 300);
+    this.later = setTimeout(() => void this.write().catch(() => {}), Math.max(300, this.leaves - Date.now()));
   }
 
+  /** Writes its screen where it changed, and also where it did not as it takes the place of another window's. */
   private write(): Promise<unknown> {
     const content = this.screen();
-    if (content === this.written || !this.on) return this.writing;
-    this.written = content;
+    if ((content === this.written && !this.takesOver) || !this.on) return this.writing;
+    const takes = this.takesOver || (this.app.inFront?.() ?? globalThis.document?.hasFocus() ?? false);
+    [this.written, this.takesOver] = [content, false];
     const to = this.at('/screen');
     // One after another, so that the last to be written is the last that stands.
     return (this.writing = this.writing
       .catch(() => {})
-      .then(() => call('PUT', to, content))
+      .then(() => call<{ shown?: boolean }>('PUT', to, content, { ...this.isFrom, ...(takes ? {} : { 'x-yields': '1' }) }))
+      .then((said) => {
+        // Another window's was shown since this one's: it stands, and this one's is written once the person is here again.
+        if (said.shown === false) this.written = '';
+      })
       .catch((error) => {
-        this.written = '';
+        [this.written, this.takesOver] = ['', this.takesOver || takes];
         throw error;
       }));
+  }
+
+  /** Says which window asks. */
+  private get isFrom(): Record<string, string> {
+    return { 'x-page': this.window.page, ...(this.window.isPanel ? { 'x-panel': '1' } : {}) };
   }
 
   private add(one: Said): void {
@@ -566,7 +610,10 @@ export class Helper {
     // An act is done in the project whose screen it was last shown, also where that is no longer the one open.
     if (one.kind === 'act' && one.given.act !== 'doing') {
       this.sign();
-      this.act(one.given, one.in || this.app.project());
+      const project = one.in || this.app.project();
+      // A server that does not say which window has it done by each that hears it.
+      if (one.id === undefined) this.act(one.given, project);
+      else this.inTurn(one.id, one.page ?? '', () => this.act(one.given, project));
       return this.tell();
     }
     if (one.in && one.in !== this.app.project()) return;
@@ -609,6 +656,43 @@ export class Helper {
     else this.steps = [];
   }
 
+  /** Asks for an act that is `page`'s to do, after those heard before it, and does it where it is given to this window. */
+  private inTurn(id: string, page: string, does: () => void): void {
+    const { isPanel, page: own } = this.window;
+    const isFirst = !isPanel && (page === own || !page);
+    const from = Date.now() + (isFirst ? 0 : !isPanel ? OTHERS_WAIT : page ? PANEL_WAITS : PANEL_WAITS_ALONE);
+    if (!isFirst) this.standBack();
+    this.turns = this.turns
+      .then(async () => {
+        const left = from - Date.now();
+        if (left > 0) await after(left);
+        if (await this.isGiven(id)) return does();
+        // What this window did itself is not the last that was done.
+        this.outcome = '';
+        if (isFirst) this.standBack();
+        this.tell();
+      })
+      .catch(() => {});
+  }
+
+  /** Whether the server gives an act to this window. An answer that was lost is asked for again, and is the same. */
+  private async isGiven(id: string): Promise<boolean> {
+    for (let asked = 1; ; asked += 1) {
+      try {
+        return (await call<{ yours: boolean }>('POST', '/ask/act', id, this.isFrom)).yours;
+      } catch (error) {
+        if (!(error instanceof Refused) || error.status !== 0 || asked === MOST_ASKED) return false;
+      }
+      await after(1000);
+    }
+  }
+
+  /** Another window does an act: the agent reads there what came of it, and what changes here by it is shown later. */
+  private standBack(): void {
+    this.leaves = Date.now() + LEFT_FOR;
+    this.look();
+  }
+
   private act(data: Readonly<Record<string, unknown>>, project: string): void {
     const { said, later } = doAct(this.app.acts, data, { project, open: project === this.app.project() });
     this.told(project, said);
@@ -617,6 +701,7 @@ export class Helper {
   /** What came of it, in the one screen the agent reads: of the project it was done in, where that is no longer the one open. */
   private told(project: string, words: string): void {
     this.outcome = project === this.app.project() ? words : `In the project you were shown before this one: ${words}`;
+    [this.takesOver, this.leaves] = [true, 0];
     this.look();
     this.tell();
   }

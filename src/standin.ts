@@ -1,5 +1,6 @@
-// What the tests of what is kept play the app against, and nothing of the app: its server, as far as what is kept and the news of it, and
-// a browser's shared workers and locks, which run the worker's real file (ask/newsworker.js).
+// What the tests of what is kept, and of what the agent does, play the app against, and nothing of the app: its server, as far as what is
+// kept, the news of it, the screen the agent is shown and which window does an act (server/src/windows.rs); and a browser's shared
+// workers and locks, which run the worker's real file (ask/newsworker.js).
 
 import { readFileSync } from 'node:fs';
 import { revisionOf } from './revision.ts';
@@ -184,6 +185,10 @@ export interface Served extends Around {
   writes: (key: string, value: string) => void;
   /** Something is told by the agent. */
   tells: (said: object) => void;
+  /** The agent asks for an act, as `mw emit` does: told to all with the chat, with the window it is for. An `older` server names none. */
+  acts: (given: Record<string, unknown>, older?: boolean) => void;
+  /** The screens the agent was shown, one after another: the last is what it reads. */
+  screens: { page: string; text: string }[];
   /** The browser of the windows, where one worker holds their news. */
   browser: Browser;
 }
@@ -250,10 +255,35 @@ export function served(begun: Record<string, string> = {}, by: By = 'its own str
     if (waits) waits.push(tells);
     else if (!deaf) void tick().then(tells);
   };
+  const tells = (said: object) => hearing('/api/ask/events').forEach((one) => one.onmessage?.({ data: JSON.stringify(said) }));
+  /** The windows, as the server knows them (server/src/windows.rs): whose screen it shows, and which does what the agent asks. */
+  const screens: { page: string; text: string }[] = [];
+  const now = { project: '', by: '', whole: '', acts: new Map<string, string | null>() };
+  const ofChat = (path: string, page: string, isPanel: boolean, yields: boolean, body: string): object => {
+    const [what, project = ''] = path.slice('/api/ask'.length).split('?in=');
+    if (what === '/screen') {
+      if (yields && now.by && now.by !== page) return { shown: false };
+      Object.assign(now, { project, by: page, whole: isPanel ? now.whole : page });
+      screens.push({ page, text: body });
+    } else if (what === '/act') {
+      const had = now.acts.get(body);
+      if (had !== null) return { yours: had === page };
+      now.acts.set(body, page);
+      now.whole = isPanel ? '' : page;
+      return { yours: true };
+    } else if (!what) return { on: { program: 'standin', own: false, state: 'listening' }, programs: [], messages: [], room: 'ask' };
+    return {};
+  };
   globalThis.fetch = (async (path: string, { method, headers, body }: { method: string; headers: Record<string, string>; body: string }) => {
     asked.push(`${method} ${path}`);
     await tick();
     if (down) throw new Error('no answer');
+    if (path.startsWith('/api/ask')) {
+      const [said, isLost] = [ofChat(path, headers['x-page']!, 'x-panel' in headers, 'x-yields' in headers, body), loses];
+      await tick();
+      if (isLost) throw new Error('no answer');
+      return { ok: true, status: 200, json: async () => said };
+    }
     if (path === '/api/app') return { ok: true, status: 200, json: async () => ({ in: true }) };
     if (method === 'GET') {
       const [now, refused] = [Object.fromEntries(files), unread];
@@ -322,7 +352,13 @@ export function served(begun: Record<string, string> = {}, by: By = 'its own str
       files.set(key, value);
       tell(JSON.stringify({ key, value, by: 'another' }));
     },
-    tells: (said) => hearing('/api/ask/events').forEach((one) => one.onmessage?.({ data: JSON.stringify(said) })),
+    tells,
+    acts: (given, older = false) => {
+      const id = `act-${now.acts.size}`;
+      if (!older) now.acts.set(id, null);
+      tells({ kind: 'act', in: now.project, given, ...(older ? {} : { id, page: now.whole }) });
+    },
+    screens,
     browser: all,
   };
 }

@@ -20,6 +20,7 @@ pub mod reach;
 pub mod runners;
 pub mod served;
 pub mod sha;
+pub mod windows;
 
 /// Letters nobody can guess, from the system's own source.
 pub fn secret() -> String {
