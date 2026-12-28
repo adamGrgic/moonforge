@@ -554,7 +554,7 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const size = Math.min((view.width - 24) / 8, (view.height - 44) / 4);
+        const size = Math.min((view.width - 24) / 8, (view.height - 60) / 4);
         const left = (view.width - size * 8) / 2;
         state.marks.forEach((mark, n) => {
           const seen = n < state.at;
@@ -565,8 +565,8 @@ simContract(
         const done = state.at >= state.marks.length || (state.stop && seen.includes('no'));
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = !done ? `${state.at} of 32 models looked at.` : seen.includes('no') ? `No: a model where all that is known holds, and "${state.question}" does not. ${state.at} looked at.` : `Yes: "${state.question}" holds in every model where what is known does.`;
-        c.fillText(said, left, view.height - 14);
+        const said = !done ? [`${state.at} of 32 models looked at.`] : seen.includes('no') ? ['No: a model where all that is known holds, and', `"${state.question}" does not. ${state.at} looked at.`] : [`Yes: "${state.question}" holds in every model`, 'where what is known does.'];
+        said.forEach((line, at) => c.fillText(line, left, view.height - 30 + 18 * at));
       },
       says: (state) => `${state.at} of 32 models looked at.`,
     },

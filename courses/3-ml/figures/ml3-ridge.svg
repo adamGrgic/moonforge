@@ -16,7 +16,7 @@
 <circle cx="334.0" cy="154.0" r="4.5" fill="currentColor"/>
 <text x="342.0" y="148.0" fill="currentColor">strength 0</text>
 <circle cx="260.2" cy="207.2" r="4.5" fill="currentColor"/>
-<text x="268.2" y="203.2" fill="currentColor">0.5</text>
+<text x="268.2" y="222.2" fill="currentColor">0.5</text>
 <circle cx="172.7" cy="264.6" r="4.5" fill="currentColor"/>
 <text x="180.7" y="268.6" fill="currentColor">2</text>
 <circle cx="99.7" cy="311.2" r="4.5" fill="currentColor"/>

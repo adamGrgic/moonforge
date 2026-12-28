@@ -70,7 +70,7 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`After ${state.layer} layers the size is ${state.sizes.at(-1).toPrecision(3)}. The line is a size of 1.`, 12, view.height - 12);
+        c.fillText(`After ${state.layer} layers: size ${state.sizes.at(-1).toPrecision(3)}. The line is a size of 1.`, 12, view.height - 12);
       },
       says: (state) => `After ${state.layer} layers the size is ${state.sizes.at(-1).toPrecision(3)}.`,
     },
@@ -535,7 +535,7 @@ simContract(
       draw(c, state, view) {
         const left = 24;
         const wide = view.width - 48;
-        const middle = (view.height - 30) / 2;
+        const middle = (view.height - 46) / 2;
         const high = middle - 16;
         const to = ([x, y]) => [left + ((11 - x) / 12) * wide, middle - (y / 1.3) * high];
         c.strokeStyle = view.look.line;
@@ -566,7 +566,7 @@ simContract(
         path(state.rolling, view.look.accent);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(told(state), 12, view.height - 10);
+        told(state).split(', ').forEach((part, at) => c.fillText(at ? part : `${part},`, 12, view.height - 27 + 17 * at));
       },
       says: told,
     },
@@ -1245,30 +1245,35 @@ simContract(
       draw(c, state, view) {
         const n = state.says.length;
         const wide = (view.width - 24) / n;
+        // The bars and the words under them keep to the foot of the stage; the team has what is left.
+        const floor = view.height - 120;
+        const unit = (floor - 10) / 3.5;
         state.says.forEach((one, at) => {
           c.fillStyle = state.on[at] ? view.look.accent : view.look.faint;
-          const tall = Math.min(140, state.on[at] ? (one / (1 - state.away)) * 40 : one * 40);
-          c.fillRect(12 + at * wide + 4, 150 - tall, wide - 8, tall);
+          const tall = Math.min(floor - 10, state.on[at] ? (one / (1 - state.away)) * unit : one * unit);
+          c.fillRect(12 + at * wide + 4, floor - tall, wide - 8, tall);
         });
         const scale = (view.width - 24) / (state.full * 3);
         const bar = (y, value, colour) => {
           c.fillStyle = colour;
           c.fillRect(12, y, Math.min(view.width - 24, value * scale), 14);
         };
-        bar(190, state.sum, view.look.inks[1]);
-        bar(214, state.mean, view.look.inks[2]);
+        bar(floor + 20, state.sum, view.look.inks[1]);
+        bar(floor + 40, state.mean, view.look.inks[2]);
         c.strokeStyle = view.look.ink;
         c.beginPath();
-        c.moveTo(12 + state.full * scale, 180);
-        c.lineTo(12 + state.full * scale, 238);
+        c.moveTo(12 + state.full * scale, floor + 14);
+        c.lineTo(12 + state.full * scale, floor + 58);
         c.stroke();
         c.fillStyle = view.look.dim;
         c.font = '12px sans-serif';
-        c.fillText('this step', 12, 186);
-        c.fillText('the mean of all steps; the line is the whole team', 12, 252);
+        c.fillText('this step', 12, floor + 16);
+        c.fillText('the mean of all steps; the line is the whole team', 12, floor + 70);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(told(state), 12, view.height - 12);
+        const [team, mean, all] = told(state).split(', ');
+        c.fillText(`${team}, ${mean},`, 12, view.height - 27);
+        c.fillText(all, 12, view.height - 10);
       },
       says: told,
     },

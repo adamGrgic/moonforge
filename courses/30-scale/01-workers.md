@@ -202,15 +202,19 @@ simContract(
         const round = Math.min(view.width, view.height - 40) / 2 - 36;
         const sum = state.values.reduce((a, b) => a + b, 0);
         c.font = '13px sans-serif';
+        // The ring first, so that no line of it lies over a number.
         for (let at = 0; at < n; at += 1) {
           const angle = (2 * Math.PI * at) / n - Math.PI / 2;
-          const x = middle.x + round * Math.cos(angle), y = middle.y + round * Math.sin(angle);
           const next = (2 * Math.PI * (at + 1)) / n - Math.PI / 2;
           c.strokeStyle = view.look.line;
           c.beginPath();
-          c.moveTo(x, y);
+          c.moveTo(middle.x + round * Math.cos(angle), middle.y + round * Math.sin(angle));
           c.lineTo(middle.x + round * Math.cos(next), middle.y + round * Math.sin(next));
           c.stroke();
+        }
+        for (let at = 0; at < n; at += 1) {
+          const angle = (2 * Math.PI * at) / n - Math.PI / 2;
+          const x = middle.x + round * Math.cos(angle), y = middle.y + round * Math.sin(angle);
           c.fillStyle = state.totals[at] === sum ? view.look.accent : view.look.faint;
           c.beginPath();
           c.arc(x, y, 24, 0, 2 * Math.PI);

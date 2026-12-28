@@ -307,7 +307,7 @@ title: Inference by enumeration: keep the worlds that fit, add up twice, divide
 all[Every world]:::7 -- keep what fits --> fit[The worlds that fit what you know]:::0
 fit -- add up all --> total(Their chance):::0
 fit -- add up where the question holds --> part(The question's chance):::2
-part --> answer{The question's chance divided by theirs}:::3
+part --> answer[The question's chance divided by theirs]:::3
 total --> answer
 ```
 

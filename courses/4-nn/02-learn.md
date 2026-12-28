@@ -1146,7 +1146,7 @@ simContract(
       kind: '2d',
       draw(c, state, view) {
         const said = (x0, x1) => state.W.reduce((sum, w, j) => sum + state.V[j] * Math.tanh(w[0] * x0 + w[1] * x1 + state.b[j]), state.c);
-        const side = Math.min(view.height - 60, view.width - 48);
+        const side = Math.min(view.height - 66, view.width - 48);
         const cell = side / 21;
         const left = (view.width - side) / 2;
         for (let i = 0; i <= 20; i += 1)
@@ -1160,7 +1160,10 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const corners = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([x0, x1]) => `${x0}${x1}: ${said(x0, x1).toFixed(2)}`);
-        c.fillText(`What it says at the corners: ${corners.join('   ')}`, left, view.height - 18);
+        c.textAlign = 'center';
+        c.fillText('What it says at the corners:', view.width / 2, view.height - 30);
+        c.fillText(corners.join('   '), view.width / 2, view.height - 12);
+        c.textAlign = 'left';
       },
       says: (state) => `At 00, 01, 10 and 11 it says ${[[0, 0], [0, 1], [1, 0], [1, 1]].map(([x0, x1]) => state.W.reduce((sum, w, j) => sum + state.V[j] * Math.tanh(w[0] * x0 + w[1] * x1 + state.b[j]), state.c).toFixed(2)).join(', ')}.`,
     },

@@ -658,12 +658,14 @@ simContract(
         }
         c.font = '12px sans-serif';
         c.textAlign = 'center';
+        // Where the ends stand close, every second one is written lower.
+        const lower = (path) => ((view.width - 24) / 27 < 18 ? 13 * ([...path].reduce((sum, one) => sum + Number(one), 0) % 2) : 0);
         for (const path of paths) {
           const [x, y] = place(path);
           if (path.length === 3) {
             const value = state.tree[path[0]][path[1]][path[2]];
             c.fillStyle = looked.has(path) ? view.look.accent : isCut(path) ? view.look.faint : view.look.dim;
-            c.fillText(String(value), x, y + 14);
+            c.fillText(String(value), x, y + 14 + lower(path));
           } else {
             c.fillStyle = path.length % 2 ? view.look.tints.orange : view.look.tints.blue;
             c.beginPath();

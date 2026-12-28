@@ -1006,7 +1006,7 @@ simContract(
         const spot = (i) => {
           const level = Math.floor(Math.log2(i + 1));
           const across = i + 1 - 2 ** level;
-          return [((across + 0.5) * view.width) / 2 ** level, 30 + level * ((view.height - 80) / 4)];
+          return [((across + 0.5) * view.width) / 2 ** level, 30 + level * ((view.height - 98) / 4)];
         };
         c.strokeStyle = view.look.dim;
         for (let i = 1; i < state.heap.length; i += 1) {
@@ -1029,7 +1029,13 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.heap.length} in the heap, ${state.swaps} swaps up; the list is ${state.heap.join(' ')}`, 12, view.height - 14);
+        const lines = [`${state.heap.length} in the heap, ${state.swaps} swaps up; the list is`, ''];
+        for (const value of state.heap) {
+          const longer = `${lines.at(-1)} ${value}`.trim();
+          if (c.measureText(longer).width > view.width - 24) lines.push(String(value));
+          else lines[lines.length - 1] = longer;
+        }
+        lines.forEach((line, at) => c.fillText(line, 12, view.height - 10 - 15 * (lines.length - 1 - at)));
       },
       says: (state) => `${state.heap.length} in the heap; the top is ${state.heap[0] ?? 'nothing'}.`,
     },

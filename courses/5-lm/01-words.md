@@ -59,7 +59,7 @@ simContract(
           const wide = Math.min(48, (view.width - 40) / letters.length);
           const floor = view.height - 90;
           letters.forEach((one, at) => {
-            const tall = ((floor - 40) * row[one]) / most;
+            const tall = ((floor - 48) * row[one]) / most;
             c.fillStyle = one === state.drew ? view.look.accent : view.look.inks[2];
             c.fillRect(20 + at * wide + 4, floor - tall, wide - 8, tall);
             c.fillStyle = view.look.ink;
@@ -72,7 +72,10 @@ simContract(
         }
         c.fillStyle = view.look.ink;
         c.font = '16px sans-serif';
-        c.fillText(state.written.slice(-56), 20, view.height - 30);
+        // The last letters written, as many as the stage has room for.
+        let last = state.written.slice(-56);
+        while (c.measureText(last).width > view.width - 40) last = last.slice(1);
+        c.fillText(last, 20, view.height - 30);
       },
       says: (state) => `It has written ${state.written.length} letters, the last "${state.written[state.written.length - 1]}".`,
     },
@@ -879,7 +882,7 @@ simContract(
           x += wide;
         }
         c.fillStyle = view.look.dim;
-        const said = state.done ? `No pair comes twice now: ${state.tokens.length} pieces after ${state.rounds} rounds.` : state.joined ? `Round ${state.rounds}: "${state.joined.replace(/ /g, '·')}" is one piece now, and there are ${state.tokens.length}.` : `${state.tokens.length} letters, each a piece.`;
+        const said = state.done ? `No pair comes twice: ${state.tokens.length} pieces after ${state.rounds} rounds.` : state.joined ? `Round ${state.rounds}: "${state.joined.replace(/ /g, '·')}" is one piece now; ${state.tokens.length} in all.` : `${state.tokens.length} letters, each a piece.`;
         c.fillText(said, 20, view.height - 20);
       },
       says: (state) => `${state.tokens.length} pieces after ${state.rounds} rounds.`,

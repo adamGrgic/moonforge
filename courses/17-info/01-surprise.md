@@ -691,8 +691,14 @@ simContract(
           c.fillRect(left, y, wide, tall);
           c.globalAlpha = 1;
           c.fillStyle = view.look.ink;
-          const said = Object.entries(group.codes).map(([letter, bits]) => `${letter === ' ' ? 'space' : letter} ${bits || '·'}`).join('   ');
-          c.fillText(`${group.count}:  ${said}`, left + 6, y + tall / 2 + 5);
+          const lines = [`${group.count}:`];
+          for (const [letter, bits] of Object.entries(group.codes)) {
+            const one = `${letter === ' ' ? 'space' : letter} ${bits || '·'}`;
+            const longer = `${lines.at(-1)}${lines.at(-1).endsWith(':') ? '  ' : '   '}${one}`;
+            if (c.measureText(longer).width > view.width - 2 * left - 6) lines.push(one);
+            else lines[lines.length - 1] = longer;
+          }
+          lines.forEach((line, at) => c.fillText(line, left + 6, y + tall / 2 + 5 - 8 * (lines.length - 1) + 16 * at));
         });
         let bits = 0;
         for (const group of state.groups) for (const [letter, code] of Object.entries(group.codes)) bits += code.length * [...state.text].filter((one) => one === letter).length;

@@ -2164,6 +2164,8 @@ simContract(
         const left = 80;
         const cell = Math.min((view.width - left - 16) / state.hours, (view.height - 60) / state.tasks.length);
         c.font = '13px sans-serif';
+        c.fillStyle = view.look.ink;
+        c.fillText('hour', 12, 10);
         state.tasks.forEach((task, row) => {
           const y = 12 + row * cell;
           const now = state.now && (state.now[0] === task || state.now[1] === task);
@@ -2190,7 +2192,7 @@ simContract(
               c.stroke();
             }
             c.fillStyle = view.look.ink;
-            if (row === 0) c.fillText(`hour ${hour}`, x + 4, 10);
+            if (row === 0) c.fillText(String(hour), x + 4, 10);
           }
         });
         c.fillStyle = view.look.ink;

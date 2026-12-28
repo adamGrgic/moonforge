@@ -737,7 +737,8 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.words} words put in; ${Math.round(state.wrong * 100)} in a hundred never put in are wrongly "probably there"`, 12, view.height - 14);
+        c.fillText(`${state.words} words put in.`, 12, view.height - 30);
+        c.fillText(`${Math.round(state.wrong * 100)} in a hundred never put in are wrongly "probably there".`, 12, view.height - 12);
       },
       says: (state) => `${state.words} words in, ${Math.round(state.wrong * 100)} in a hundred wrong.`,
     },

@@ -173,7 +173,7 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`Round ${state.rounds}: ${state.moving ? 'each point has gone to its nearest centre' : 'each centre has moved to the middle of its points'}`, 12, view.height - 10);
+        c.fillText(`Round ${state.rounds}: ${state.moving ? 'each point went to its nearest centre' : 'each centre moved to the middle of its points'}`, 12, view.height - 10);
       },
       says: (state) => `Round ${state.rounds}.`,
     },
@@ -642,7 +642,7 @@ simContract(
         c.font = '13px sans-serif';
         const cos = Math.abs(state.arrow[0] * state.most[0] + state.arrow[1] * state.most[1]);
         const off = ((Math.acos(Math.min(1, cos)) * 180) / Math.PI).toFixed(1);
-        c.fillText(`After ${state.turns} turns the arrow is ${off} degrees off the direction of most spread.`, 12, view.height - 10);
+        c.fillText(`After ${state.turns} turns: ${off}° off the direction of most spread.`, 12, view.height - 10);
       },
       says: (state) => `${state.turns} turns.`,
     },
@@ -1123,7 +1123,7 @@ simContract(
       kind: '2d',
       draw(c, state, view) {
         const x = (i) => 16 + ((view.width - 32) * i) / state.values.length;
-        const y = (v) => view.height - 36 - ((view.height - 60) * (v - 12)) / 18;
+        const y = (v) => view.height - 54 - ((view.height - 78) * (v - 12)) / 18;
         c.fillStyle = view.look.line;
         state.bands.forEach(([low, high], k) => {
           const i = state.window + k;
@@ -1136,7 +1136,8 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`Glitches at 70 and ${state.second}. Alarms so far: ${state.alarms.join(', ') || 'none'}. Shaded: what passes as ordinary.`, 12, view.height - 12);
+        c.fillText(`Glitches at 70 and ${state.second}. Shaded: what passes as ordinary.`, 12, view.height - 28);
+        c.fillText(`Alarms so far: ${state.alarms.join(', ') || 'none'}.`, 12, view.height - 10);
       },
       says: (state) => `${state.alarms.length} alarms after ${state.seen} readings.`,
     },

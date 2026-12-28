@@ -351,7 +351,8 @@ simContract(
         });
         c.fillStyle = view.look.dim;
         c.font = '14px sans-serif';
-        c.fillText('a square a round: a new call, the same call again, the answer', 20, 30);
+        c.fillText('a square a round:', 20, 20);
+        c.fillText('a new call, the same call again, the answer', 20, 38);
       },
       says: (state) => `${state.squares.length} rounds, ${state.squares.filter((one) => one === 'again').length} of them the same call again.`,
     },

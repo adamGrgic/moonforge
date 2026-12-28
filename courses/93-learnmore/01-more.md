@@ -1292,7 +1292,7 @@ simContract(
       draw(c, state, view) {
         const pad = 30;
         const zero = view.height / 2 + 40;
-        const y = (w) => zero - (w / 0.6) * (zero - pad);
+        const y = (w) => zero - (w / 0.6) * (zero - 46);
         const x = (at) => pad + (at / 119) * (view.width - 2 * pad);
         c.strokeStyle = view.look.line;
         c.beginPath();
@@ -1316,7 +1316,8 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const lands = state.sizes === 0 ? 'the pull on sizes has landed on 0' : `the pull on sizes is at ${state.sizes.toFixed(3)}`;
-        c.fillText(`Step ${state.steps}: the squares are at ${state.squares.toFixed(3)}, ${lands}.`, pad, 18);
+        c.fillText(`Step ${state.steps}: the squares are at ${state.squares.toFixed(3)},`, pad, 16);
+        c.fillText(`${lands}.`, pad, 33);
       },
       says: (state) => `After ${state.steps} steps the squares leave ${state.squares.toFixed(3)} and the pull on sizes ${state.sizes.toFixed(3)}.`,
     },

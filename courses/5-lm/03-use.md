@@ -83,7 +83,7 @@ simContract(
           c.fillText(state.chances[at].toFixed(2), x, floor + 38);
         });
         c.fillStyle = view.look.dim;
-        c.fillText(`${total} drawn. Outline: the chance. Filled: the share drawn.`, 20, 20);
+        c.fillText(`${total} drawn. Outline: chance. Filled: the share drawn.`, 20, 20);
       },
       says: (state) => `${state.counts.reduce((a, b) => a + b, 0)} tokens drawn.`,
     },
@@ -1046,7 +1046,7 @@ simContract(
           c.fillStyle = view.look.tints.orange;
           for (const end of [low, high]) c.fillRect(20 + end * (view.width - 40) - 1, 30, 2, floor - 30);
           c.fillStyle = view.look.ink;
-          c.fillText(`${state.shares.length} draws: the middle 95 in a hundred lie from ${low.toFixed(2)} to ${high.toFixed(2)}`, 20, 20);
+          c.fillText(`${state.shares.length} draws, the middle 95 in a hundred from ${low.toFixed(2)} to ${high.toFixed(2)}`, 20, 20);
         }
       },
       says: (state) => `${state.shares.length} draws of ${state.n} questions.`,

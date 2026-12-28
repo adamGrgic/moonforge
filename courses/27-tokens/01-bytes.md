@@ -414,7 +414,9 @@ simContract(
           c.fillRect(x + 1, 44, size - 2, 30);
           c.globalAlpha = 1;
           c.fillStyle = view.look.ink;
-          c.fillText(one === ' ' ? '·' : one, x + size / 2 - 4, 65);
+          c.textAlign = 'center';
+          c.fillText(one === ' ' ? '·' : one, x + size / 2, 65);
+          c.textAlign = 'left';
         });
         if (state.at < state.row.length) {
           c.fillStyle = view.look.accent;
@@ -431,10 +433,12 @@ simContract(
           c.fillRect(x + 1, 144, wide - 2, 30);
           c.globalAlpha = 1;
           c.fillStyle = view.look.ink;
-          c.fillText(one === ' ' ? '·' : one, x + wide / 2 - 4 * one.length, 165);
+          c.textAlign = 'center';
+          c.fillText(one === ' ' ? '·' : one, x + wide / 2, 165);
+          c.textAlign = 'left';
           x += wide;
         });
-        c.fillText(state.at >= state.row.length ? `Done: ${state.row.length} letters went in, ${state.out.length} pieces came out.` : state.joined ? 'The pair was here: one piece out, and two stepped over.' : 'No pair here: the letter goes out as it is.', 20, view.height - 20);
+        c.fillText(state.at >= state.row.length ? `Done: ${state.row.length} letters went in, ${state.out.length} pieces came out.` : state.joined ? 'The pair: one piece out, and two stepped over.' : 'No pair here: the letter goes out as it is.', 20, view.height - 20);
       },
       says: (state) => `${state.out.length} pieces out, at place ${state.at}.`,
     },

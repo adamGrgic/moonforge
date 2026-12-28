@@ -309,7 +309,7 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const now = mixing(state.dots, state.at);
-        c.fillText(`${state.at} left, ${state.dots.length - state.at} right: weighed Gini ${now.toFixed(3)}. Dashed: the best so far.`, 12, view.height - 12);
+        c.fillText(`${state.at} left, ${state.dots.length - state.at} right: weighed Gini ${now.toFixed(3)}. Dashed: best so far.`, 12, view.height - 12);
       },
       says: (state) => `The border has ${state.at} dots on its left.`,
     },
@@ -813,11 +813,13 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const x = 50 + per * size;
-        c.fillText(state.asked ? `Last question: ${yes} of ${state.voters} right, so the majority is ${yes * 2 > state.voters ? 'right' : 'wrong'}.` : 'Play it to ask.', x, 40);
+        const said = state.asked ? ['Last question:', `${yes} of ${state.voters} right,`, `so the majority is ${yes * 2 > state.voters ? 'right' : 'wrong'}.`] : ['Play it to ask.'];
+        said.forEach((line, at) => c.fillText(line, x, 34 + 18 * at));
         if (state.asked) {
-          c.fillText(`After ${state.asked} questions:`, x, 70);
-          c.fillText(`the majority right ${Math.round((100 * state.crowd) / state.asked)} times in a hundred,`, x, 90);
-          c.fillText(`the first voter alone ${Math.round((100 * state.alone) / state.asked)}.`, x, 110);
+          c.fillText(`After ${state.asked} questions:`, x, 98);
+          c.fillText('the majority right', x, 116);
+          c.fillText(`${Math.round((100 * state.crowd) / state.asked)} times in a hundred,`, x, 134);
+          c.fillText(`the first voter alone ${Math.round((100 * state.alone) / state.asked)}.`, x, 152);
         }
       },
       says: (state) => `${state.asked} questions asked.`,
