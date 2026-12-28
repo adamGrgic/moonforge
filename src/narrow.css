@@ -169,7 +169,8 @@
   display: flex;
   height: var(--mf-foot);
   padding-bottom: env(safe-area-inset-bottom, 0);
-  background: var(--mg-panel-solid);
+  /* Wholly opaque, it has the sky left out at the window's top (as in app.css, `clip-path`): this can go from moonglass 0.412.0 on. */
+  background: color-mix(in srgb, var(--mg-panel-solid) 98%, transparent);
   border-top: 1px solid var(--mg-line);
 }
 .mf-foot-button {
