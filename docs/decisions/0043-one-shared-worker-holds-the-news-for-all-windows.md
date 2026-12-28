@@ -2,7 +2,7 @@
 
 ## Status
 
-proposed
+accepted
 
 ## Date
 
@@ -15,7 +15,7 @@ Each window held a connection of its own for the news of what is kept (`/api/kep
 was closed the sixth opened within 3 to 4 seconds, and the text was saved.
 
 A browser allows about six connections to one address over HTTP/1.1, for all its windows together. That this is the cause is concluded from
-the code, and not measured. With the chat open it should be three windows; that was not seen.
+the code, and not measured. With the chat open it is the third window that waits.
 
 ## Decision
 
@@ -59,9 +59,12 @@ the code, and not measured. With the chat open it should be three windows; that 
 
 - However many windows are open, four of the six connections are left for what they ask. Without shared workers it is as before: six windows,
   or three with the chat.
-- **Which browsers have none is from memory, and was looked up nowhere:** Chrome on Android had none for years, and may have them by now.
-  Chrome, Edge and Firefox on a computer have them, Safari since version 16, and the desktop window on Windows, which is made of Edge's
-  parts, should. `navigator.locks` is in all of these. Look it up before the decision is accepted.
+- **Which browsers have shared workers**, by MDN's data and caniuse on 28 December 2026: Safari on a phone since version 16, and Firefox for
+  Android. Chrome for Android had none for years and has them only lately, from 148 by the one and 151 by the other. Samsung Internet has
+  none up to 29. So on many phones each window still holds its own. From memory: Chrome, Edge and Firefox on a computer have them, and
+  `navigator.locks` is in all of these.
+- **Played in a real browser on a computer:** no window of eight waits, with or without the chat, on one connection, or two with it. The desktop
+  window on Windows, which is made of Edge's parts, should do the same, and was not tried.
 - A window that is loaded again no longer brings a new connection where others are open: it joins the one there is. One that broke with
   nobody told, as after a network changed under it, stays until the browser notices, or all windows are closed.
 - A window that goes over late has the others read again once. What the agent does in that moment may not be told to them, as in any break.

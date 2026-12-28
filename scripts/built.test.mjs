@@ -57,11 +57,12 @@ const home = (work) => {
     };
     const checkout = (name, { repository = true } = {}) => {
       const tree = join(at, name);
-      for (const folder of ['scripts', 'server', 'packs', 'runners', 'src/engine']) mkdirSync(join(tree, folder), { recursive: true });
+      for (const folder of ['scripts', 'server', 'packs', 'runners', 'src/engine', 'src/ask']) mkdirSync(join(tree, folder), { recursive: true });
       copyFileSync(SCRIPT, join(tree, 'moonforge'));
       writeFileSync(join(tree, 'packs/one.json'), JSON.stringify(name));
       writeFileSync(join(tree, 'runners/one.json'), JSON.stringify(name));
       writeFileSync(join(tree, 'src/engine/build.sh'), '#!/bin/sh\n', { mode: 0o755 });
+      writeFileSync(join(tree, 'src/ask/newsworker.js'), '// the news of every window\n');
       writeFileSync(join(tree, '.gitignore'), 'dist/\ntarget/\n');
       if (repository) {
         git(tree, 'init', '--quiet');
