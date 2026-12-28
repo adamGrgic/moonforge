@@ -106,6 +106,14 @@ def insert(a, at, x):
         a[i] = a[i - 1]
     a[at] = x
 ```
+```python answer the-picture-left-in
+def insert(a, at, x):
+    a.append(0)
+    for i in range(len(a) - 1, at, -1):
+        a[i] = a[i - 1]
+    a[at] = x
+    print('@bars list', a, at)
+```
 
 ## Taking one out
 Taking a thing out of the middle is the same work the other way round. Everything after it moves one place **towards the front**, and the last place is let go.
@@ -327,6 +335,20 @@ Because the list is in order, one look tells you about many pairs at once. Order
 def pair(a, target):
     left, right = 0, len(a) - 1
     while left < right:
+        now = a[left] + a[right]
+        if now == target:
+            return (left, right)
+        if now < target:
+            left += 1
+        else:
+            right -= 1
+    return None
+```
+```python answer the-picture-left-in
+def pair(a, target):
+    left, right = 0, len(a) - 1
+    while left < right:
+        print('@bars list', a, left, right)
         now = a[left] + a[right]
         if now == target:
             return (left, right)
@@ -585,6 +607,16 @@ def best(a, k):
     for i in range(k, len(a)):
         now += a[i] - a[i - k]
         most = max(most, now)
+    return most
+```
+```python answer the-picture-left-in
+def best(a, k):
+    now = sum(a[:k])
+    most = now
+    for i in range(k, len(a)):
+        now += a[i] - a[i - k]
+        most = max(most, now)
+        print('@bars list', a, *range(i - k + 1, i + 1))
     return most
 ```
 ```python answer step-by-step
@@ -1345,6 +1377,20 @@ def find(a, x):
     low, high = 0, len(a)
     while low < high:
         middle = (low + high) // 2
+        if a[middle] == x:
+            return middle
+        if a[middle] < x:
+            low = middle + 1
+        else:
+            high = middle
+    return -1
+```
+```python answer the-picture-left-in
+def find(a, x):
+    low, high = 0, len(a)
+    while low < high:
+        middle = (low + high) // 2
+        print('@bars list', a, middle)
         if a[middle] == x:
             return middle
         if a[middle] < x:

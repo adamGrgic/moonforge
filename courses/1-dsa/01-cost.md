@@ -772,6 +772,15 @@ def turn_round(a):
         i += 1
         j -= 1
 ```
+```python answer the-picture-left-in
+def turn_round(a):
+    i, j = 0, len(a) - 1
+    while i < j:
+        print('@bars list', a, i, j)
+        a[i], a[j] = a[j], a[i]
+        i += 1
+        j -= 1
+```
 ```python answer half-of-them
 def turn_round(a):
     for i in range(len(a) // 2):

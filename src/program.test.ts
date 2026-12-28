@@ -222,6 +222,66 @@ test('checks that silence what prints and do not give it back are all counted, a
   assert.deepEqual(answerOf(python, ranWith('def print(*all):\n    pass\ndef f(n):\n    print(n)\n    return n\n', python)), right, 'a `print` of the learner’s own is theirs alone');
 });
 
+/** What the computer keeps of a run: its first 65,536 bytes. */
+const keptOf = (whole: Came): Came => {
+  const bytes = Buffer.from(whole.output);
+  return bytes.length > 65_536 ? { ...whole, output: bytes.subarray(0, 65_536).toString(), cut: true } : whole;
+};
+
+test('while its checks run a program prints no picture, so that a right answer that draws much is right, and a wrong one is told which check', () => {
+  // Each call from a check would print some 400,000 bytes of bars.
+  const python = {
+    file: 'x.py',
+    tests: 'check("one", lambda: f(1), 1)\ncheck("two", lambda: f(2), 2)\ncheck("three", lambda: f(3), 3)',
+    done: 'Well done.',
+    right: "str = 1\ndef f(n, times=1000):\n    for at in range(times):\n        print('@bars list', [7] * 130, at)\n    print('looked at', n)\n    return n\nf(0, 3)\n",
+    wrong: ['return n\n', 'return 5 if n == 2 else n\n'],
+  };
+  const script = {
+    file: 'x.js',
+    tests: "check('one', () => f(1), 1);\ncheck('two', () => f(2), 2);\ncheck('three', () => f(3), 3);",
+    done: 'Well done.',
+    right: "const f = (n, times = 1000) => {\n  for (let at = 0; at < times; at++) console.log(`@bars list [${Array(130).fill(7)}]`, at);\n  console.log('looked at', n);\n  return n;\n};\nf(0, 3);\n",
+    wrong: ['return n;\n', 'return n === 2 ? 5 : n;\n'],
+  };
+  for (const lab of [python, script]) {
+    const all = keptOf(ranWith(lab.right, lab));
+    const [own, theirs] = all.output.split('@checks\n') as [string, string];
+    assert.ok(Buffer.byteLength(theirs) < 1000, `${lab.file}: ${theirs.length}`);
+    assert.ok(theirs.endsWith('@checked\n'));
+    assert.deepEqual(answerOf(lab, all), { right: true, says: 'Well done.', markdown: true });
+    const alone = readOutput(ranWith(lab.right, { file: lab.file }).output);
+    assert.equal(stepsOf(alone.drawings), 2);
+    assert.deepEqual([readOutput(own).drawings, readOutput(all.output).drawings], [alone.drawings, alone.drawings], 'what the program itself draws is the same after Run and after Check');
+    assert.equal(readOutput(all.output).words, 'looked at 0\nlooked at 1\nlooked at 2\nlooked at 3', 'and its words are printed');
+    const [end, other] = lab.wrong as [string, string];
+    assert.deepEqual(answerOf(lab, keptOf(ranWith(lab.right.replace(end, other), lab))), { right: false, says: 'two. It gave 5, and should give 2. 2 of 3 are right.' });
+  }
+});
+
+test('while its checks run every kind of picture is left out, and nothing else that is printed', () => {
+  const pictures = ['@line loss 1 2', '@dot loss 1 2', '@bars a [1]', '@grid a [[1]]', '@step 1 {"a": 1}'];
+  const words = ['@lines', 'see @bars a [1]', '@result {"bad":1}', '@home', ''];
+  const all = JSON.stringify([...pictures, ...words]);
+  const python = ranWith('', { file: 'x.py', tests: `import sys\nfor one in ${all}:\n    print(one)\nprint()\nprint(7, 8)\nprint("a", "b", sep="-", end="!\\n")\nprint("@bars a [1]", file=sys.stderr)` });
+  assert.equal(python.output, `@checks\n${words.join('\n')}\n\n7 8\na-b!\n@checked\n`);
+  assert.equal(python.errors, '@bars a [1]\n', 'what is printed elsewhere is no picture');
+  const script = ranWith('', { file: 'x.js', tests: `for (const one of ${all}) console.log(one);\nconsole.log();\nconsole.log(7, 8);` });
+  assert.equal(script.output, `@checks\n${words.join('\n')}\n\n7 8\n@checked\n`);
+});
+
+test('a piece of a line that was cut is not shown where it begins as a mark does, and a line that is whole is', () => {
+  const own = 'hello\n@checks\n@ok one\n';
+  const read = readOutput(own);
+  for (const piece of ['@', '@chec', '@checke', '@bars list [1, 2', '@grid a [[1, 2], [3']) assert.deepEqual(readOutput(own + piece, true), read, piece);
+  assert.deepEqual(readOutput('hello\n@che', true), readOutput('hello'), 'also of the mark before the checks');
+  assert.equal(readOutput(`${own}so f`, true).words, 'hello\nso f', 'a piece of words is shown');
+  assert.equal(readOutput(`${own}@home\n`, true).words, 'hello\n@home', 'a line that ends was not cut');
+  assert.equal(readOutput(`${own}@home\n@checked`, true).words, 'hello\n@home');
+  assert.equal(readOutput(`${own}@bars list [1, 2`).words, 'hello\n@bars list [1, 2', 'nor was one where nothing was');
+  assert.equal(readOutput(`${own}@bars list [1, 2]`, true).drawings.length, 1, 'a picture that came whole is drawn');
+});
+
 test('an answer that printed more than is kept is not right where a check may be among what was cut, and is told to print less', () => {
   const lab = { file: 'x.py', tests: 'check()', done: 'Well done.' };
   const says = 'It printed more than is kept, so not every check could be looked at. Print less, and check it again.';
@@ -283,25 +343,24 @@ test('Check draws what Run draws, in Python and in JavaScript, whatever the chec
 
 test('in lessons whose checks call what draws, Check draws what Run draws, as they begin and with their answers', () => {
   const inPython = (code: string): string => spawnSync('python3', ['-c', code], { encoding: 'utf8' }).stdout;
-  const mended = new Set<string>();
+  const tried = new Set<string>();
   // Among them "Cards in your hand", "Count the islands", "What was the last coin?" and "Two means for each weight".
   for (const file of ['1-dsa/05-sort.md', '1-dsa/07-graphs.md', '1-dsa/09-dynamic.md', '4-nn/03-well.md']) {
     const { lessons } = partOf(readFileSync(new URL(`../courses/${file}`, import.meta.url), 'utf8'), file).part;
-    const programs = lessons.flatMap((each) => [each, ...(each.steps ?? [])]) as (ProgramLab & { answer?: string })[];
+    const programs = lessons.flatMap((each) => [each, ...(each.steps ?? [])]) as (ProgramLab & { answer?: string; others?: { code: string }[] })[];
     for (const one of programs.filter((each) => each.tests)) {
-      for (const code of [one.start, one.answer!].filter((each) => /@(?:line|dot|bars|grid|step)\b/.test(each))) {
+      for (const code of [one.start, one.answer!, ...(one.others ?? []).map((each) => each.code)].filter((each) => /@(?:line|dot|bars|grid|step)\b/.test(each))) {
         const printed = inPython(joined(code, one));
         // What Run prints is what stands before the mark. It is not run a second time, for some of them draw lots.
-        const [ran, read] = [readOutput(printed.split('@checks\n')[0]!), readOutput(printed)];
-        assert.deepEqual(read.drawings, ran.drawings, `${file}: ${one.file}`);
-        // As it was read before there was a mark.
-        const before = readOutput(printed.replace('@checks\n', '').replace(/@checked\n$/, ''));
-        assert.deepEqual(read.cases, before.cases, `${file}: ${one.file}`);
-        if (JSON.stringify(before.drawings) !== JSON.stringify(ran.drawings)) mended.add(one.file);
+        const [own, theirs] = printed.split('@checks\n') as [string, string];
+        assert.deepEqual(readOutput(printed).drawings, readOutput(own).drawings, `${file}: ${one.file}`);
+        assert.doesNotMatch(theirs, /^@(?:line|dot|bars|grid|step)\b/m, `${file}: ${one.file} prints no picture while it is checked`);
+        assert.match(theirs, /^@(?:ok|no) /m, `${file}: ${one.file}`);
+        tried.add(one.file);
       }
     }
   }
-  for (const file of ['insertion.py', 'deep.py', 'coins.py', 'adam.py']) assert.ok(mended.has(file), `${file} would differ with no mark`);
+  for (const file of ['insertion.py', 'deep.py', 'coins.py', 'adam.py']) assert.ok(tried.has(file), `${file} draws in what its checks call`);
 });
 
 test('The answer says Not yet once, in front', () => {

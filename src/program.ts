@@ -221,9 +221,12 @@ function parted(output: string): { lines: string[]; checksAt: number; isWhole: b
 }
 
 /** What was printed, read. The checks call the program with lists of their own, so once they begin, a picture the program printed gets
- *  nothing more: what is seen is what the program drew, as after Run. Output with no such line, as of a run kept from before, is read as one. */
-export function readOutput(output: string): Read {
+ *  nothing more: what is seen is what the program drew, as after Run. Output with no such line, as of a run kept from before, is read as one.
+ *  Where it was `cut`, a last line with no end that begins as a mark does is a piece of one, or of a picture, and is left out of the words. */
+export function readOutput(output: string, cut = false): Read {
   const { lines, checksAt } = parted(output);
+  const end = cut ? output.slice(output.lastIndexOf('\n') + 1) : '';
+  const piece = end.startsWith('@') ? end : null;
   /** The pictures the program itself printed, drawn or too large, once its checks have begun. */
   let own: ReadonlySet<string> = new Set();
   const words: string[] = [];
@@ -302,7 +305,7 @@ export function readOutput(output: string): Read {
         continue;
       }
     }
-    words.push(line);
+    if (line !== piece || at !== lines.length - 1) words.push(line);
   }
   return { words: words.join('\n').replace(/\n+$/, ''), drawings: [...drawings.values()], cases, results };
 }
@@ -378,10 +381,27 @@ function check(says, got, want = true) {
   say(same(got, want) ? '@ok ' + says : named ? '@no ' + says + '. It gave ' + shown(got) + ', and should give ' + shown(want) : '@no ' + says + '. Not yet.');
 }
 `;
-/** `check`, and then the line that says where the checks begin (`BEGIN`). It stands after `check`, and not right after the program: of a
- *  program that is not whole Python shows the line that comes next. It takes the place of an empty line, so the lines of the checks keep
- *  their numbers. Python's own `print` does it, for what the learner called `print` is theirs. */
-const CHECKS: Readonly<Record<string, string>> = { py: `${PYTHON}__import__("builtins").print("@checks")`, js: `${JAVASCRIPT}check.say = console.log.bind(console); check.say('@checks');` };
+/** How what is printed for a picture begins, for both languages. While the checks run it is not printed at all: they may call what draws a
+ *  thousand times, nobody is shown those pictures, and on the computer they filled what is kept, so that the checks after them were lost. */
+const PICTURE = '@(?:line|dot|bars|grid|step)\\b';
+/** Python's own `print` from then on. It is run apart, with names of its own, for the learner may have called anything `str` or `re`. What is
+ *  printed to a file is let be. Nothing is put back: every program has a Python to itself, on the computer and in the page. */
+const QUIET = `
+import builtins, re
+def quiet(own, draws):
+    def print(*all, **how):
+        if not (all and isinstance(all[0], str) and draws(all[0]) and not how.get("file")):
+            own(*all, **how)
+    return print
+builtins.print = quiet(builtins.print, re.compile(r"${PICTURE}").match)
+`;
+/** `check`, and then the line that says where the checks begin (`BEGIN`), and lets no picture be printed after it. It stands after `check`,
+ *  and not right after the program: of a program that is not whole Python shows the line that comes next. It takes the place of an empty
+ *  line, so the lines of the checks keep their numbers. Python's own `print` does it, for what the learner called `print` is theirs. */
+const CHECKS: Readonly<Record<string, string>> = {
+  py: `${PYTHON}__import__("builtins").print("@checks"); __import__("builtins").exec(${JSON.stringify(QUIET)}, {})`,
+  js: `${JAVASCRIPT}check.say = console.log.bind(console); check.say('@checks'); console.log = (...all) => { if (typeof all[0] !== 'string' || !/^${PICTURE}/.test(all[0])) check.say(...all); };`,
+};
 /** The line that says every check was looked at (`END`), after the last of them, by what the checks themselves speak by. */
 const CHECKED: Readonly<Record<string, string>> = { py: '__import__("builtins").print("@checked")\n', js: "check.say('@checked');\n" };
 /** What the tests of a lesson of the factory hand their counts over with, beside `check`: _result(bad=100, missed=12, good=300, stopped=31).
@@ -458,7 +478,7 @@ export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'> & Pa
   if (came.stage === 'build') return no(`It could not be built. ${why(came.errors.replace(/\n\s*\|.*$/gm, '').split('\n').filter((line) => /error/i.test(line)).slice(0, 1).join('')) || 'Output says why.'}`);
   if (came.stopped === STOPPED) return no('It was stopped before it ended, so there is no answer to look at. Check it again.');
   if (came.stopped === GONE || came.stopped === GONE_TOO) return no(`${came.stopped} Does it add to something without end?`);
-  const { cases, words } = readOutput(came.output);
+  const { cases, words } = readOutput(came.output, came.cut);
   const { checksAt, isWhole } = parted(came.output);
   const isBegun = checksAt !== Infinity;
   const wrong = cases.find((one) => !one.ok);

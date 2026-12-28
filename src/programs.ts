@@ -191,7 +191,7 @@ export class Programs {
     let now = NOTHING;
     try {
       const said = JSON.parse(this.kept.read(`moonforge.ran.${file}`) ?? '') as { code: string; came: Came };
-      if (typeof said.came.output === 'string') now = { ...NOTHING, code: said.code, came: said.came, read: readOutput(said.came.output) };
+      if (typeof said.came.output === 'string') now = { ...NOTHING, code: said.code, came: said.came, read: readOutput(said.came.output, said.came.cut) };
     } catch {
       /* never run */
     }
@@ -205,7 +205,7 @@ export class Programs {
   }
 
   private keep(id: string, code: string, came: Came): void {
-    this.set(id, { busy: false, came, read: readOutput(came.output), code, refused: null });
+    this.set(id, { busy: false, came, read: readOutput(came.output, came.cut), code, refused: null });
     const line = JSON.stringify({ code, came });
     if (line.length < MOST) this.kept.write(`moonforge.ran.${id}`, line);
   }

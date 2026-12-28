@@ -446,6 +446,21 @@ test('the course check refuses what is wrong with a hint, and passes a lesson wh
   }
 });
 
+test('the course check keeps the first 65,536 bytes of what a program prints, as the computer does, and refuses an answer whose checks are cut', () => {
+  const at = mkdtempSync(join(tmpdir(), 'loud-'));
+  // Beside the words there are 26 bytes: the two marks and the check, each with the end of its line, and that of the words.
+  const answer = (name, letters) => `\`\`\`python answer${name}\ndef f():\n    print("é" * ${letters})\n    return 1\n\`\`\`\n`;
+  try {
+    writeFileSync(join(at, '01-a.md'), `workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n> **Try it.** Do.\n\n\`\`\`python start a.py\ndef f():\n    pass\n\`\`\`\n\`\`\`python tests\ncheck("one", f, 1)\n\`\`\`\n${answer('', 1)}${answer(' all-that-is-kept', (65_536 - 26) / 2)}${answer(' one-letter-more', (65_536 - 26) / 2 + 1)}${answer(' far-more', 400_000)}`);
+    const { status, stdout } = spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', at], { encoding: 'utf8' });
+    const says = 'is not right: It printed more than is kept, so not every check could be looked at. Print less, and check it again.';
+    assert.deepEqual(stdout.split('\n').filter((line) => line.startsWith('wrong: ')), ['far-more', 'one-letter-more'].map((name) => `wrong: w1-a: its answer "${name}" ${says}`));
+    assert.equal(status, 1);
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+});
+
 test('every challenge that ships has hints for each program that is judged, the first of them a question', () => {
   for (const [course, count] of [['81-dsa-challenges', 5], ['82-lm-challenges', 4]]) {
     const lessons = partsIn([join(import.meta.dirname, '..', 'courses', course)]).flatMap(({ part }) => part.lessons);

@@ -293,6 +293,30 @@ def far(maze, start):
                 waiting.append((r, c))
     return steps
 ```
+```python answer the-picture-left-in
+from collections import deque
+
+MAZE = ['....#...',
+        '.##.#.#.',
+        '.#....#.',
+        '.#.####.',
+        '........']
+
+
+def far(maze, start):
+    steps = {start: 0}
+    waiting = deque([start])
+    while waiting:
+        row, column = waiting.popleft()
+        for r, c in [(row + 1, column), (row - 1, column), (row, column + 1), (row, column - 1)]:
+            inside = 0 <= r < len(maze) and 0 <= c < len(maze[0])
+            if inside and maze[r][c] != '#' and (r, c) not in steps:
+                steps[r, c] = steps[row, column] + 1
+                waiting.append((r, c))
+        print('@grid steps', [[steps.get((r, c), -1 if place == '#' else 0)
+                               for c, place in enumerate(line)] for r, line in enumerate(maze)])
+    return steps
+```
 ```python fails the-last-put-in-first
 from collections import deque
 
@@ -653,6 +677,31 @@ def islands(map):
             if map[r][c]:
                 count += 1
                 sink(r, c)
+    return count
+```
+```python answer the-picture-left-in
+MAP = [[1, 1, 0, 0, 0],
+       [1, 0, 0, 1, 1],
+       [0, 0, 1, 0, 1],
+       [1, 0, 0, 0, 0]]
+
+
+def islands(map):
+    map = [list(row) for row in map]
+
+    def sink(r, c):
+        if 0 <= r < len(map) and 0 <= c < len(map[0]) and map[r][c]:
+            map[r][c] = 0
+            for a, b in [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]:
+                sink(a, b)
+
+    count = 0
+    for r in range(len(map)):
+        for c in range(len(map[0])):
+            if map[r][c]:
+                count += 1
+                sink(r, c)
+                print('@grid left', map)
     return count
 ```
 

@@ -265,6 +265,17 @@ def fewest(coins, amount):
                 best[a] = min(best[a], best[a - coin] + 1)
     return None if best[amount] == no else best[amount]
 ```
+```python answer the-picture-left-in
+def fewest(coins, amount):
+    no = float('inf')
+    best = [0] + [no] * amount
+    for a in range(1, amount + 1):
+        for coin in coins:
+            if coin <= a:
+                best[a] = min(best[a], best[a - coin] + 1)
+    print('@bars fewest', [0 if one == no else one for one in best])
+    return None if best[amount] == no else best[amount]
+```
 
 ## Which coins?
 "Two coins" is the count. Which two? Remember, for each amount, **the last coin** of its best way. Then pay from the top: take that coin, go to what is left, and take its last coin, until nothing is left.
@@ -299,6 +310,34 @@ def fewest(coins, amount):
         for coin in coins:
             if coin <= a:
                 best[a] = min(best[a], best[a - coin] + 1)
+    return None if best[amount] == no else best[amount]
+
+
+def paid(coins, amount):
+    no = float('inf')
+    best = [0] + [no] * amount
+    last = [0] * (amount + 1)
+    for a in range(1, amount + 1):
+        for coin in coins:
+            if coin <= a and best[a - coin] + 1 < best[a]:
+                best[a], last[a] = best[a - coin] + 1, coin
+    if best[amount] == no:
+        return None
+    out = []
+    while amount:
+        out.append(last[amount])
+        amount -= last[amount]
+    return out
+```
+```python answer the-picture-left-in
+def fewest(coins, amount):
+    no = float('inf')
+    best = [0] + [no] * amount
+    for a in range(1, amount + 1):
+        for coin in coins:
+            if coin <= a:
+                best[a] = min(best[a], best[a - coin] + 1)
+    print('@bars fewest', [0 if one == no else one for one in best])
     return None if best[amount] == no else best[amount]
 
 
@@ -433,6 +472,18 @@ def most(things, room):
         for r in range(room + 1):
             row.append(max(above[r], above[r - weight] + worth) if weight <= r else above[r])
         table.append(row)
+    return table[-1][room]
+```
+```python answer the-picture-left-in
+def most(things, room):
+    table = [[0] * (room + 1)]
+    for weight, worth in things:
+        above = table[-1]
+        row = []
+        for r in range(room + 1):
+            row.append(max(above[r], above[r - weight] + worth) if weight <= r else above[r])
+        table.append(row)
+    print('@grid worth', table)
     return table[-1][room]
 ```
 
@@ -588,6 +639,18 @@ def distance(a, b):
                 d[i][j] = 1 + min(d[i - 1][j], d[i][j - 1], d[i - 1][j - 1])
     return d[-1][-1]
 ```
+```python answer the-picture-left-in
+def distance(a, b):
+    d = [[i + j if i == 0 or j == 0 else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            if a[i - 1] == b[j - 1]:
+                d[i][j] = d[i - 1][j - 1]
+            else:
+                d[i][j] = 1 + min(d[i - 1][j], d[i][j - 1], d[i - 1][j - 1])
+    print('@grid distance', d)
+    return d[-1][-1]
+```
 
 ## Show the changes
 The distance says how many changes. A program that compares two files shows **which**. Write the words one over the other, with a `-` where a letter is put in or taken out:
@@ -642,6 +705,39 @@ def table(a, b):
 
 def distance(a, b):
     return table(a, b)[-1][-1]
+
+
+def lined_up(a, b):
+    d = table(a, b)
+    top, under = [], []
+    i, j = len(a), len(b)
+    while i or j:
+        if i and j and a[i - 1] == b[j - 1] and d[i][j] == d[i - 1][j - 1]:
+            top.append(a[i - 1]); under.append(b[j - 1]); i, j = i - 1, j - 1
+        elif i and j and d[i][j] == d[i - 1][j - 1] + 1:
+            top.append(a[i - 1]); under.append(b[j - 1]); i, j = i - 1, j - 1
+        elif i and d[i][j] == d[i - 1][j] + 1:
+            top.append(a[i - 1]); under.append('-'); i -= 1
+        else:
+            top.append('-'); under.append(b[j - 1]); j -= 1
+    return ''.join(reversed(top)), ''.join(reversed(under))
+```
+```python answer the-picture-left-in
+def table(a, b):
+    d = [[i + j if i == 0 or j == 0 else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            if a[i - 1] == b[j - 1]:
+                d[i][j] = d[i - 1][j - 1]
+            else:
+                d[i][j] = 1 + min(d[i - 1][j], d[i][j - 1], d[i - 1][j - 1])
+    return d
+
+
+def distance(a, b):
+    d = table(a, b)
+    print('@grid distance', d)
+    return d[-1][-1]
 
 
 def lined_up(a, b):
@@ -824,6 +920,21 @@ def rising(a):
             ends.append(x)
         else:
             ends[at] = x
+    return len(ends)
+```
+```python answer the-picture-left-in
+from bisect import bisect_left
+
+
+def rising(a):
+    ends = []
+    for x in a:
+        at = bisect_left(ends, x)
+        if at == len(ends):
+            ends.append(x)
+        else:
+            ends[at] = x
+        print('@bars ends', ends or [0])
     return len(ends)
 ```
 

@@ -1122,6 +1122,18 @@ def wait(days):
         waiting.append(today)
     return answer
 ```
+```python answer the-picture-left-in
+def wait(days):
+    answer = [0] * len(days)
+    waiting = []
+    for today, warmth in enumerate(days):
+        print('@bars days', days, today, *waiting)
+        while waiting and days[waiting[-1]] < warmth:
+            then = waiting.pop()
+            answer[then] = today - then
+        waiting.append(today)
+    return answer
+```
 
 ## Follow the pile by hand
 Take the eight days of the lesson, `[20, 21, 22, 18, 16, 19, 23, 20]`. Follow the pile with pencil and paper.
