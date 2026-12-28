@@ -191,6 +191,14 @@ moves nothing written in it. A step whose file is renamed keeps its name with `i
 a lesson may come to one name. A right step offers "Next step ↓", the last one "Next lesson
 →", and the lesson is done once every step has been right. Assembly's four labs have steps the same way, written in `src/labs.ts`.
 
+**The lines that say what a program is run with** are the lesson's: `//! a = 1..16` in WGSL and `; run over([3, 9], 2, 5)` in LLVM's
+language, the only two that have such lines (`src/runlines.ts`). Where an update changes them, a program somebody has written in gets the
+new ones as the app starts, if its own still stand as they shipped, and every other letter of it stays. Where nothing else of the program
+changed, no update is said to be available; else the rest waits, with Compare, Keep mine and Take theirs. Lines the learner changed
+stay as they are. An answer that is refused while its lines are not the lesson's says so after the check's own sentence, with the line to
+look at. In a part of one's own, a lesson with something of theirs in it gets the new lines only where its old ones are known to have
+shipped: where the update changed nothing else of the program.
+
 **Hints, one at a time.** Any program that is judged may have two to four `hint` blocks after it, each of at most 40 words, in the order
 they are opened. The first asks a question that points at the idea, and the last still leaves the program to be written. **Show a hint**
 stands under Check my answer (Alt+H, `lab.hint`), says how many are left, and is gone when none is. Those that were opened stay open under

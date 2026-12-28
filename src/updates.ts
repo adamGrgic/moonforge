@@ -2,7 +2,8 @@
 // as it ships; what a person changed of it (its words, its code, its name, its file's name, its place, its removal) is theirs, kept apart
 // and keyed to the lesson's id, which never changes. For each lesson the version they last took is recorded, and when a newer one comes
 // the three are merged, a lesson at a time and a field at a time: what only the newer one changed is taken, what only they changed stays,
-// and where both changed theirs stays and the lesson says an update is there. Pure: the tree, what was taken and what is to be written are
+// and where both changed theirs stays and the lesson says an update is there. Of a program both changed the lines that say what it is run
+// with are taken still, where theirs are as they shipped (runlines.ts). Pure: the tree, what was taken and what is to be written are
 // answered (docs/decisions/0015). In a part of one's own a lesson that ships is followed where nothing in it was theirs, as it was put
 // there or since: it is recorded as it was taken, and merged from then on where it stands (docs/decisions/0040). One whose place another
 // took is turned there (docs/decisions/0039).
@@ -11,6 +12,9 @@ import type { Earlier } from './earlier.ts';
 import { digestOf, shippedAs, stepShippedAs } from './earlier.ts';
 import { titleOf } from './names.ts';
 import { filesNamed } from './notebook.ts';
+import { endingOf } from './program.ts';
+import type { Shipped } from './runlines.ts';
+import { relined, shippedWith } from './runlines.ts';
 import { alreadyReplaced, placeholdersPut, sameCode } from './samecode.ts';
 import type { Code, Component } from './tree.ts';
 
@@ -173,6 +177,8 @@ const stepPiece = (step: Step, folder: string | null): Component => ({ id: step.
 const stemOf = (file: string): string => file.replace(/\.[a-z]+$/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
 /** Whether a component is a step of a lesson after its first. */
 const isStepOf = (one: Component, lesson: string): boolean => one.id.startsWith(`${lesson}--`) && one.lab === one.id;
+/** Whether a file of a lesson after its first is an example, from which no step goes on. */
+const isExample = (one: Step, lesson: string): boolean => one.id.startsWith(`${lesson}--e-`);
 
 /** Lessons as they begin, in their order: each group's folder before the first lesson in it. */
 export function laidOut(all: readonly Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'group' | 'bare' | 'steps'>[]): Component[] {
@@ -380,6 +386,27 @@ class Look {
     return [...found];
   }
   /**
+   * The programs of a lesson that stands in a part of their own and is not followed there, each by its id with the lines that say what it is
+   * run with as they ship now, where theirs are lines it shipped with (runlines.ts). What it shipped as is known by digests alone, so they
+   * are known only where the program that ships now, with their lines in it, is one that shipped: where an update changed nothing else.
+   */
+  lined(id: string, ever: Earlier): [string, string][] {
+    const now = this.now.get(id)!;
+    const writes: [string, string][] = [];
+    const above: Shipped[] = [];
+    const first = { at: this.pieces.get(id)?.code ?? null, code: now.code, shipped: (text: string) => shippedAs(ever.code, text) };
+    const steps = (now.steps ?? []).filter((step) => !isExample(step, id)).map((step) => ({ at: this.get(step.id), code: step.code, shipped: (text: string) => stepShippedAs(ever, step.id.slice(id.length + 2), text) }));
+    for (const { at, code, shipped } of [first, ...steps]) {
+      const mine = at && this.layer.mine(at.id);
+      const ending = endingOf(at?.name ?? '');
+      const one = { was: (mine !== null && shippedWith(ending, code, mine, shipped, above.length > 0)) || code, now: code };
+      const lined = mine === null ? null : relined(ending, one, mine, above);
+      if (lined && lined.mine !== mine) writes.push([at!.id, lined.mine]);
+      above.push(one);
+    }
+    return writes;
+  }
+  /**
    * A lesson that stands in a part of their own, and in which nothing is theirs, as it was taken: its texts as they stand there, which are
    * of the version it was put there with. Merged from there, it comes to what ships now. A name they gave is theirs, and is no update to
    * be settled. A file of it that is not there is one they took out where the words that stand there give it a place, or where its words
@@ -451,6 +478,14 @@ class Look {
     const home = has.folder?.id ?? (bare ? (this.own ? (has.lesson ?? has.code)?.in : null) : undefined);
     if (home === undefined) return held;
     const wrote = (step: Step) => this.layer.mine(step.id);
+    /** The lesson's programs before a step, each as it was taken and as it ships now. */
+    const aboveOf = (step: Step): Shipped[] => [
+      { was: this.taken.lessons[id]!.code, now: this.now.get(id)!.code },
+      ...now.slice(0, now.indexOf(step)).flatMap((one) => {
+        const had = was.find((each) => each.id === one.id);
+        return had && !isExample(one, id) ? [{ was: had.was ?? had.code, now: one.code }] : [];
+      }),
+    ];
     for (const step of was)
       if (!now.some((each) => each.id === step.id) && this.get(step.id) && (wrote(step) ?? step.code) === step.code) this.tree = this.tree.filter((one) => one.id !== step.id);
     for (const step of now) {
@@ -459,10 +494,16 @@ class Look {
       if (before && !sameCode(before, step) && !placeholdersPut(before, step)) unjudged.push(step.id);
       if (had) {
         if (before && had.name === before.file && before.file !== step.file) this.tree = this.tree.map((one) => (one.id === step.id ? { ...one, name: step.file, kind: step.kind } : one));
-        const mine = wrote(step);
+        let mine = wrote(step);
         if (before && mine !== null && mine === before.code && before.code !== step.code) writes.push([step.id, step.code]);
+        let base = before?.was ?? before?.code;
+        if (base !== undefined && mine !== null && mine !== base && mine !== before!.code && mine !== step.code) {
+          // The lines that say what it is run with are taken where theirs are as they shipped, also those of a step above that it goes on from.
+          const lined = relined(endingOf(had.name), { was: base, now: step.code }, mine, aboveOf(step));
+          if (lined && lined.mine !== mine) writes.push([step.id, lined.mine]);
+          if (lined) ({ mine, base } = lined);
+        }
         // Both changed its code since it was last settled: theirs stays, and it is said.
-        const base = before?.was ?? before?.code;
         if (base !== undefined && mine !== null && mine !== base && mine !== step.code && base !== step.code && !alreadyReplaced({ ...before!, code: base }, step, mine)) held.set(step.id, base);
         continue;
       }
@@ -587,7 +628,13 @@ class Look {
           else if (!seen.same) held.push(id);
           continue;
         }
-        if (seen.own && !seen.same) continue;
+        if (seen.own && !seen.same) {
+          // The lines that say what it is run with are taken all the same, where theirs are as they shipped (runlines.ts).
+          const lined = seen.field === 'code' ? relined(endingOf(has.code!.name), { was: was.code, now: seen.theirs }, seen.mine) : null;
+          if (lined && lined.mine !== seen.mine) writes.push([has.code!.id, lined.mine]);
+          if (lined) next.code = lined.mine === seen.theirs ? seen.theirs : lined.base;
+          continue;
+        }
         if (!seen.own) this.apply(id, seen.field, writes);
         next[seen.field] = this.now.get(id)![seen.field];
         if (seen.field === 'file') next.kind = this.now.get(id)!.kind;
@@ -743,9 +790,10 @@ class Look {
 export const merge = (taken: Taken, ships: readonly Ships[], layer: Layer, of: string, own = false): Merged => new Look(taken, ships, layer, of, own).merge();
 /** The old lessons that stand in a part of a person's own, turned where they stand; `taken` is what was turned there before. */
 export const turn = (taken: Taken, olds: readonly Turning[], layer: Layer, of: string): Merged => new Look(taken, olds.map((one) => one.into), layer, of, true).turn(olds);
-/** Lessons that stand in a part of a person's own, `ships` as they ship now, to be weighed and recorded there: what in each is theirs, and
- *  each as it was taken. One that ships no longer is weighed by the one that took its place, whose `was` it is. */
-export const weighing = (ships: readonly Ships[], layer: Layer, of: string): Pick<Look, 'theirs' | 'asTaken'> => new Look({ order: [], lessons: {}, fresh: [] }, ships, layer, of, true);
+/** Lessons that stand in a part of a person's own, `ships` as they ship now, to be weighed and recorded there: what in each is theirs,
+ *  each as it was taken, and the lines of its programs that are to be as they ship now. One that ships no longer is weighed by the one that
+ *  took its place, whose `was` it is. */
+export const weighing = (ships: readonly Ships[], layer: Layer, of: string): Pick<Look, 'theirs' | 'asTaken' | 'lined'> => new Look({ order: [], lessons: {}, fresh: [] }, ships, layer, of, true);
 /** The tree of a part that ships without a lesson of it, where nothing in that is theirs; null where something is. */
 export const withoutUntouched = (taken: Taken, ships: readonly Ships[], layer: Layer, of: string, id: string): Component[] | null => {
   const look = new Look(taken, ships, layer, of);

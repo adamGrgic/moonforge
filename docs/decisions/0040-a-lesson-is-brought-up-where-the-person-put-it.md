@@ -15,6 +15,10 @@ are right and which are to be answered again (`carryMarks` in `src/progress.ts`)
 behind are given back once, as the app starts, where exactly one part holds the lesson (`leftBehind` in `src/places.ts`), and
 `scripts/ownparts.mjs` counts those too.
 
+Since 2026-12-28, "the whole lesson stays letter for letter" has one exception: the lines that say what a program is run with, where they are
+known to have shipped. The digests say so where the program that ships now, with the old lines in it, is one that shipped. They are given
+once for each version (`moonforge.lined`), so that lines the person puts back stay ([languages.md](../languages.md#how-a-lesson-is-held-today)).
+
 ## Date
 
 2026-12-26
