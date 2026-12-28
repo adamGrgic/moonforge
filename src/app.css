@@ -1114,12 +1114,6 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   clip-path: inset(0 round 2px);
 }
 
-/* A notebook's code block has the room of three more lines under its last, as empty lines of its own box (notebook.ts, `roomed`),
-   numbered faintly: they are never part of the code. */
-.nb .mg-code-line:nth-last-child(-n + 3 of .mg-code-line) .mg-code-num {
-  color: var(--mg-faint);
-  opacity: 0.6;
-}
 .nb-words {
   position: relative;
 }
