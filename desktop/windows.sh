@@ -38,7 +38,8 @@ for one in "$here"/dist/desktop/*; do put "$one" "$to/app/$(basename "$one")"; d
 echo "put into $to"
 
 if [ -n "$menu" ]; then
-  "$here/moonforge" build
+  # Asked for by name, so the Moonforge used here is this checkout's from now on, whichever it was built from before.
+  "$here/moonforge" build --replace
   # A newer page is there the next time it is opened. Only a newer server, or a newer Mythwright carried, has the one that runs
   # stopped, which the app open on it would notice.
   kept=${MOONFORGE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/moonforge}
