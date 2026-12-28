@@ -224,13 +224,22 @@ function page({ wide, index = true, calm = false, anchors = false }: World) {
     for (let k = 0; k < ms / 16; k++) await frame();
   };
   const bench = { lesson: { id: 'l1' } };
-  const { openAsk, closeAsk } = pageOpening({ app, bench, focus: { chosen: null }, paged: () => true, see: false, say: () => {}, tabbing: () => ({ closed: () => {}, show: () => false }), pageNow: () => ({ querySelector: () => front.nb }) } as unknown as Parameters<typeof pageOpening>[0]);
+  /** Where a tab that has just come to the front is to be put back to, until the page does so (pagetabs.tsx, `Placed`); and the cells put back. */
+  let due: { tab: string; scroll: number; cell: string | null } | null = null;
+  const cells: string[] = [];
+  const focus = { chosen: null, hold: (cell: string) => void cells.push(cell), back: (cell: string) => void cells.push(cell) };
+  const { openAsk, closeAsk } = pageOpening({ app, bench, focus, paged: () => true, see: false, say: () => {}, tabbing: () => ({ closed: () => {}, show: () => false, back: () => due }), pageNow: () => ({ querySelector: () => front.nb }) } as unknown as Parameters<typeof pageOpening>[0]);
   return {
     goes,
     opens: async () => (openAsk(), await goes(1600)),
     closes: async () => (closeAsk(), await goes(1600)),
     openAsk,
     closeAsk,
+    /** A tab comes to the front that was left scrolled to `to`: it is drawn from its top, and is still to be put back. */
+    comes: (to: number, cell: string | null = null) => void ((front.nb.scrollTop = 0), (due = { tab: 'notebook', scroll: to, cell })),
+    /** The page puts it back, once. */
+    places: () => void (due && (front.nb.scrollTo({ top: due.scroll }), (due = null))),
+    cells,
     scroll: (to: number) => void (front.nb.scrollTop = to),
     most: () => front.most(),
     at: () => ({ ...front.first(), scroll: front.nb.scrollTop, under: front.under(), room: room() }),
@@ -361,4 +370,23 @@ test('where the two fit side by side all along, and in the page of one column, t
     await one.closes();
     assert.equal(one.at().scroll, scroll, `${wide} px, closed`);
   }
+});
+
+test('a tab chosen over Ask comes up where it was left, whether or not anything moves, and whenever the page puts it back', async () => {
+  for (const calm of [true, false])
+    for (const placed of ['before Ask is closed', 'as Ask is closed', 'only by Ask’s going'] as const) {
+      const one = page({ wide: 390, index: false, calm });
+      const said = `${calm ? 'nothing moves' : 'it moves'}, put back ${placed}`;
+      await one.goes(300);
+      await one.opens();
+      const left = Math.round(0.4 * one.most());
+      assert.ok(left > 100, said);
+      one.comes(left, 'k');
+      if (placed === 'before Ask is closed') one.places();
+      one.closeAsk();
+      if (placed === 'as Ask is closed') one.places();
+      await one.goes(1600);
+      assert.equal(one.at().scroll, left, said);
+      if (placed === 'only by Ask’s going') assert.deepEqual(one.cells, ['k'], said);
+    }
 });

@@ -41,7 +41,7 @@ export interface TabsOn {
   lessonPage: () => JSX.Element;
 }
 
-export interface PageTabs extends Pick<Tabbing, 'front' | 'shown' | 'show' | 'showsFile' | 'returning' | 'listen'> {
+export interface PageTabs extends Pick<Tabbing, 'front' | 'shown' | 'show' | 'showsFile' | 'returning' | 'back' | 'listen'> {
   /** Whether the tab holds no lesson yet. */
   blank: (tab: string) => boolean;
   /** A blank tab more, in front. */
@@ -128,6 +128,7 @@ export function pageTabs(on: TabsOn): PageTabs {
     show: work.show,
     showsFile: work.showsFile,
     returning: work.returning,
+    back: work.back,
     listen: work.listen,
     blank: (tab) => !work.now().held[tab],
     add: () => {

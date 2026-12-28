@@ -9,18 +9,52 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { Glyph } from '../../moonglass/src/preact/index.ts';
-import { NARROW_QUERY, pressed, type View, viewShown } from './narrowed.ts';
+import { type AskSeenOn, keepsAskSeen, NARROW_QUERY, pressed, type View, viewShown } from './narrowed.ts';
 
 export { NARROW, NARROW_QUERY } from './narrowed.ts';
 
+export interface NarrowOn {
+  app: AskSeenOn['app'];
+  /** Whether the lesson is one page. */
+  paged: () => boolean;
+  /** Whether Ask is in the dock, and not on its way out of it. */
+  askOpen: () => boolean;
+  /** Whether Ask is on its way out: the page is drawn anew at the end of that. */
+  askGoing: () => boolean;
+  openAsk: () => void;
+  closeAsk: () => void;
+}
+
 const root = () => document.documentElement;
+let on: NarrowOn | null = null;
 let chosen: View = 'lesson';
 const heard = new Set<() => void>();
 const said = () => heard.forEach((one) => one());
+const isNarrowPage = () => !!on?.paged() && root().hasAttribute('data-mf-narrow');
 
-function mark(askOpen: boolean): void {
+function mark(): void {
   if (!root().hasAttribute('data-mf-narrow')) return void delete root().dataset.mfView;
-  root().dataset.mfView = viewShown(chosen, askOpen);
+  // Closed again, however it was opened, Ask gives way to the lesson.
+  if (on?.askOpen()) chosen = 'ask';
+  root().dataset.mfView = viewShown(chosen, !!on?.askOpen());
+}
+
+/** Puts a view in front, as its button at the foot does. */
+function go(view: View): void {
+  const { chosen: next, ask } = pressed(view, on!.askOpen());
+  chosen = next;
+  if (ask === 'open') on!.openAsk();
+  if (ask === 'close') on!.closeAsk();
+  mark();
+  said();
+}
+
+/** What somebody chose is in the lesson's view, a lesson in the index or a tab in the row: on a narrow page that view comes to the front,
+ *  from Ask and from Output. `then` is done once Ask has gone, as the page is drawn anew by that; at once where there is nothing to wait for. */
+export function seeLesson(then?: () => void): void {
+  if (isNarrowPage()) go('lesson');
+  const wait = () => void (isNarrowPage() && on!.askGoing() ? requestAnimationFrame(wait) : then?.());
+  wait();
 }
 
 /** Puts the index's drawer out, or takes it back. */
@@ -30,17 +64,41 @@ export function drawer(open: boolean): void {
   said();
 }
 
-/** Watches the window's width, and keeps the line being typed in sight while the screen's keyboard takes room under it. */
-export function narrowing(askOpen: () => boolean): void {
+/** What is pressed to bring a tab to the front: the tab, its line in the list of all of them (⌄), and the + that makes one. */
+const TABS = '.mg-tab, .mg-tabs-menu li, .mg-tabs-new';
+
+/** Watches the window's width and what is chosen in the tabs' row, keeps Ask seen while it is in front, and keeps the line being typed in
+ *  sight while the screen's keyboard takes room under it. */
+export function narrowing(page: NarrowOn): void {
+  on = page;
+  // Heard before anything on the page does something with it.
+  let escaped = false;
+  for (const kind of ['keydown', 'pointerdown', 'click'])
+    window.addEventListener(kind, (event) => void (escaped = event instanceof KeyboardEvent && event.key === 'Escape'), true);
+  const showAsk = keepsAskSeen({
+    app: page.app,
+    inFront: () => isNarrowPage() && page.askOpen(),
+    escaped: () => escaped,
+    leave: () => {
+      // A menu or a picker open in Ask is what Esc closes first (opening.ts has the same).
+      if (!document.querySelector('.mg-menu-layer, .mg-popup, .mg-dialog-head')) go('lesson');
+    },
+  });
   const query = matchMedia(NARROW_QUERY);
   const follow = () => {
     if (query.matches) root().dataset.mfNarrow = '';
     else (delete root().dataset.mfNarrow, drawer(false));
-    mark(askOpen());
+    showAsk();
+    mark();
     said();
   };
   query.addEventListener('change', follow);
   follow();
+  // Heard after the kit has brought the tab to the front. A tab closed by its × chooses none.
+  document.addEventListener('click', (event) => {
+    const at = event.target instanceof Element ? event.target : null;
+    if (at?.closest(TABS) && !at.closest('.mg-tab-close')) seeLesson();
+  });
   // The keyboard shrinks what is seen of the page: the line being typed is brought back into what is left of it.
   window.visualViewport?.addEventListener('resize', () => {
     const typing = document.activeElement;
@@ -77,22 +135,14 @@ export function IndexButton() {
 }
 
 /** The foot of a narrow page: the lesson, what it comes to, and Ask, one in front; and the shade behind the open drawer. */
-export function NarrowBar({ askOpen, openAsk, closeAsk }: { askOpen: boolean; openAsk: () => void; closeAsk: () => void }) {
+export function NarrowBar() {
   const narrow = useNarrow();
-  useEffect(() => mark(askOpen), [askOpen, narrow]);
+  const askOpen = !!on?.askOpen();
+  useEffect(mark, [askOpen, narrow]);
   if (!narrow) return null;
   const shown = viewShown(chosen, askOpen);
-  const go = (view: View) => {
-    const { chosen: next, ask } = pressed(view, askOpen);
-    chosen = next;
-    drawer(false);
-    if (ask === 'open') openAsk();
-    if (ask === 'close') closeAsk();
-    mark(ask === 'open' ? true : ask === 'close' ? false : askOpen);
-    said();
-  };
   const button = (view: View, label: string, glyph: string) => (
-    <button type="button" class="mf-foot-button" aria-pressed={shown === view} onClick={() => go(view)}>
+    <button type="button" class="mf-foot-button" aria-pressed={shown === view} onClick={() => (drawer(false), go(view))}>
       <Glyph name={glyph} />
       <span>{label}</span>
     </button>

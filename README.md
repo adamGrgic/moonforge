@@ -294,7 +294,8 @@ the tab says *Nothing here yet*, and keeps its lesson to come back to.
 
 **On a phone** the page is one column, upright or on its side. The notebook fills the screen, and the button at the top left
 puts the index out as a drawer; choosing a lesson in it puts it back. A bar along the foot goes between the Lesson, its Output
-(the output, registers or picture) and Ask. Only the tab in front shows; ⌄ beside it lists the others. Rows are a finger tall.
+(the output, registers or picture) and Ask. A lesson chosen in the index, or a tab chosen in the row, is seen at once, also from
+Output and Ask. Only the tab in front shows; ⌄ beside it lists the others. Rows are a finger tall.
 
 **Search and Add project** stand at the head of the index. Search narrows the tree to the names that match, with where each sits.
 The index is headed by the project open, and its chevron, or Backspace, goes up to the workspace's projects.
