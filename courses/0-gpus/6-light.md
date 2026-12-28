@@ -333,8 +333,10 @@ simContract(
         c.fillRect(view.width - 40, 16 + (1 - seen) * (view.height - 80), 20, seen * (view.height - 80));
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.end === 'hit' ? 'It met the ball: none of the sun is seen.' : `Step ${state.steps.length}: this share ${Math.min(state.share, 9).toFixed(2)}, the least so far ${Math.min(state.least, 1).toFixed(2)}.`;
-        c.fillText(said, 12, view.height - 14);
+        const said = state.end === 'hit' ? 'It met the ball: none of the sun is seen.' : `Step ${state.steps.length}: this share ${Math.min(state.share, 9).toFixed(2)},\nthe least so far ${Math.min(state.least, 1).toFixed(2)}.`;
+        // On a narrow phone it goes in two lines, under the floor.
+        const lines = view.width < 332 ? said.split('\n') : [said.replace('\n', ' ')];
+        lines.forEach((line, at) => c.fillText(line, 12, view.height - 14 - 17 * (lines.length - 1 - at)));
       },
       says: (state) => `After ${state.steps.length} steps the least share is ${Math.min(state.least, 1).toFixed(2)}.`,
     },

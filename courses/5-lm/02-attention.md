@@ -48,10 +48,12 @@ simContract(
         const raised = fits.map((one) => Math.exp(one - Math.max(...fits)));
         const total = raised.reduce((a, b) => a + b, 0);
         const shares = raised.map((one) => one / total);
-        const cx = view.width * 0.28;
+        // On a narrow phone the circle gives room to the bars, so that the numbers over them keep off each other.
+        const narrow = view.width < 332;
+        const cx = view.width * (narrow ? 0.24 : 0.28);
         const cy = view.height / 2;
         // On a phone the circle is smaller, so that its names keep off the edge and the numbers.
-        const r = Math.min(view.height, view.width) * (view.width < 400 ? 0.2 : 0.32);
+        const r = Math.min(view.height, view.width) * (narrow ? 0.18 : view.width < 400 ? 0.2 : 0.32);
         c.strokeStyle = view.look.line;
         c.beginPath();
         c.arc(cx, cy, r, 0, 2 * Math.PI);
@@ -76,8 +78,8 @@ simContract(
         c.lineWidth = 1;
         c.fillStyle = view.look.ink;
         c.fillText('the query of "it"', cx - 50, cy + r + 30);
-        const left = view.width * 0.58;
-        const wide = (view.width - left - 20) / 4;
+        const left = view.width * (narrow ? 0.51 : 0.58);
+        const wide = (view.width - left - (narrow ? 14 : 20)) / 4;
         const floor = view.height - 50;
         shares.forEach((one, at) => {
           c.fillStyle = view.look.inks[at];

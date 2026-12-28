@@ -52,21 +52,26 @@ simContract(
       draw(c, state, view) {
         const words = ['read', 'add', 'write'];
         c.font = '13px sans-serif';
+        // On a narrow phone the three steps stand closer, clear of what the thread holds, and the line under them goes in two.
+        const narrow = view.width < 332;
+        const [from, apart] = narrow ? [76, 54] : [90, 60];
         state.threads.forEach((one, at) => {
           const y = 24 + at * 26;
           c.fillStyle = view.look.dim;
           c.fillText(`thread ${at}`, 12, y);
           words.forEach((word, step) => {
             c.fillStyle = !state.atomic && step === one.stage ? view.look.accent : view.look.faint;
-            c.fillRect(90 + step * 60, y - 12, 54, 16);
+            c.fillRect(from + step * apart, y - 12, apart - 6, 16);
             c.fillStyle = view.look.ink;
-            c.fillText(word, 96 + step * 60, y);
+            c.fillText(word, from + 6 + step * apart, y);
           });
           c.fillStyle = view.look.dim;
           if (!state.atomic && one.stage > 0) c.fillText(`holds ${one.held}`, Math.min(280, view.width - 62), y);
         });
         c.fillStyle = view.look.ink;
-        c.fillText(`adds done: ${state.adds}   the number says: ${state.count}   lost: ${state.adds - state.count}`, 12, view.height - 14);
+        const said = `adds done: ${state.adds}   the number says: ${state.count}\nlost: ${state.adds - state.count}`;
+        const lines = narrow ? said.split('\n') : [said.replace('\n', '   ')];
+        lines.forEach((line, at) => c.fillText(line, 12, view.height - 14 - 17 * (lines.length - 1 - at)));
       },
       says: (state) => `${state.adds} adds done, the number says ${state.count}.`,
     },

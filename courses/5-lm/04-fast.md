@@ -391,9 +391,10 @@ simContract(
         c.globalAlpha = 1;
         c.font = '14px sans-serif';
         c.fillStyle = view.look.ink;
-        const said = state.kept ? 'kept: only the new word is worked out' : 'not kept: every word is worked out again';
-        c.fillText(`${state.words} words written, ${state.worked} worked out`, 20, view.height - 30);
-        c.fillText(`(${said})`, 20, view.height - 12);
+        const said = state.kept ? '(kept: only the new word\nis worked out)' : '(not kept: every word\nis worked out again)';
+        // On a narrow phone the second line goes in two, and the first stands higher.
+        const lines = [`${state.words} words written, ${state.worked} worked out`, ...(view.width < 332 ? said.split('\n') : [said.replace('\n', ' ')])];
+        lines.forEach((line, at) => c.fillText(line, 20, view.height - 12 - 18 * (lines.length - 1 - at)));
       },
       says: (state) => `${state.words} words written, ${state.worked} worked out.`,
     },

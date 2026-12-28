@@ -506,7 +506,10 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.placed.length} of ${n} in their places, after ${state.compared} comparisons`, 12, view.height - 14);
+        const said = `${state.placed.length} of ${n} in their places,\nafter ${state.compared} comparisons`;
+        // On a narrow phone it goes in two lines, clear of the bars.
+        if (view.width < 332) said.split('\n').forEach((line, at) => c.fillText(line, 12, view.height - 26 + 17 * at));
+        else c.fillText(said.replace('\n', ' '), 12, view.height - 14);
       },
       says: (state) => `${state.placed.length} placed, ${state.compared} comparisons.`,
     },

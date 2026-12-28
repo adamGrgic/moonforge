@@ -210,7 +210,10 @@ simContract(
         line(x * 1.5, y * 1.5, view.look.inks[0], 3);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`v at ${Math.round(state.angle)}°: the gap between v and A · v is ${Math.round(Math.min(gap, 180 - gap))}°`, 12, view.height - 12);
+        const said = `v at ${Math.round(state.angle)}°:\nthe gap between v and A · v is ${Math.round(Math.min(gap, 180 - gap))}°`;
+        // On a narrow phone it goes in two lines.
+        const lines = view.width < 332 ? said.split('\n') : [said.replace('\n', ' ')];
+        lines.forEach((line, at) => c.fillText(line, 12, view.height - 12 - 17 * (lines.length - 1 - at)));
         c.fillStyle = view.look.inks[0];
         c.fillText('v', 12, 20);
         c.fillStyle = view.look.inks[1];

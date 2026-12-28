@@ -77,7 +77,11 @@ simContract(
         const first = near.filter((one) => one.kind === 0).length;
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.asked ? [`${state.asked} asked: ${first} of the first kind, ${state.asked - first} of the second.`, `It says ${first * 2 === state.asked ? 'a tie' : first * 2 > state.asked ? 'the first' : 'the second'}.`] : ['The square is the new point. Nobody asked yet.'];
+        const says = `It says ${first * 2 === state.asked ? 'a tie' : first * 2 > state.asked ? 'the first' : 'the second'}.`;
+        // On a narrow phone the lines part where both have room.
+        const narrow = view.width < 332;
+        const asked = narrow ? [`${state.asked} asked: ${first} of the first kind,`, `${state.asked - first} of the second. ${says}`] : [`${state.asked} asked: ${first} of the first kind, ${state.asked - first} of the second.`, says];
+        const said = state.asked ? asked : narrow ? ['The square is the new point.', 'Nobody asked yet.'] : ['The square is the new point. Nobody asked yet.'];
         said.forEach((line, at) => c.fillText(line, 12, view.height - 27 + 17 * at));
       },
       says: (state) => `${state.asked} of ${state.k} neighbours asked.`,
@@ -681,7 +685,10 @@ simContract(
         const ill = state.people.filter((one) => one.ill).length;
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`cut ${Math.max(0, state.cut).toFixed(2)}: ${called.length} called ill, ${found} of the ${ill} ill found`, 20, view.height - 14);
+        const said = `cut ${Math.max(0, state.cut).toFixed(2)}: ${called.length} called ill,\n${found} of the ${ill} ill found`;
+        // On a narrow phone it goes in two lines, clear of the cut.
+        if (view.width < 332) said.split('\n').forEach((line, at) => c.fillText(line, 20, view.height - 26 + 17 * at));
+        else c.fillText(said.replace('\n', ' '), 20, view.height - 14);
       },
       says: (state) => `The cut stands at ${Math.max(0, state.cut).toFixed(2)}.`,
     },

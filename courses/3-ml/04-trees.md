@@ -818,7 +818,7 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const [x, y] = beside ? [50 + per * size, 34] : [12, view.height - 64];
-        const [x2, y2] = beside ? [x, 98] : [150, view.height - 64];
+        const [x2, y2] = beside ? [x, 98] : [Math.min(150, view.width - 164), view.height - 64];
         const vote = yes * 2 > state.voters ? 'right' : 'wrong';
         const said = state.asked ? ['Last question:', `${yes} of ${state.voters} right,`, ...(beside ? [`so the majority is ${vote}.`] : ['so the majority', `is ${vote}.`])] : ['Play it to ask.'];
         said.forEach((line, at) => c.fillText(line, x, y + 18 * at));

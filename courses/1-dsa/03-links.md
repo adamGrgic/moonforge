@@ -899,9 +899,11 @@ simContract(
       kind: '2d',
       draw(c, state, view) {
         c.font = '20px sans-serif';
+        // The letters of a long text stand closer where the stage is narrow.
+        const wide = Math.min(20, (view.width - 32) / state.text.length);
         [...state.text].forEach((one, at) => {
           c.fillStyle = at === state.wrong ? view.look.error : at < state.at ? view.look.faint : at === state.at ? view.look.accent : view.look.ink;
-          c.fillText(one, 20 + at * 20, 40);
+          c.fillText(one, 20 + at * wide, 40);
         });
         state.pile.forEach((one, at) => {
           c.fillStyle = at === state.pile.length - 1 ? view.look.accent : view.look.inks[0];

@@ -819,8 +819,9 @@ simContract(
         }
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.shrinking ? `${state.word[state.right + 1]} is in the window already: the left end walks on` : `The window is ${Math.max(0, state.right - state.left + 1)} long; the longest has been ${state.longest}`;
-        c.fillText(said, 12, 160);
+        const said = state.shrinking ? `${state.word[state.right + 1]} is in the window already:\nthe left end walks on` : `The window is ${Math.max(0, state.right - state.left + 1)} long;\nthe longest has been ${state.longest}`;
+        // On a narrow phone it goes in two lines.
+        (view.width < 332 ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, 160 + 17 * at));
       },
       says: (state) => `The window runs from ${state.left} to ${state.right}; the longest has been ${state.longest}.`,
     },

@@ -547,8 +547,10 @@ simContract(
       draw(c, state, view) {
         const n = state.rows[0].length;
         const wide = (view.width - 140) / n;
+        // On a narrow phone the line under the rows goes in two.
+        const foot = view.width < 332 ? 17 : 0;
         // A long list has more rows: they are lower then, and end over the words.
-        const tall = Math.min(34, (view.height - 40) / 6.5, (view.height - 38) / (Math.ceil(Math.log2(n)) + 1) - 6);
+        const tall = Math.min(34, (view.height - 40) / 6.5, (view.height - 38 - foot) / (Math.ceil(Math.log2(n)) + 1) - 6);
         c.font = '12px sans-serif';
         state.rows.forEach((row, round) => {
           const y = 10 + round * (tall + 6);
@@ -571,7 +573,8 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const done = state.back >= n;
-        c.fillText(done ? `Every total of ${n} places so far, in ${state.rows.length - 1} rounds.` : `Round ${state.rows.length - 1}: next, each adds the place ${state.back} to its left.`, 12, view.height - 12);
+        const said = done ? `Every total of ${n} places so far,\nin ${state.rows.length - 1} rounds.` : `Round ${state.rows.length - 1}: next, each adds\nthe place ${state.back} to its left.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `After ${state.rows.length - 1} rounds the row is ${state.rows.at(-1).join(', ')}.`,
     },

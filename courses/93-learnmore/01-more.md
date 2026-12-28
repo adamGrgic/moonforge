@@ -108,8 +108,8 @@ simContract(
         c.font = '13px sans-serif';
         const said = state.done
           ? state.lastPass === 0 ? `Settled: a whole pass with no mistake,\nafter ${state.pass} pass${state.pass === 1 ? '' : 'es'}.` : `Stopped after ${state.pass} pass${state.pass === 1 ? '' : 'es'},\nstill wrong ${state.lastPass} times a pass.`
-          : `Pass ${state.pass + 1}, melon ${state.at + 1}: ${state.tipped ? 'wrong, so the line tips' : 'right, nothing changes'}.`;
-        // On a phone it goes in two lines, over the frame.
+          : `Pass ${state.pass + 1}, melon ${state.at + 1}:${view.width < 332 ? '\n' : ' '}${state.tipped ? 'wrong, so the line tips' : 'right, nothing changes'}.`;
+        // On a phone it goes in two lines, over the frame: what is said last on any, and each melon on a narrow one.
         (view.width < 400 ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, pad, 18 + 17 * at));
         c.fillStyle = view.look.dim;
         c.fillText('weight →', view.width - pad - 60, view.height - 8);
