@@ -42,7 +42,8 @@ export function lessonOf(markdown: string, named: string): Lesson {
  *  connected before it was told so reads it there. */
 export const STANDS_IN = `A line that ends in "${MARK}" only stands in, so that the program runs until they write their own there. Asked about
 it, say that in your first sentence, and never explain it as part of the lesson. Older cells have such lines with no mark: a function
-they are asked to write that is only \`return a\`, which hands back what it was given, or only a fixed value or \`pass\`, is one.`;
+they are asked to write that is only \`return a\`, which hands back what it was given, or only a fixed value or \`pass\`, is one. In code you write for them
+to finish, end each such line in the same words, after the language's own sign for a comment, and never hand back what was given.`;
 
 /** How one is written, for an agent to read. */
 export const HOW = `- A lesson: where they ask to be taught something, write one .md file and attach it the same way, or give it whole by act=lesson

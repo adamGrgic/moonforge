@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { AskedApp } from './ask/helper.ts';
 import { told } from './ask/helper.ts';
 import { Bench } from './bench.ts';
@@ -54,6 +55,7 @@ test('an agent is told of the mark as it is connected, in every screen of a less
   const held = new Map<string, string>();
   const bench = new Bench({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
   assert.equal(screenOf(bench, { open: [], chosen: '', where: '' }).split(STANDS_IN).length, 2, 'once');
-  assert.match(STANDS_IN, /placeholder: replace this line[\s\S]*first sentence[\s\S]*never explain it as part of the lesson[\s\S]*Older cells[\s\S]*return a/);
+  assert.match(STANDS_IN, /placeholder: replace this line[\s\S]*first sentence[\s\S]*never explain it as part of the lesson[\s\S]*Older cells[\s\S]*return a[\s\S]*In code you write for them\s+to finish/);
+  assert.match(readFileSync(new URL('./changing.ts', import.meta.url), 'utf8'), /name: 'file',\n[^\n]*\n[^\n]*ends in "\$\{MARK\}", as a comment, and never hands back/, 'and by the act that makes a program');
   assert.match(HOW, /return \[0, 0\] {2}# placeholder: replace this line[\s\S]*Never hand back what the function was given/);
 });

@@ -17,6 +17,7 @@ import { asGiven, exactly, KEPT_IF_ASKED, numberOf, tidied, titleOf } from './na
 import { howMany, putNew } from './newlessons.ts';
 import type { Part, Places } from './places.ts';
 import { bothIn } from './revision.ts';
+import { MARK } from './samecode.ts';
 import { backSaid, waitsSaid } from './steps.ts';
 import type { Named, Rename } from './tidy.ts';
 import { applyTidy, lessonNamed, lessonsAt, namesBack, tidyNames } from './tidy.ts';
@@ -391,7 +392,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, cameBack,
     {
       name: 'file',
       takes: 'kind=program name="sum.py" in=ID code="…"',
-      says: `Makes a file, of a kind of ${CODES.join(', ')}, at the end of the part, or of a folder by in=ID. A program's name ends with its language (.py, .c, .rs). With code="…" it begins with that code; with none it is empty. It is not opened.`,
+      says: `Makes a file, of a kind of ${CODES.join(', ')}, at the end of the part, or of a folder by in=ID. A program's name ends with its language (.py, .c, .rs). With code="…" it begins with that code; with none it is empty. A line that only stands in until they write their own ends in "${MARK}", as a comment, and never hands back what the function was given; a program that is whole has none. It is not opened.`,
       run: (given, here): Outcome => {
         const at = partIn(given, here);
         if (typeof at === 'string') return at;
