@@ -126,6 +126,8 @@ build() {
   node "$here/../moonglass/scripts/panel.mjs" page "$here/src" --out "$here/dist/index.html" >/dev/null
   node "$here/desktop/pack.mjs" "$here/dist/index.html" "$here/dist/desktop"
   cp "$here"/dist/desktop/* "$data/app/"
+  # The worker all windows of a browser share, which holds their news (decision 0043): as it is, a file the page's policy lets it load.
+  cp "$here/src/ask/newsworker.js" "$data/app/news.js"
   # What plays a simulation written to the contract (decision 0027): one page, whose scripts stay in it, since it is shown in a
   # frame of no origin and reaches nothing of the app's.
   node "$here/../moonglass/scripts/panel.mjs" page "$here/src/player" --out "$here/dist/player.html" >/dev/null

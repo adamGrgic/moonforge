@@ -1,6 +1,8 @@
 // The page's way to the app's own server, and to nothing else: let in by a link that works once, after which a cookie the page
 // itself cannot read says who it is.
 
+import type { Line, Stream } from './news.ts';
+import { newsOf } from './news.ts';
 import { revisionOf } from '../revision.ts';
 import type { Put, Shared } from '../shared.ts';
 import { NotTaken, Saving } from '../saving.ts';
@@ -53,7 +55,8 @@ export async function arrive(): Promise<Arrived> {
   return { how: 'in', agent: said.agent === true, kept: await keptNow() };
 }
 
-/** Where the server tells of each change, to a page that listens. */
+/** Where the server tells of each change, to a page that listens. It is heard by way of news.ts, as is what an agent does (`follow`): one
+ *  connection for all windows of the browser, where it can be. */
 const NEWS = '/api/kept/events';
 const readAll = () => call<Record<string, string>>('GET', '/kept');
 /** How long a page that opens waits for its news before it reads without, in thousandths of a second. */
@@ -62,8 +65,8 @@ const NEWS_WITHIN = 1000;
 /** What is kept, read once the news of it is there, so that nothing written between the two is missed. What is told until the answer has
  *  come is handed on with it. Where the news does not open, the page opens without, and reads again once it does. */
 async function keptNow(): Promise<Shared> {
-  const stream = new EventSource(NEWS);
-  const early: MessageEvent[] = [];
+  const stream = newsOf(NEWS);
+  const early: Line[] = [];
   let opened = 0;
   stream.onmessage = (one) => void early.push(one);
   await new Promise<void>((then) => {
@@ -114,13 +117,17 @@ async function sent(key: string, text: string, heads?: Readonly<Record<string, s
  *  server, or written over as ever; and what another writes after is told, now that the news is open.
  *
  *  `news` is a stream that was opened before `all` was read, with what it told since, and whether some was `missed` all the same. */
-export function keptThere(all: Record<string, string>, news: { stream: EventSource; early: readonly MessageEvent[]; missed: boolean } = { stream: new EventSource(NEWS), early: [], missed: false }): Shared {
+export function keptThere(all: Record<string, string>, news: { stream: Stream; early: readonly Line[]; missed: boolean } = { stream: newsOf(NEWS), early: [], missed: false }): Shared {
   const held = new Map(Object.entries(all));
   /** The names whose value is not sent yet, or was sent and not answered. */
   const waiting = new Set<string>();
   /** The name that is being sent, and what another page wrote there meanwhile. */
   let going: string | null = null;
   let meanwhile: string | null = null;
+  /** What is sent under that name, and what waits until it is told of. */
+  let sentNow: { value: string; told: () => void } | null = null;
+  /** What was sent last under each name. */
+  const lastSent = new Map<string, string>();
   const heard = hearers<[string, string]>();
   const refused = hearers<[string]>();
   const { stream } = news;
@@ -146,13 +153,15 @@ export function keptThere(all: Record<string, string>, news: { stream: EventSour
     const told = new Promise<void>((then) => own.set(key, then));
     const said = await sends(key, text, { 'x-from': from === null ? 'none' : revisionOf(from) });
     if (said.written === false) return said.there ?? '';
-    // Each write is told of in its turn, so all that is heard before this page's own is older than it.
-    if (stream.readyState === EventSource.OPEN) {
-      let late: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([told, new Promise((then) => (late = setTimeout(then, TOLD_WITHIN)))]);
-      clearTimeout(late);
-    }
+    await soon(told);
     return null;
+  };
+  /** Waits a while for this page's own write to be told of. Each is told of in its turn, so all that is heard before it is older than it. */
+  const soon = async (told: Promise<void>) => {
+    if (stream.readyState !== EventSource.OPEN) return;
+    let late: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([told, new Promise((then) => (late = setTimeout(then, TOLD_WITHIN)))]);
+    clearTimeout(late);
   };
   const saving = new Saving(() => (texts.again(), push()));
   const texts: Texts = new Texts((key) => held.get(key) ?? null, put, heard.tell, refused.tell, saving);
@@ -193,7 +202,7 @@ export function keptThere(all: Record<string, string>, news: { stream: EventSour
   };
   // Another page of the same app that changes something is heard; what this one wrote is not heard again.
   stream.onmessage = ({ data }) => {
-    const { key, value, by } = JSON.parse(data as string) as { key: string; value: string; by: string };
+    const { key, value, by } = JSON.parse(data) as { key: string; value: string; by: string };
     unsure?.add(key);
     if (isCompared(key)) {
       if (by !== PAGE) return texts.heard(key, value);
@@ -201,14 +210,24 @@ export function keptThere(all: Record<string, string>, news: { stream: EventSour
       return own.get(key)?.();
     }
     // What this page has not sent yet is written over whatever is there. While it is being sent, what another wrote is taken up once it is
-    // answered, unless this page's own is told of after it, or is not taken in and is to be sent again.
-    if (by === PAGE) return void (key === going && (meanwhile = null));
+    // answered and told of, unless this page's own is told of after it, or is not taken in and is to be sent again.
+    if (by === PAGE) {
+      if (key === going) {
+        meanwhile = null;
+        if (value === sentNow?.value) sentNow.told();
+      }
+      // Told of so late that it was not waited for: what others wrote before it may have been taken up since, and this was kept after that.
+      else if (value === lastSent.get(key) && !waiting.has(key)) take(key, value);
+      return;
+    }
     if (waiting.has(key)) return;
     if (key === going) return void (meanwhile = value);
     take(key, value);
   };
   // The server answers, maybe again: what was missed is read, and what was not answered is sent to it.
   stream.onopen = () => {
+    // What is waited for may have been told while nothing was heard: it is not waited for any more, and all is read again.
+    sentNow?.told();
     void catchUp();
     saving.now();
   };
@@ -219,9 +238,14 @@ export function keptThere(all: Record<string, string>, news: { stream: EventSour
       waiting.delete(key);
       [going, meanwhile] = [key, null];
       try {
-        await sends(key, held.get(key) ?? '');
+        const value = held.get(key) ?? '';
+        lastSent.set(key, value);
+        const told = new Promise<void>((then) => (sentNow = { value, told: then }));
+        await sends(key, value);
         untaken.delete(key);
         saving.taken(key, waiting.has(key));
+        // The answer may come before the news of it, and what another wrote before it after the answer.
+        await soon(told);
       } catch (error) {
         if (!(error instanceof NotTaken)) {
           // Nobody knows whether it was written: it is sent again, as it is by then, and the others that wait with it.
@@ -281,7 +305,7 @@ export interface Said {
 
 /** Follows what happens; `again` where some of it may have been missed. */
 export function follow(heard: (one: Heard) => void, again: () => void): void {
-  const stream = new EventSource('/api/ask/events');
+  const stream = newsOf('/api/ask/events');
   let lost = false;
   stream.onopen = () => {
     if (lost) again();

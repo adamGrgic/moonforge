@@ -2,7 +2,7 @@
 // all else, such as a lesson done. The app's server is played here, and the clock is the test's own.
 
 import type { TestContext } from 'node:test';
-import { test } from 'node:test';
+import { test as once } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MOST_SENT } from './ask/link.ts';
@@ -14,6 +14,18 @@ import { revisionOf } from './revision.ts';
 import { NotTaken } from './saving.ts';
 import type { Shared } from './shared.ts';
 import { sharedHere } from './shared.ts';
+import type { By, Source } from './standin.ts';
+import { Browser } from './standin.ts';
+
+/** How the window hears in the test that runs: each test that goes through the server is run both ways (ask/news.ts). */
+let by: By = 'its own stream';
+const test = (name: string, run: (t: TestContext) => unknown) => {
+  for (const way of ['its own stream', 'a worker'] as const)
+    once(`${name} [heard by ${way}]`, async (t) => {
+      by = way;
+      await run(t);
+    });
+};
 
 const quiet = async () => {
   for (let n = 0; n < 60; n += 1) await new Promise((then) => setImmediate(then));
@@ -41,15 +53,28 @@ async function served(t: TestContext, begun: Record<string, string> = {}): Promi
   const files = new Map(Object.entries(begun));
   const sent: [string, string][] = [];
   let does: Does = 'answers';
-  let stream!: { readyState: number; onopen?: () => void; onmessage?: (said: { data: string }) => void };
-  class Stream {
+  let stream!: Source;
+  class Stream implements Source {
+    static CONNECTING = 0;
     static OPEN = 1;
+    static CLOSED = 2;
+    path: string;
     readyState = 1;
-    constructor() {
+    onopen: Source['onopen'] = null;
+    onerror: Source['onerror'] = null;
+    onmessage: Source['onmessage'] = null;
+    constructor(path: string) {
+      this.path = path;
       stream = this;
+      if (by === 'a worker') setImmediate(() => this.onopen?.());
+    }
+    close() {
+      this.readyState = 2;
     }
   }
-  globalThis.EventSource = Stream as unknown as typeof EventSource;
+  Object.assign(globalThis, { EventSource: Stream });
+  if (by === 'a worker') new Browser(Stream).wear();
+  else Reflect.deleteProperty(globalThis, 'SharedWorker');
   const tells = (key: string, value: string, by: string) => stream.readyState === 1 && stream.onmessage?.({ data: JSON.stringify({ key, value, by }) });
   globalThis.fetch = (async (path: string, { method, headers, body }: { method: string; headers: Record<string, string>; body: string }) => {
     if (method === 'GET') {
@@ -72,13 +97,17 @@ async function served(t: TestContext, begun: Record<string, string> = {}): Promi
     return { ok: true, status: 200, json: async () => ({ written: true }) };
   }) as unknown as typeof fetch;
   const { keptThere } = (await import(`./ask/link.ts?saving=${(windows += 1)}`)) as typeof import('./ask/link.ts');
+  const kept = keptThere(Object.fromEntries(files));
+  await quiet();
   return {
-    kept: keptThere(Object.fromEntries(files)),
+    kept,
     files,
     sent,
     does: (what) => {
       does = what;
+      const was = stream.readyState;
       stream.readyState = what === 'away' || what === 'loses' ? 0 : 1;
+      if (stream.readyState < was) stream.onerror?.();
     },
     opens: () => stream.onopen?.(),
     other: (key, value) => void (files.set(key, value), tells(key, value, 'another')),
@@ -296,6 +325,7 @@ test('what another window wrote is written over by what waits here, and taken up
   const { kept, files, does, other, after } = await served(t);
   const SKY = 'moonforge.sky';
   other(SKY, 'theirs');
+  await quiet();
   assert.equal(kept.read(SKY), 'theirs');
   does('away');
   kept.write(SKY, 'mine');
@@ -338,7 +368,7 @@ test('what the server refused of a window is not written over by what is read as
   assert.deepEqual([files.get(SKY), files.get(CODE), new Bench(kept).draftsOf('loop')], ['mine again', 'mine again', []]);
 });
 
-test('with no server a text that could not be written is tried again too, and one there is no room for is said', async (t) => {
+once('with no server a text that could not be written is tried again too, and one there is no room for is said', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const held = new Map<string, string>();
   let wrong: Error | null = new Error('It could not be written.');

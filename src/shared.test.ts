@@ -1,136 +1,32 @@
 // Two windows of one part that write the same text, as each way of keeping it has them: through the app's server (ask/link.ts), which
 // is played here by what server/src/kept.rs does, and with none, by a browser whose store is seen late from another window.
 
-import { test } from 'node:test';
+import type { TestContext } from 'node:test';
+import { test as once } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
 import { keptIn, Places, treeIn } from './places.ts';
 import { AGAIN, againOf, askAgain, bothProgress, DONE, doneIn, isProgress, markDone, markRight, RIGHT, rightIn, unmarkRight } from './progress.ts';
-import { revisionOf } from './revision.ts';
+import type { Around, By, Served } from './standin.ts';
+import { quiet, served as standsFor, tick } from './standin.ts';
 import type { Shared } from './shared.ts';
 import { draftsIn, putProgress, sharedHere, stepIn, withDraft } from './shared.ts';
 
-const tick = () => new Promise((then) => setImmediate(then));
-/** Until all that was sent is answered and told. */
-const quiet = async () => {
-  for (let n = 0; n < 200; n += 1) await tick();
+/** How the windows hear in the test that runs: each test that goes through the server is run both ways (ask/news.ts). One that does not is
+ *  run `once`. */
+let by: By = 'its own stream';
+const served = (begun: Record<string, string> = {}): Served => standsFor(begun, by);
+const test = (name: string, run: (t: TestContext) => unknown) => {
+  for (const way of ['its own stream', 'a worker'] as const)
+    once(`${name} [heard by ${way}]`, async (t) => {
+      by = way;
+      // The clock is the test's own, so that what a window of it still waits for never comes in the next one.
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      await run(t);
+      await quiet();
+    });
 };
-
-/** A page says who it is by an id its module makes: each window here has a module of its own. */
-const PAGES = (await Promise.all([1, 2, 3, 4].map((n) => import(`./ask/link.ts?window=${n}`)))) as (typeof import('./ask/link.ts'))[];
-
-/** Something windows are opened in, and what is kept there. */
-interface Around {
-  /** Whether the windows stop hearing of each other's writes: only what goes through the server can be made to. */
-  deaf?: (is: boolean) => void;
-  window: () => Shared;
-  kept: (key: string) => string | undefined;
-  /** From now on what is asked is done and its answer is lost on its way, or is answered again. */
-  loses: (is: boolean) => void;
-}
-
-interface Served extends Around {
-  down: (is: boolean) => void;
-  deaf: (is: boolean) => void;
-  holds: (is: boolean) => void;
-  /** The news of one window, by its number from 0, breaks, or opens: what is written while it is broken that window is never told. */
-  breaks: (window: number, is: boolean) => void;
-  /** A window that comes in as the page does, by the server alone. Its news opens once `breaks` says so. */
-  arrives: () => ReturnType<(typeof PAGES)[number]['arrive']>;
-  /** From now on what is asked is done at once, and its answer waits until it is let go. */
-  slow: (what: 'reads' | 'writes', is: boolean) => void;
-  /** Whether reading all that is kept is refused. */
-  unread: (is: boolean) => void;
-  /** All that was asked, a line each, as `GET /api/kept`. */
-  asked: string[];
-}
-
-/** The app's server, as far as what is kept: a write is compared and done in one turn, and told to every page in that order. */
-function served(begun: Record<string, string> = {}): Served {
-  const files = new Map(Object.entries(begun));
-  const asked: string[] = [];
-  const waiting: Record<'reads' | 'writes', (() => void)[] | null> = { reads: null, writes: null };
-  const letGo = (what: 'reads' | 'writes') => waiting[what] && new Promise<void>((then) => void waiting[what]!.push(then));
-  let unread = false;
-  const streams: { onmessage?: (said: { data: string }) => void; onopen?: () => void; readyState: number }[] = [];
-  let down = false;
-  let loses = false;
-  /** Whether what is written is told to nobody; and what waits to be told, where it is told late. */
-  let deaf = false;
-  let waits: (() => void)[] | null = null;
-  class Stream {
-    static OPEN = 1;
-    readyState = 1;
-    constructor() {
-      streams.push(this);
-    }
-  }
-  globalThis.EventSource = Stream as unknown as typeof EventSource;
-  globalThis.fetch = (async (path: string, { method, headers, body }: { method: string; headers: Record<string, string>; body: string }) => {
-    asked.push(`${method} ${path}`);
-    await tick();
-    if (down) throw new Error('no answer');
-    if (path === '/api/app') return { ok: true, status: 200, json: async () => ({ in: true }) };
-    if (method === 'GET') {
-      const [all, refused] = [Object.fromEntries(files), unread];
-      await letGo('reads');
-      await tick();
-      return refused ? { ok: false, status: 409, json: async () => ({ code: 1007, says: 'It could not be read.' }) } : { ok: true, status: 200, json: async () => all };
-    }
-    const key = path.slice('/api/kept/'.length);
-    const there = files.get(key);
-    const from = headers['x-from'];
-    let answer: object = { written: true };
-    if (from !== undefined && there !== undefined && revisionOf(there) !== from) answer = { written: false, there };
-    else {
-      files.set(key, body);
-      const data = JSON.stringify({ key, value: body, by: headers['x-page'] });
-      // One whose news is broken as it is written is not told of it, nor one whose news breaks before it comes.
-      const hearing = streams.filter((one) => one.readyState === 1);
-      const tells = () => hearing.forEach((one) => one.readyState === 1 && one.onmessage?.({ data }));
-      if (waits) waits.push(tells);
-      else if (!deaf) void tick().then(tells);
-    }
-    const lost = loses;
-    await letGo('writes');
-    await tick();
-    if (lost) throw new Error('no answer');
-    return { ok: true, status: 200, json: async () => answer };
-  }) as unknown as typeof fetch;
-  return {
-    window: () => PAGES[streams.length]!.keptThere(Object.fromEntries(files)),
-    kept: (key) => files.get(key),
-    loses: (is) => void (loses = is),
-    deaf: (is) => void (deaf = is),
-    holds: (is) => {
-      const told = waits ?? [];
-      waits = is ? told : null;
-      if (!is) for (const one of told) one();
-    },
-    down: (is) => {
-      down = is;
-      if (!is) for (const one of streams) if (one.readyState === 1) one.onopen?.();
-    },
-    breaks: (window, is) => {
-      streams[window]!.readyState = is ? 0 : 1;
-      if (!is) streams[window]!.onopen?.();
-    },
-    arrives: () => {
-      Object.assign(globalThis, { location: { protocol: 'http:', hash: '' } });
-      const coming = PAGES[streams.length]!.arrive();
-      Reflect.deleteProperty(globalThis, 'location');
-      return coming;
-    },
-    slow: (what, is) => {
-      const waited = waiting[what] ?? [];
-      waiting[what] = is ? waited : null;
-      if (!is) for (const then of waited) then();
-    },
-    unread: (is) => void (unread = is),
-    asked,
-  };
-}
 
 /** A browser with no server: its store is written at once in the window that writes, and seen in another only a while later; its
  *  database does one transaction after another. */
@@ -282,7 +178,7 @@ test('Undo of an agent\'s change keeps what was typed after it.', () => {
   assert.match(bench.refusal!, /so Undo took nothing out/);
 });
 
-test('Two windows with no server that write at once lose neither text.', async () => {
+once('Two windows with no server that write at once lose neither text.', async () => {
   const lines = (n: number, m: number) => [`# one ${n}`, 'li t0, 1', 'li t1, 1', `# other ${m}`].join('\n');
   const place = browser();
   const [one, other] = await two(place, lines(0, 0), 'loop');
@@ -305,7 +201,7 @@ test('Two windows with no server that write at once lose neither text.', async (
   for (const bench of all) assert.deepEqual([bench.codeOf('loop'), ...bench.draftsOf('loop')].sort(), ['li t0, 9', 'li t1, 9', 'li t2, 9']);
 });
 
-test('what this browser kept before texts were compared is there, and is written on from', async () => {
+once('what this browser kept before texts were compared is there, and is written on from', async () => {
   const place = browser({ 'moonforge.code.loop': 'li t0, 4' });
   const bench = new Bench(place.window());
   assert.equal(bench.codeOf('loop'), 'li t0, 4');
@@ -314,7 +210,7 @@ test('what this browser kept before texts were compared is there, and is written
   assert.deepEqual([place.kept('moonforge.code.loop'), new Bench(place.window()).codeOf('loop'), bench.refusal], ['li t0, 5', 'li t0, 5', null]);
 });
 
-test('a new text there is no room for is not there, as whoever keeps it looks', () => {
+once('a new text there is no room for is not there, as whoever keeps it looks', () => {
   const kept = browser({}, 10).window();
   kept.write('moonforge.code.new', 'longer than there is room for');
   assert.equal(kept.read('moonforge.code.new'), null);
@@ -322,7 +218,7 @@ test('a new text there is no room for is not there, as whoever keeps it looks', 
   assert.equal(kept.read('moonforge.code.new'), 'short');
 });
 
-test('where a browser has no database, a text is compared with its store', async () => {
+once('where a browser has no database, a text is compared with its store', async () => {
   const held = new Map([['moonforge.code.loop', 'a']]);
   const kept: Kept = { read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true };
   const { put, look } = stepIn(kept, () => undefined);
@@ -398,7 +294,6 @@ test('a file taken out of those that were right in one window as another is adde
 });
 
 test('a lesson done, a file added and one taken out whose answer was lost are sent again, and nothing of the other window is lost by it', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
   for (const [how, around] of ways)
     for (const loser of ['one', 'other', 'both'])
       for (const deaf of how === 'through the server' ? [false, true] : [false]) {
@@ -430,7 +325,6 @@ test('a lesson done, a file added and one taken out whose answer was lost are se
 });
 
 test('a file put in and taken out again while no answer came is out, though another window wrote after it was put in', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
   for (const [how, around] of ways) {
     const place = around({ [PART_RIGHT]: '["list"]' });
     const [one, other] = [place.window(), place.window()];
@@ -451,9 +345,9 @@ test('a file put in and taken out again while no answer came is out, though anot
 });
 
 test('a file whose answer was lost, and that another window took out since, is not put in again where its writing was told of', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
   const place = served({ [PART_RIGHT]: '["list"]' });
   const [one, other] = [place.window(), place.window()];
+  await quiet();
   place.loses(true);
   markRight(partOf(one), 'loop');
   await quiet();
@@ -467,7 +361,6 @@ test('a file whose answer was lost, and that another window took out since, is n
 });
 
 test('where the server tells of the writes long after it answered them, both windows have both lessons in the end', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
   const place = served({ [DONE]: '["c:first:l-old"]' });
   const [one, other] = [place.window(), place.window()];
   place.holds(true);
@@ -486,7 +379,6 @@ test('where the server tells of the writes long after it answered them, both win
 });
 
 test('three windows that finish lessons and take files out, at any distance from one another and with answers lost, lose none and bring none back', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
   let at = 7;
   const chance = () => (at = (at * 48271) % 2147483647) / 2147483647;
   for (const [how, around] of ways)
@@ -520,7 +412,7 @@ test('three windows that finish lessons and take files out, at any distance from
     }
 });
 
-test('an install whose lists are only in the browser\'s store, from before they were compared, keeps all that is in them', async () => {
+once('an install whose lists are only in the browser\'s store, from before they were compared, keeps all that is in them', async () => {
   const place = browser({ [DONE]: '["c:first:l-old"]', [RIGHT]: '["old","loop"]' });
   const [one, other] = [place.window(), place.window()];
   assert.deepEqual(done(one), ['c:first:l-old']);
@@ -534,7 +426,7 @@ test('an install whose lists are only in the browser\'s store, from before they 
   assert.deepEqual([one, other, place.window()].map((kept) => sorted(rightIn(kept.read(RIGHT)))), Array(3).fill(['old', 'sum']));
 });
 
-test('the first write of a list to the database is compared with the store, and is not taken for the first there is', async () => {
+once('the first write of a list to the database is compared with the store, and is not taken for the first there is', async () => {
   const kept: Kept = { read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true };
   const held = new Map([[DONE, '["old"]'], ['moonforge.code.loop', 'a']]);
   const inDatabase = new Map<string, string>();
@@ -556,7 +448,7 @@ test('the first write of a list to the database is compared with the store, and 
   assert.deepEqual([held.get(DONE), inDatabase.get(DONE)], Array(2).fill('["old","new"]'));
 });
 
-test('two lists of progress always fit together, and one that comes to what is kept is that very text', () => {
+once('two lists of progress always fit together, and one that comes to what is kept is that very text', () => {
   assert.deepEqual(JSON.parse(bothProgress(['["a","b"]'], '["b","c"]', '["a","b","d"]')), ['b', 'd', 'c']);
   assert.equal(bothProgress(['["a"]'], '["a"]', '["b", "a"]'), '["b", "a"]');
   assert.equal(bothProgress([null], '["a"]', '[ "a" ]'), '[ "a" ]');
@@ -677,7 +569,6 @@ test('all that was missed is there before the first of it is told', async () => 
 });
 
 test('what a window had not sent as its news broke is there afterwards, and so is what another wrote under another name', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
   for (const how of ['not sent', 'sent, and its answer lost']) {
     const place = served({ [SKY]: 'as it was', [TREE]: '[]', [DONE]: '["c:first:l-old"]', [LOOP]: 'a\nb\nc' });
     const [one, other] = [place.window(), place.window()];
@@ -783,7 +674,6 @@ test('what a window writes itself while all is read again is not put back to wha
 });
 
 test('what was on its way as the news broke is not put back, and what another wrote after it is there', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
   for (const after of [false, true]) {
     const place = served({ [SKY]: '0', [LOOP]: '0' });
     const [one, other] = [place.window(), place.window()];
@@ -866,7 +756,9 @@ test('a window that missed nothing is told nothing and sends nothing as its news
 test('what is written between the first reading and the news of a window that opens is not missed', async () => {
   const place = served({ [SKY]: '0', [LOOP]: '0' });
   const other = place.window();
-  const reads = () => place.asked.filter((one) => one === 'GET /api/kept').length;
+  await quiet();
+  const before = place.asked.length;
+  const reads = () => place.asked.slice(before).filter((one) => one === 'GET /api/kept').length;
   place.slow('reads', true);
   const coming = place.arrives();
   await quiet();
@@ -886,7 +778,6 @@ test('what is written between the first reading and the news of a window that op
 });
 
 test('a window whose news does not open at first opens all the same, and reads again once it does', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
   const place = served({ [SKY]: '0' });
   const other = place.window();
   const coming = place.arrives();
@@ -903,7 +794,6 @@ test('a window whose news does not open at first opens all the same, and reads a
 });
 
 test('three windows whose news breaks and whose answers are lost, at any distance from one another, have what is kept in the end, and no lesson done is lost', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
   let at = 11;
   const chance = () => (at = (at * 48271) % 2147483647) / 2147483647;
   for (let round = 0; round < 20; round += 1) {
@@ -954,7 +844,7 @@ test('so it is today, and is no promise: of the workspaces, or of one tree, chan
   }
 });
 
-test('drafts are kept once each, and what cannot be read among them is left out', () => {
+once('drafts are kept once each, and what cannot be read among them is left out', () => {
   const said = withDraft(withDraft(withDraft(null, 'a\nb'), 'c'), 'a\nb');
   assert.deepEqual(draftsIn(said), ['a\nb', 'c']);
   assert.deepEqual(draftsIn(`nonsense\n${said}\n5`), ['a\nb', 'c']);
