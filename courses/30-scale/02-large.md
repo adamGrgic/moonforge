@@ -78,7 +78,8 @@ simContract(
         const where = state.turn === 0 ? 'not begun' : state.turn <= n ? `on the way there, at layer ${state.at + 1}` : `on the way back, at layer ${state.at + 1}`;
         c.fillStyle = view.look.ink;
         c.fillText(state.trains ? 'training' : 'only running', 20, 24);
-        c.fillText(`${where}; held: what went into ${count} of ${n} layers`, 20, view.height - 14);
+        c.fillText(`${where};`, 20, view.height - 32);
+        c.fillText(`held: what went into ${count} of ${n} layers`, 20, view.height - 14);
       },
       says: (state) => `What went into ${state.held.filter(Boolean).length} of ${state.layers} layers is held.`,
     },
@@ -963,7 +964,7 @@ simContract(
           }
         }
         c.fillStyle = view.look.dim;
-        c.fillText('the turns go to the right; a number is the small batch', left, 20);
+        c.fillText('the turns go to the right; a number is the small batch', 12, 20);
         c.fillStyle = view.look.ink;
         c.fillText(state.turn === turns ? `through in ${turns} turns` : `turn ${state.turn}`, 12, view.height - 14);
       },

@@ -52,9 +52,9 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const scale = Math.min(view.width, view.height - 30) / 7;
+        const scale = Math.min(view.width, view.height - 46) / 7;
         const sx = (v) => view.width / 2 + v * scale;
-        const sy = (v) => (view.height - 30) / 2 - v * scale;
+        const sy = (v) => (view.height - 46) / 2 - v * scale;
         const near = state.points.slice(0, state.asked);
         if (state.asked) {
           const last = near[near.length - 1];
@@ -77,8 +77,8 @@ simContract(
         const first = near.filter((one) => one.kind === 0).length;
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.asked ? `${state.asked} asked: ${first} of the first kind, ${state.asked - first} of the second. It says ${first * 2 === state.asked ? 'a tie' : first * 2 > state.asked ? 'the first' : 'the second'}.` : 'The square is the new point. Nobody asked yet.';
-        c.fillText(said, 12, view.height - 10);
+        const said = state.asked ? [`${state.asked} asked: ${first} of the first kind, ${state.asked - first} of the second.`, `It says ${first * 2 === state.asked ? 'a tie' : first * 2 > state.asked ? 'the first' : 'the second'}.`] : ['The square is the new point. Nobody asked yet.'];
+        said.forEach((line, at) => c.fillText(line, 12, view.height - 27 + 17 * at));
       },
       says: (state) => `${state.asked} of ${state.k} neighbours asked.`,
     },
@@ -659,10 +659,6 @@ simContract(
       draw(c, state, view) {
         const x = (v) => 20 + v * (view.width - 40);
         const rows = { true: view.height * 0.3, false: view.height * 0.62 };
-        c.fillStyle = view.look.dim;
-        c.font = '12px sans-serif';
-        c.fillText('ill', 20, rows.true - 18);
-        c.fillText('healthy', 20, rows.false - 18);
         state.people.forEach((one, at) => {
           const called = one.score >= state.cut;
           c.fillStyle = one.ill ? view.look.inks[1] : view.look.inks[0];
@@ -676,6 +672,10 @@ simContract(
         c.moveTo(x(state.cut), 20);
         c.lineTo(x(state.cut), view.height - 40);
         c.stroke();
+        c.fillStyle = view.look.dim;
+        c.font = '12px sans-serif';
+        c.fillText('ill', 20, rows.true - 18);
+        c.fillText('healthy', 20, rows.false - 18);
         const called = state.people.filter((one) => one.score >= state.cut);
         const found = called.filter((one) => one.ill).length;
         const ill = state.people.filter((one) => one.ill).length;

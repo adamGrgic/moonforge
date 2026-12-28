@@ -16,5 +16,8 @@
 <circle cx="300" cy="132.5" r="3" fill="none"/>
 <text x="294" y="58" text-anchor="end" fill="currentColor" stroke="none">far off, the guess</text>
 <text x="294" y="72" text-anchor="end" fill="currentColor" stroke="none">misses by the bar</text>
-<text x="180" y="300" text-anchor="middle" fill="currentColor" stroke="none">solid: the sum worked out again   dashed: the grads' guess</text>
+<path d="M70 293 L100 293" stroke-width="2"/>
+<text x="108" y="297" fill="currentColor" stroke="none">solid: the sum worked out again</text>
+<path d="M70 310 L100 310" stroke-dasharray="6 4" stroke-opacity="0.8"/>
+<text x="108" y="314" fill="currentColor" stroke="none">dashed: the grads' guess</text>
 </svg>

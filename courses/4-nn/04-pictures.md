@@ -55,7 +55,7 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const cell = Math.min(24, (view.height - 40) / SIZE);
+        const cell = Math.min(24, (view.height - 52) / SIZE);
         const shade = (value, most) => Math.max(0, Math.min(1, value / most));
         state.picture.forEach((row, y) =>
           row.forEach((value, x) => {

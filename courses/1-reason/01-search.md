@@ -366,7 +366,7 @@ simContract(
         box(state.goal[0], state.goal[1], view.look.tints.orange);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.way.length ? `Found in ${state.way.length - 1} moves, after taking out ${state.taken.length}.` : state.over ? `No way through: all ${state.taken.length} it could reach were taken out.` : `${state.taken.length} taken out, ${state.frontier.length} waiting in the frontier.`;
+        const said = state.way.length ? `Found in ${state.way.length - 1} moves, after taking out ${state.taken.length}.` : state.over ? `No way: all ${state.taken.length} it could reach were taken out.` : `${state.taken.length} taken out, ${state.frontier.length} waiting in the frontier.`;
         c.fillText(said, left, view.height - 12);
       },
       says: (state) => `${state.taken.length} taken out, ${state.frontier.length} waiting.`,
@@ -993,7 +993,7 @@ simContract(
         c.stroke();
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.found ? `Found at depth ${state.deepest}: ${state.visited} visits in all, ${state.seen.length} of them in the last round.` : `Limit ${state.limit}: ${state.seen.length} visited this round, ${state.visited} in all.`;
+        const said = state.found ? `Found at depth ${state.deepest}: ${state.visited} visits in all, ${state.seen.length} in the last round.` : `Limit ${state.limit}: ${state.seen.length} visited this round, ${state.visited} in all.`;
         c.fillText(said, 12, view.height - 12);
       },
       says: (state) => `Limit ${state.limit}, ${state.visited} visits in all.`,

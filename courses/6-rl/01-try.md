@@ -50,7 +50,8 @@ simContract(
           c.fillStyle = at === state.last ? view.look.accent : view.look.inks[2];
           c.fillRect(20 + at * wide + 10, floor - tall, wide - 20, tall);
           c.fillStyle = view.look.ink;
-          c.fillText(`pays ${state.pays[at]}, seems ${state.mean[at].toFixed(2)}`, 20 + at * wide + 10, floor + 20);
+          c.fillText(`pays ${state.pays[at]},`, 20 + at * wide + 10, floor + 19);
+          c.fillText(`seems ${state.mean[at].toFixed(2)}`, 20 + at * wide + 10, floor + 37);
         });
         c.fillStyle = view.look.dim;
         c.fillText(`plays of each machine; won ${state.won} of ${state.plays}`, 20, 24);

@@ -184,7 +184,7 @@ simContract(
         const left = 40;
         const right = view.width - 16;
         const top = 24;
-        const bottom = view.height - 40;
+        const bottom = view.height - 54;
         const most = Math.max(4, state.prize / 2);
         const y = (v) => bottom - (Math.min(v, most) / most) * (bottom - top);
         c.strokeStyle = view.look.faint;
@@ -218,7 +218,8 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const average = state.played ? state.won / state.played : 0;
-        c.fillText(`${state.played} games, ${average.toFixed(2)} coins a game; expected ${(state.prize / 6).toFixed(2)}, the ticket costs 2`, 12, view.height - 14);
+        c.fillText(`${state.played} games, ${average.toFixed(2)} coins a game;`, 12, view.height - 30);
+        c.fillText(`expected ${(state.prize / 6).toFixed(2)}, the ticket costs 2`, 12, view.height - 12);
       },
       says: (state) => `${state.played} games played, ${(state.played ? state.won / state.played : 0).toFixed(2)} coins a game on average.`,
     },

@@ -763,11 +763,12 @@ simContract(
         state.pieces.forEach((piece, at) => {
           c.fillStyle = at < state.come ? view.look.inks[0] : view.look.faint;
           c.globalAlpha = at < state.come ? 0.7 : 0.25;
-          c.fillRect(20 + at * size + 1, 36, size - 2, 34);
-          c.globalAlpha = 1;
-          c.fillStyle = view.look.ink;
-          c.fillText(piece.join(' ').slice(0, 7), 20 + at * size + 3, 58);
+          c.fillRect(20 + at * size + 1, 36, size - 2, 50);
         });
+        c.globalAlpha = 1;
+        c.fillStyle = view.look.ink;
+        // A piece's bytes stand under each other.
+        state.pieces.forEach((piece, at) => piece.forEach((byte, row) => c.fillText(String(byte), 20 + at * size + 2, 50 + row * 15)));
         c.fillStyle = view.look.dim;
         c.fillText(`held back: ${state.held.length ? state.held.join(' ') : 'nothing'}`, 20, 110);
         c.font = '30px sans-serif';

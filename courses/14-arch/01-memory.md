@@ -165,16 +165,20 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const wide = Math.min(80, (view.width - 24) / state.slots.length);
+        // Many slots stand in two rows.
+        const across = state.slots.length > 8 ? 8 : state.slots.length;
+        const wide = Math.min(80, (view.width - 24) / across);
         c.font = '13px sans-serif';
         state.slots.forEach((line, slot) => {
           const now = state.last && state.last.slot === slot;
+          const x = 12 + (slot % across) * wide;
+          const y = 30 + Math.floor(slot / across) * 76;
           c.fillStyle = now ? (state.last.hit ? view.look.accent : view.look.tints.orange) : view.look.faint;
-          c.fillRect(12 + slot * wide, 30, wide - 6, 40);
+          c.fillRect(x, y, wide - 6, 40);
           c.fillStyle = view.look.ink;
-          c.fillText(line === null ? 'empty' : `line ${line}`, 16 + slot * wide, 55);
+          c.fillText(line === null ? 'empty' : `line ${line}`, x + (wide < 60 ? 1 : 4), y + 25);
           c.fillStyle = view.look.dim;
-          c.fillText(`slot ${slot}`, 16 + slot * wide, 88);
+          c.fillText(`slot ${slot}`, x + (wide < 60 ? 1 : 4), y + 58);
         });
         c.fillStyle = view.look.ink;
         const said = state.last ? `address ${state.last.address}: line ${state.last.line}, slot ${state.last.slot}, a ${state.last.hit ? 'hit' : 'miss'}` : 'The cache begins empty.';

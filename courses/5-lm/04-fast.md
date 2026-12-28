@@ -392,7 +392,8 @@ simContract(
         c.font = '14px sans-serif';
         c.fillStyle = view.look.ink;
         const said = state.kept ? 'kept: only the new word is worked out' : 'not kept: every word is worked out again';
-        c.fillText(`${state.words} words written, ${state.worked} worked out (${said})`, 20, view.height - 20);
+        c.fillText(`${state.words} words written, ${state.worked} worked out`, 20, view.height - 30);
+        c.fillText(`(${said})`, 20, view.height - 12);
       },
       says: (state) => `${state.words} words written, ${state.worked} worked out.`,
     },
@@ -715,19 +716,22 @@ simContract(
       draw(c, state, view) {
         const size = Math.min(34, (view.width - 60) / 10);
         c.font = '13px sans-serif';
-        state.rounds.forEach((round, row) => {
-          const y = 16 + row * (size * 0.8);
+        // The last eight rounds, each as low as leaves the words under them free.
+        const high = Math.min(size * 0.8, (view.height - 78) / 8);
+        state.rounds.slice(-8).forEach((round, row) => {
+          const y = 12 + row * high;
           round.forEach((one, at) => {
             c.fillStyle = one === 'kept' ? view.look.tints.green : one === 'wrong' ? view.look.tints.red : view.look.accent;
             c.globalAlpha = one === 'wrong' ? 0.45 : 0.85;
-            c.fillRect(20 + at * size, y, size - 4, size * 0.8 - 4);
+            c.fillRect(20 + at * size, y, size - 4, high - 4);
           });
           c.globalAlpha = 1;
         });
         c.fillStyle = view.look.ink;
         const mean = state.count ? (state.total / state.count).toFixed(2) : '0';
-        c.fillText('green: a guess kept   red: the first wrong one, thrown away   bright: its own word', 20, view.height - 34);
-        c.fillText(`${state.count} rounds, ${mean} words a round`, 20, view.height - 14);
+        c.fillText('green: a guess kept   bright: its own word', 20, view.height - 48);
+        c.fillText('red: the first wrong one, thrown away', 20, view.height - 30);
+        c.fillText(`${state.count} rounds, ${mean} words a round`, 20, view.height - 12);
       },
       says: (state) => `${state.count} rounds.`,
     },

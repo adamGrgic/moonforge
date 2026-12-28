@@ -842,11 +842,12 @@ simContract(
         c.fillStyle = view.look.dim;
         c.font = '13px sans-serif';
         c.fillText('ends:', 12, 100);
+        const step = Math.min(64, (view.width - 76) / state.ends.length);
         state.ends.forEach((x, k) => {
           c.fillStyle = k === state.put ? view.look.accent : view.look.inks[0];
-          c.fillRect(70 + k * 64, 80, 56, 32);
+          c.fillRect(70 + k * step, 80, step - 8, 32);
           c.fillStyle = view.look.ground;
-          c.fillText(String(x), 80 + k * 64, 101);
+          c.fillText(String(x), 80 + k * step, 101);
         });
         c.fillStyle = view.look.ink;
         c.fillText(`The longest so far: ${state.ends.length}`, 12, view.height - 16);

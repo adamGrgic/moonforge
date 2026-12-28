@@ -82,7 +82,7 @@ simContract(
           c.fillStyle = view.look.inks[at];
           c.fillRect(left + at * wide + 4, floor - one * (floor - 40), wide - 8, one * (floor - 40));
           c.fillStyle = view.look.dim;
-          c.fillText(names[at], left + at * wide + 4, floor + 18);
+          c.fillText(names[at], left + at * wide + 4, floor + 18 + 15 * (at % 2));
           c.fillText(one.toFixed(2), left + at * wide + 4, floor - one * (floor - 40) - 6);
         });
       },
@@ -368,12 +368,12 @@ simContract(
       kind: '2d',
       draw(c, state, view) {
         const wide = view.width / state.pairs;
-        const r = Math.min(wide * 0.36, view.height * 0.3);
+        const r = Math.min(wide * 0.36, view.height * 0.28);
         c.font = '13px sans-serif';
         for (let i = 0; i < state.pairs; i += 1) {
           const speed = 1 / state.base ** (i / state.pairs);
           const cx = wide * i + wide / 2;
-          const cy = view.height * 0.45;
+          const cy = view.height * 0.4;
           c.strokeStyle = view.look.line;
           c.lineWidth = 1;
           c.beginPath();
@@ -390,11 +390,14 @@ simContract(
           hand((state.place - state.distance) * speed, view.look.inks[1], r * 0.95, 3);
           hand(state.place * speed, view.look.accent, r * 0.75, 4);
           c.fillStyle = view.look.dim;
-          c.fillText(`pair ${i + 1}: ${speed.toFixed(3)} a place`, cx - r, cy + r + 22);
+          c.textAlign = 'center';
+          c.fillText(`pair ${i + 1}:`, cx, cy + r + 20);
+          c.fillText(`${speed.toFixed(3)} a place`, cx, cy + r + 37);
+          c.textAlign = 'left';
         }
         c.lineWidth = 1;
         c.fillStyle = view.look.ink;
-        c.fillText(`query at place ${state.place.toFixed(2)}, key at ${(state.place - state.distance).toFixed(2)}: the angles between stay`, 16, view.height - 16);
+        c.fillText(`query at ${state.place.toFixed(2)}, key at ${(state.place - state.distance).toFixed(2)}: the angles between stay`, 12, view.height - 16);
       },
       says: (state) => `The query stands at ${state.place.toFixed(2)}, the key ${state.distance} back.`,
     },

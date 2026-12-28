@@ -62,7 +62,7 @@ simContract(
         }
         c.fillStyle = view.look.dim;
         c.font = '13px sans-serif';
-        const said = state.half >= 1 ? `After ${state.rounds} rounds: next, ${state.half} awake places each take the one ${state.half} further on.` : `Done in ${state.rounds} rounds: the ${state.largest ? 'largest' : 'sum'} is ${state.values[0]}.`;
+        const said = state.half >= 1 ? `After ${state.rounds} rounds: ${state.half} awake places take the one ${state.half} further.` : `Done in ${state.rounds} rounds: the ${state.largest ? 'largest' : 'sum'} is ${state.values[0]}.`;
         c.fillText(said, 12, view.height - 14);
       },
       says: (state) => (state.half >= 1 ? `${state.rounds} rounds done, ${state.half} places awake.` : `The ${state.largest ? 'largest' : 'sum'}, ${state.values[0]}, after ${state.rounds} rounds.`),
@@ -509,7 +509,7 @@ simContract(
       draw(c, state, view) {
         const n = state.counts.length;
         const wide = (view.width - 24) / n;
-        const floor = view.height - 40;
+        const floor = view.height - 56;
         const top = Math.max(8, ...state.counts);
         state.counts.forEach((count, at) => {
           const tall = ((floor - 30) * count) / top;
@@ -529,7 +529,8 @@ simContract(
         c.fillStyle = view.look.dim;
         c.font = '13px sans-serif';
         const counted = state.counts.reduce((sum, one) => sum + one, 0);
-        c.fillText(`${counted} counted; ${state.queued} had to queue behind another of their wave (orange, how many came at once).`, 12, view.height - 14);
+        c.fillText(`${counted} counted; ${state.queued} queued behind one of their wave.`, 12, view.height - 28);
+        c.fillText('Orange: how many came at once.', 12, view.height - 10);
       },
       says: (state) => `${state.queued} of ${state.counts.reduce((s, one) => s + one, 0)} adds had to queue.`,
     },
@@ -718,7 +719,7 @@ simContract(
       draw(c, state, view) {
         const n = state.values.length;
         const wide = (view.width - 24) / n;
-        const floor = view.height - 40;
+        const floor = view.height - 58;
         state.values.forEach((value, at) => {
           const moved = state.swapped.includes(at) || state.swapped.includes(at - 1);
           c.fillStyle = moved ? view.look.accent : view.look.inks[0];
@@ -736,8 +737,8 @@ simContract(
         }
         c.fillStyle = view.look.dim;
         c.font = '13px sans-serif';
-        const said = state.quiet >= 2 ? `In order: ${state.swaps} swaps in ${state.round - 2} rounds, and two that only looked.` : `Round ${state.round}: ${state.swapped.length} pairs swapped (lit). The lines under show the next round's pairs.`;
-        c.fillText(said, 12, view.height - 14);
+        const said = state.quiet >= 2 ? [`In order: ${state.swaps} swaps in ${state.round - 2} rounds, and two that only looked.`] : [`Round ${state.round}: ${state.swapped.length} pairs swapped (lit).`, 'The lines under show the next round\'s pairs.'];
+        said.forEach((line, at) => c.fillText(line, 12, view.height - 28 + 18 * at));
       },
       says: (state) => `${state.round} rounds, ${state.swaps} swaps.`,
     },

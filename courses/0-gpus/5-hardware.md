@@ -69,8 +69,8 @@ simContract(
         }
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const now = state.group >= 8 ? 'All eight groups are done' : `Group ${state.group} at step ${state.done}`;
-        c.fillText(`${now}: ${state.steps} steps so far, and lanes waited ${state.busy ? Math.round((100 * state.idle) / state.busy) : 0}% of them.`, 12, view.height - 16);
+        const now = state.group >= 8 ? 'All eight done' : `Group ${state.group} at step ${state.done}`;
+        c.fillText(`${now}: ${state.steps} steps, lanes waited ${state.busy ? Math.round((100 * state.idle) / state.busy) : 0}% of them.`, 12, view.height - 16);
       },
       says: (state) => `${state.steps} steps, lanes idle ${state.busy ? Math.round((100 * state.idle) / state.busy) : 0}% of the time.`,
     },
@@ -420,7 +420,7 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.counted} of ${state.threads} adds done in ${state.steps} steps; each bar is a counter's queue.`, 12, view.height - 14);
+        c.fillText(`${state.counted} of ${state.threads} adds done in ${state.steps} steps; each bar is a queue.`, 12, view.height - 14);
       },
       says: (state) => `${state.counted} of ${state.threads} adds done in ${state.steps} steps.`,
     },

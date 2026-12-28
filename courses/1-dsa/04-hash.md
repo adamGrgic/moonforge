@@ -411,7 +411,8 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.held} of 40 taken. The last key belonged at ${state.from} and walked ${state.walk} places`, 12, 170);
+        c.fillText(`${state.held} of 40 taken.`, 12, 160);
+        c.fillText(`The last key belonged at ${state.from} and walked ${state.walk} places.`, 12, 178);
       },
       says: (state) => `${state.held} of 40 taken; the last walk was ${state.walk} long.`,
     },

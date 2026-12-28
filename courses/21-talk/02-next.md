@@ -251,10 +251,10 @@ simContract(
         c.font = '14px sans-serif';
         words.forEach((word, at) => {
           const x = 20 + at * wide;
-          const tall = (floor - 50) * state.chance[word];
+          const tall = (floor - 64) * state.chance[word];
           c.fillStyle = view.look.inks[2];
           c.fillRect(x + 6, floor - tall, wide / 2 - 8, tall);
-          const counted = ((floor - 50) * state.tally[word]) / most;
+          const counted = ((floor - 64) * state.tally[word]) / most;
           c.fillStyle = word === state.last ? view.look.accent : view.look.inks[1];
           c.fillRect(x + wide / 2, floor - counted, wide / 2 - 8, counted);
           c.fillStyle = view.look.ink;
@@ -263,7 +263,8 @@ simContract(
           c.fillText(state.chance[word].toFixed(2), x + 6, floor - tall - 6);
         });
         c.fillStyle = view.look.dim;
-        c.fillText('left of each word: its chance after "the"; right: how often it was drawn', 20, 24);
+        c.fillText('left of each word: its chance after "the";', 20, 20);
+        c.fillText('right: how often it was drawn', 20, 38);
       },
       says: (state) => `${state.drawn} words drawn: the cat ${state.tally.cat} times, the moon ${state.tally.moon}.`,
     },

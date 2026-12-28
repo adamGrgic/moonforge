@@ -644,7 +644,7 @@ simContract(
         c.fillStyle = view.look.dim;
         c.font = '13px sans-serif';
         const waiting = state.spent ? Math.round(100 - (100 * state.worked) / state.spent) : 0;
-        c.fillText(`${state.done} of ${state.blocks} blocks done: ${waiting}% of their time was spent waiting`, 12, view.height - 12);
+        c.fillText(`${state.done} of ${state.blocks} blocks done: ${waiting}% of their time was waiting`, 12, view.height - 12);
       },
       says: (state) => `${state.done} of ${state.blocks} blocks done.`,
     },

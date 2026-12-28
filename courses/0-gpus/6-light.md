@@ -971,7 +971,7 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const left = state.shapes.length - state.at;
-        c.fillText(left ? `${state.at} shapes drawn, ${left} to come; the row below is what the eye sees.` : 'All drawn: the row is what the eye sees.', 12, view.height - 16);
+        c.fillText(left ? `${state.at} shapes drawn, ${left} to come; the row is what the eye sees.` : 'All drawn: the row is what the eye sees.', 12, view.height - 16);
       },
       says: (state) => `${state.at} of ${state.shapes.length} shapes drawn.`,
     },
@@ -1367,9 +1367,9 @@ simContract(
         const means = state.sums.map((sum) => (state.paths ? sum / state.paths : 0));
         const mean = means.reduce((a, b) => a + b, 0) / means.length;
         const grain = Math.sqrt(means.reduce((a, b) => a + (b - mean) ** 2, 0) / means.length);
-        c.fillText(`${state.paths} paths for each dot; the dots differ by about ${grain.toFixed(2)}, where the true grey is 1.`, 12, view.height - 40);
+        c.fillText(`${state.paths} paths for each dot; the dots differ by about ${grain.toFixed(2)}.`, 12, view.height - 40);
         c.fillStyle = view.look.dim;
-        c.fillText('Four times the paths, half the grain.', 12, view.height - 18);
+        c.fillText('Four times the paths, half the grain. The true grey is 1.', 12, view.height - 18);
       },
       says: (state) => `${state.paths} paths for each dot.`,
     },

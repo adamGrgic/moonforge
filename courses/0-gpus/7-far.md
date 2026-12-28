@@ -670,9 +670,9 @@ simContract(
           c.fillStyle = ahead ? view.look.faint : view.look.ink;
           c.fillText(ahead ? 'ahead' : `word ${column}`, x + 6, floor + 18);
         }
-        const said = ['Each thread has worked out its fit: q of this row with k of its column.', 'Each puts exp of its fit on the table; those ahead put 0.', `All waited at the barrier, and each added up the table: ${state.sum?.toFixed(2)}.`, 'Each divides its own by the sum: the shares, in hundredths.'][state.stage];
+        const said = ['Each thread has its fit: q of this row with k of its column.', 'Each puts exp of its fit on the table; those ahead put 0.', `All waited at the barrier; each added up the table: ${state.sum?.toFixed(2)}.`, 'Each divides its own by the sum: shares, in hundredths.'][state.stage];
         c.fillStyle = view.look.ink;
-        c.fillText(said, 20, view.height - 14);
+        c.fillText(said, 12, view.height - 14);
       },
       says: (state) => (state.shares ? `Row ${state.row}: the shares are ${state.shares.map((one) => Math.round(100 * one)).join(', ')}.` : `Row ${state.row}, at stage ${state.stage} of 3.`),
     },
@@ -1139,7 +1139,7 @@ simContract(
       kind: '2d',
       draw(c, state, view) {
         const half = view.width / 2;
-        const floor = view.height - 36;
+        const floor = view.height - 54;
         // Left: the points and the line as it stands. x from 0 to 2, y from 0 to 10.
         const px = (x) => 16 + (x / 2) * (half - 32);
         const py = (y) => floor - (Math.max(-2, Math.min(12, y)) / 10) * (floor - 20);
@@ -1165,8 +1165,13 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const loss = state.losses.at(-1);
-        c.fillText(`round ${state.rounds}: w ${state.w.toFixed(2)}, b ${state.b.toFixed(2)}`, 16, view.height - 12);
-        c.fillText(`loss ${loss < 1e6 ? loss.toFixed(3) : loss.toExponential(1)} (each line up is ten times more)`, half + 16, view.height - 12);
+        // A rate too large throws w and b far out: they are written short then, as the loss is.
+        const short = (value) => (Math.abs(value) < 1e4 ? value.toFixed(2) : value.toExponential(1));
+        c.fillText(`round ${state.rounds}: w ${short(state.w)}, b ${short(state.b)}`, 16, view.height - 30);
+        c.textAlign = 'right';
+        c.fillText(`loss ${loss < 1e6 ? loss.toFixed(3) : loss.toExponential(1)}`, view.width - 16, view.height - 30);
+        c.fillText('(each line up is ten times more)', view.width - 16, view.height - 12);
+        c.textAlign = 'left';
       },
       says: (state) => `After ${state.rounds} rounds the line is y = ${state.w.toFixed(2)}x + ${state.b.toFixed(2)}, and the loss ${state.losses.at(-1).toPrecision(3)}.`,
     },

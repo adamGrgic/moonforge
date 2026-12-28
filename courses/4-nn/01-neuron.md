@@ -241,7 +241,8 @@ simContract(
         for (let k = 1; k < state.bends; k += 1) c.fillRect(X(k / state.bends) - 3, Y(curve(k / state.bends)) - 3, 6, 6);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.bends - 1} bends: a straight piece between each two, joined where it bends.`, 24, view.height - 16);
+        c.fillText(`${state.bends - 1} bends: a straight piece between each two,`, 24, view.height - 30);
+        c.fillText('joined where it bends.', 24, view.height - 12);
       },
       says: (state) => `${state.bends - 1} bends follow the curve.`,
     },
@@ -559,7 +560,7 @@ simContract(
           c.fillText(`${names[at]}: ${chance.toFixed(2)}`, 24 + at * wide + 16, floor + 20);
         });
         c.fillStyle = view.look.dim;
-        c.fillText(`Temperature ${state.t.toFixed(2)}: each score is divided by it before softmax.`, 24, view.height - 14);
+        c.fillText(`Temperature ${state.t.toFixed(2)}: softmax of each score divided by it.`, 24, view.height - 14);
       },
       says: (state) => `At a temperature of ${state.t.toFixed(2)}.`,
     },

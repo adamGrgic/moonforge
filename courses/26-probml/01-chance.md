@@ -10,7 +10,7 @@ This hat, a distribution, holds `the` with chance 0.5, `cat` 0.3 and `sat` 0.2.
 
 To draw one, lay the chances end to end from 0 to 1. `the` covers 0 to 0.5, `cat` 0.5 to 0.8, `sat` the rest. Take a number `u`: the word it falls on is drawn. This is called **sampling**. A longer piece is hit more often.
 
-`random()` gives such a number, another each time. The program's "third lab" is lesson 3.
+`random()` gives such a number, another each time.
 
 The bars count a thousand draws, now all `the`.
 
@@ -32,7 +32,7 @@ The bars count a thousand draws, now all `the`.
 words = ['the', 'cat', 'sat']
 chances = [0.5, 0.3, 0.2]
 
-# A number from 0 up to 1, made from the one it gave last. The third lab says more of it.
+# A number from 0 up to 1, made from the one it gave last. Lesson 3 says more of it.
 # `global last` lets the function change the `last` out here. % is what is left over after dividing.
 last = 1
 

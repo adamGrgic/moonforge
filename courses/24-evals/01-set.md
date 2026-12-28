@@ -429,20 +429,21 @@ simContract(
         const floor = view.height - 40;
         const most = Math.max(1, ...state.bins);
         state.bins.forEach((count, at) => {
-          const tall = ((floor - 40) * count) / most;
+          const tall = ((floor - 50) * count) / most;
           c.fillStyle = view.look.inks[2];
           c.fillRect(20 + at * wide + 1, floor - tall, wide - 2, tall);
         });
         c.strokeStyle = view.look.accent;
         c.beginPath();
-        c.moveTo(20 + state.p * 20 * wide, 30);
+        c.moveTo(20 + state.p * 20 * wide, 42);
         c.lineTo(20 + state.p * 20 * wide, floor);
         c.stroke();
         c.fillStyle = view.look.dim;
         c.font = '14px sans-serif';
         c.fillText('0', 20, floor + 18);
         c.fillText('1', view.width - 28, floor + 18);
-        c.fillText('scores of each test; the line is how good the model really is', 20, 22);
+        c.fillText('scores of each test;', 20, 18);
+        c.fillText('the line is how good the model really is', 20, 35);
       },
       says: (state) => `${state.tests} tests of ${state.n} questions; the last scored ${state.last === null ? 'nothing yet' : state.last.toFixed(2)}.`,
     },
