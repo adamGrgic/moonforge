@@ -713,6 +713,12 @@ html {
   min-height: 0;
 }
 
+/* The moving sky is drawn in one pass with the page. On a graphics card a browser may show a whole canvas on a layer of its own, which
+   then moves out of step with the words over it: a tear as one types. moonglass does this itself from 0.412.0. */
+.mg-backdrop-layer {
+  filter: opacity(1);
+}
+
 /* An agent beside the person (ask/chat.tsx). */
 .ask {
   display: flex;
