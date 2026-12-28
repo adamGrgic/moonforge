@@ -338,7 +338,7 @@ test('in the index at the level of a project, what is dropped before, between or
   // A place among those lines comes with no parent: at that level it is the project that is open, and at the level of all projects none.
   assert.match(String(dropIn(on.places, on.treeOf, [one], null, 1, index(on))), /^A thing of a part goes into a folder or a part/);
   const projects = readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8');
-  assert.match(projects, /const moved = \(lines: readonly string\[\], above: string \| null, index: number\)(?:[^\n]+\n){3}\s+const parent = above \?\? \(sections\?\.level\(\) === 'project' \? projectLine\(places\.project\.id\) : null\);/);
+  assert.match(projects, /const moved = \(lines: readonly string\[\], above: string \| null, index: number\)(?:[^\n]+\n){3}\s+const at = drawn\.now\(\);\s+const parent = above \?\? \(at\.level === 'project' \? projectLine\(at\.project\.id\) : null\);/);
 });
 
 test('where old lessons are folded into "Kept from before", a line stands between the two it was dropped between, and none of the old ones is moved', () => {
