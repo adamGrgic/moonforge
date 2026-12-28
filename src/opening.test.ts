@@ -8,7 +8,7 @@ import { registerHooks } from 'node:module';
 import type { Dock } from '../../moonglass/src/core/dock.ts';
 import { close as closeIn, groupOf } from '../../moonglass/src/core/dock.ts';
 import { pageDock } from './page.ts';
-import { byItsRoom, fitsBeside } from './under.ts';
+import { byItsRoom, fitsBeside, LESSON_LEAST } from './under.ts';
 
 const state = globalThis as unknown as { calmHere: boolean };
 registerHooks({
@@ -70,7 +70,7 @@ function page({ wide, index = true, calm = false, anchors = false }: World) {
     const [marks, style] = [new Set<string>(), new Map<string, string>()];
     let [top, connected] = [0, true];
     const isUnder = () => marks.has('data-under') && !narrow;
-    const width = () => (isUnder() ? Math.min(room(), parseFloat(style.get('--mf-lesson-most') ?? 'Infinity')) : narrow ? wide : Math.max(300, room() - 380));
+    const width = () => (isUnder() ? Math.min(room(), parseFloat(style.get('--mf-lesson-most') ?? 'Infinity')) : narrow ? wide : Math.max(LESSON_LEAST, room() - 380));
     const high = ({ letters, high: fixed }: (typeof LESSON)[number][number], w: number) => fixed ?? Math.ceil((letters! * 7.5) / (w - 2 * PAD)) * 22;
     /** Every cell and what is in it, each from its top to its foot, from the top of the lesson. */
     const laid = () => {
@@ -230,10 +230,12 @@ const PLACES = [['the middle', 0.45], ['near the end', 0.93], ['the end', 1], ['
 
 test('in a small window the paragraph at the top is the same before Ask is opened, while it is open, and after it is closed', async () => {
   const wrong: string[] = [];
-  for (const wide of [780, 900, 1000])
+  for (const wide of [780, 900, 1000, 1040, 1280])
     for (const index of [true, false])
       for (const way of WAYS)
         for (const [name, share] of PLACES) {
+          // Side by side all along, as at 1280 with the index folded, it is kept by its pixels: that is a test of its own, below.
+          if (fitsBeside(wide - (index ? INDEX : 0) - ASK)) continue;
           const said = `${wide} px, the index ${index ? 'open' : 'folded'}, ${name}, ${JSON.stringify(way)}`;
           const one = page({ wide, index, ...way });
           await one.goes(300);
@@ -252,7 +254,7 @@ test('in a small window the paragraph at the top is the same before Ask is opene
 });
 
 test('opened and closed many times, or closed while it still slides in, the lesson does not creep', async () => {
-  for (const wide of [780, 900]) {
+  for (const wide of [780, 900, 1040, 1280]) {
     const one = page({ wide });
     await one.goes(300);
     one.scroll(0.6 * one.most());
@@ -266,7 +268,7 @@ test('opened and closed many times, or closed while it still slides in, the less
 });
 
 test('what was scrolled to while Ask was open is what is at the top once it is closed', async () => {
-  for (const wide of [780, 900]) {
+  for (const wide of [780, 900, 1040, 1280]) {
     const one = page({ wide });
     await one.goes(300);
     one.scroll(0.2 * one.most());
@@ -292,7 +294,7 @@ test('whoever scrolls while Ask still slides in is not taken back', async () => 
 });
 
 test('where the two fit side by side all along, and in the page of one column, the scroll is kept as it was before: by its pixels', async () => {
-  for (const [wide, index] of [[1280, true], [1920, true], [1280, false], [1000, false], [700, true]] as const) {
+  for (const [wide, index] of [[1420, true], [1920, true], [1280, false], [1120, false], [700, true]] as const) {
     const one = page({ wide, index });
     await one.goes(300);
     one.scroll(0.4 * one.most());

@@ -22,11 +22,13 @@ test('the lesson and what it comes to are side by side from the least the two ta
   const least = (rule: string, what: RegExp) => Number(rules.filter(({ on }) => on === rule).flatMap(({ says }) => what.exec(says)?.[1] ?? []).at(-1));
   assert.equal(least('.pg-main', /min-width: (\d+)px/), LESSON_LEAST);
   assert.equal(least('.pg-side', /min-width: min\((\d+)px/), OUTPUT_LEAST);
-  assert.deepEqual([579, 580].map(fitsBeside), [false, true]);
+  assert.equal(least('.pg-side', /min-width: min\(\d+px, 100% - (\d+)px\)/), LESSON_LEAST, 'the output has what the lesson leaves, until it goes under it');
+  // 739 and 740 are the edge; 600 is a window of 900 with the index open, or of 1280 with Ask open too; 980 is one of 1280 with the index.
+  assert.deepEqual([600, 739, 740, 980].map(fitsBeside), [false, false, true, true]);
 });
 
 test('a page is laid out for its room as it is first drawn, whatever the window is, and one that is not in front stays as it was', () => {
-  for (const [room, is] of [[320, true], [579, true], [580, false], [980, false]] as const) {
+  for (const [room, is] of [[320, true], [600, true], [739, true], [740, false], [980, false]] as const) {
     const one = drawn();
     laidIn(one.page, room);
     assert.equal(one.isUnder(), is, `${room}`);
@@ -38,7 +40,7 @@ test('a page is laid out for its room as it is first drawn, whatever the window 
 test('as Ask slides in, what the lesson comes to goes under it once the room has settled, and not on the way', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const one = drawn();
-  for (const room of [700, 590, 560, 400, 320]) (laidIn(one.page, room), t.mock.timers.tick(16));
+  for (const room of [860, 750, 720, 400, 320]) (laidIn(one.page, room), t.mock.timers.tick(16));
   assert.equal(one.isUnder(), false);
   t.mock.timers.tick(SETTLES);
   assert.equal(one.isUnder(), true);
@@ -48,12 +50,12 @@ test('as Ask slides out, the lesson keeps its width until the two fit side by si
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const one = drawn();
   laidIn(one.page, 320);
-  for (const room of [360, 450, 570]) {
+  for (const room of [360, 570, 730]) {
     laidIn(one.page, room);
     t.mock.timers.tick(16);
     assert.deepEqual([one.isUnder(), one.most()], [true, '320px'], `${room}`);
   }
-  laidIn(one.page, 580);
+  laidIn(one.page, 740);
   assert.deepEqual([one.isUnder(), one.most()], [false, null]);
   t.mock.timers.tick(SETTLES);
   assert.equal(one.isUnder(), false, 'and nothing left from the way there puts it back');
@@ -73,6 +75,16 @@ test('under the lesson it has two fifths of the height at most and scrolls by it
   assert.match(said('[data-under]'), /flex-direction: column/);
   assert.match(said('> .pg-side'), /max-height: 40%;\s*overflow: auto/);
   assert.match(said('> .pg-main'), /flex: 1 1 0;\s*min-width: 0;\s*min-height: 0/);
+});
+
+// How it looks is seen in a page alone: here it is what app.css says of the box the kit draws a table of words in.
+test('a number or a word in a cell of a lesson’s table is not broken, and a table wider than the lesson scrolls in its own box, on a narrow page too', () => {
+  const last = (rule: string, what: RegExp) => rules.filter(({ on }) => on === rule).flatMap(({ says }) => what.exec(says)?.[1] ?? []).at(-1);
+  const box = ':is(.nb, .mf-lesson) .mg-prose-table';
+  assert.equal(last(`${box} :is(th, td, code)`, /overflow-wrap: ([\w-]+);/), 'break-word');
+  assert.equal(last(box, /overflow-x: (\w+);/), 'auto');
+  assert.equal(last(box, /max-width: ([^;]+);/), '100%', 'no wider than the lesson, which cuts off what is');
+  assert.doesNotMatch(text('./narrow.css'), /mg-prose/);
 });
 
 test('none of it is in force in the page of one column, nor goes by the width of the window', () => {
