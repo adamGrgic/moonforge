@@ -4,7 +4,8 @@
 // every press at least a finger wide. At 360, 390 and 412, dark and light, the band's buttons stand and are pressed with Ask open as
 // with it closed, and so are the tabs' row's. The view the foot names is the one seen: with Ask pressed twice, after Esc in it, with the page
 // loaded again, and with a lesson or a tab chosen from Ask. At 390 by 844, dark and light, the tabs and the top of the title are read
-// dot by dot: nothing lies over them that is not there with the foot hidden.
+// dot by dot: nothing lies over them that is not there with the foot hidden. Last, a tab chosen in the ⌄ list over Ask comes up where it
+// was left, with reduced motion and with motion.
 //
 //   node scripts/phone.mjs LINK    LINK as `./moonforge open` prints it (with MOONFORGE_COPY for a copy of its own)
 //
@@ -291,7 +292,8 @@ try {
     await held.click('.mf-index-button');
     await held.waitForTimeout(500);
     if ((await held.locator(`${LINE}[aria-level="2"]`).count()) < 2) (await held.locator(`${LINE}[aria-level="1"] .mg-outline-name`).first().click(), await held.waitForTimeout(700));
-    const names = (await held.locator(`${LINE}[aria-level="2"] .mg-outline-name`).allInnerTexts()).map(plain);
+    // The line of the lesson that is open says so too, in words that are not seen (", You are here"), on a line of their own.
+    const names = (await held.locator(`${LINE}[aria-level="2"] .mg-outline-name`).allInnerTexts()).map((name) => plain(name.trim().split('\n')[0]));
     const other = names.findIndex((name) => name !== before);
     say(other >= 0, `the index has another lesson than ${before} to choose`);
     if (other >= 0) {
@@ -366,6 +368,59 @@ try {
     await phone.close();
   }
   await reader.close();
+
+  // A tab chosen in the list of every tab (⌄), over Ask, comes up where it was left: with reduced motion, where Ask goes at once, and with
+  // motion. Last of all, as the blank tabs it makes are kept.
+  for (const [motion, words] of [['reduce', 'with reduced motion'], ['no-preference', 'with motion']]) {
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: motion, storageState: await context.storageState() });
+    const held = await phone.newPage();
+    await held.goto(link);
+    await held.waitForSelector('.mf-foot');
+    await held.waitForTimeout(2500);
+    const go = async (view) => (await held.click(`.mf-foot-button:has-text("${view}")`), await held.waitForTimeout(900));
+    const TABS = '.mg-group[data-group="code"] .mg-tab';
+    const front = async () => (await held.locator(`${TAB} .mg-tab-title`).first().innerText()).trim();
+    const scrolled = () => held.evaluate(() => Math.round(document.querySelector('.pg-main > .nb')?.scrollTop ?? -1));
+    await go('Lesson');
+    const title = await front();
+    await held.evaluate(() => {
+      const lesson = document.querySelector('.pg-main > .nb');
+      lesson?.scrollTo({ top: 0.4 * (lesson.scrollHeight - lesson.clientHeight), behavior: 'instant' });
+    });
+    await held.waitForTimeout(700);
+    const left = await scrolled();
+    say(left > 100, `the lesson ${title} is scrolled, ${words} (${left} px)`);
+    // Another tab is put in front, and as many made as it takes for the row to have its ⌄. The lesson's own is known by its place in the row.
+    await held.evaluate((one) => void (window.leftTab = document.querySelector(one)), TAB);
+    const every = held.locator(ROW['the ⌄ of every tab']).first();
+    for (let k = 0; k < 7 && (k === 0 || !(await every.isVisible())); k++) (await held.click(ROW['the +']), await held.waitForTimeout(700));
+    const place = await held.evaluate((all) => (window.leftTab.getAttribute('aria-selected') === 'true' ? -1 : [...document.querySelectorAll(all)].indexOf(window.leftTab)), TABS);
+    const listed = await every.isVisible();
+    say(place >= 0 && listed, `another tab is in front of it, and the row has its ⌄, ${words}`);
+    if (place >= 0 && listed) {
+      await go('Ask');
+      await every.click();
+      await held.waitForTimeout(500);
+      // Pressed as a finger does, in the middle of what is seen of its line: a click made by a script is heard in another order.
+      const at = await held.evaluate((nth) => {
+        const line = document.querySelectorAll('.mg-tabs-menu [role="menuitemradio"]')[nth];
+        if (!line) return null;
+        line.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const { left, right, top, height } = line.getBoundingClientRect();
+        return { x: (Math.max(0, left) + Math.min(innerWidth, right)) / 2, y: top + height / 2, says: line.innerText.trim() };
+      }, place);
+      say(!!at && at.says.includes(title), `the list has a line for ${title}, ${words} (${at?.says ?? 'none'})`);
+      if (at) {
+        await held.mouse.click(at.x, at.y);
+        await held.waitForTimeout(1200);
+        const [now, stands, ask] = [await front(), await scrolled(), !!(await held.$(ASK))];
+        say(now === title && !ask, `chosen in the list over Ask it is in front, and Ask is gone, ${words} (${now})`);
+        say(Math.abs(stands - left) <= 2, `and it is where it was left, ${words} (${stands} px; left at ${left})`);
+      }
+    }
+    if (shots) await held.screenshot({ path: `${shots}/14-tab-place-${motion}.png` });
+    await phone.close();
+  }
 } finally {
   await browser.close();
 }

@@ -64,9 +64,11 @@ export function pageOpening(on: OpeningOn): { openAsk: () => void; closeAsk: () 
   /** Ask coming or going puts the page in a split of the dock or takes it out of one, and the dock draws the page anew there: where
    *  it was scrolled and the cell in focus are put back, and what of it began to fade in as it was drawn anew is ended at once,
    *  before it is painted, so that only Ask moves. Called before the dock changes; what it gives back, after. In a small window, where the
-   *  lesson's width is another by then, it is put back by its paragraph (stays.ts), and else by its pixels. */
+   *  lesson's width is another by then, it is put back by its paragraph (stays.ts), and else by its pixels. A tab that has only just come
+   *  to the front, as one chosen over Ask where nothing moves, is not yet back where it was left: what is kept is where it is due. */
   function keepPage(): () => void {
-    stays.keep();
+    const due = on.tabbing().back();
+    if (!due) stays.keep();
     const top = lesson()?.scrollTop ?? 0;
     const cell = focus.chosen;
     return () =>
@@ -74,6 +76,11 @@ export function pageOpening(on: OpeningOn): { openAsk: () => void; closeAsk: () 
         for (const one of document.getAnimations()) {
           const target = (one.effect as KeyframeEffect | null)?.target;
           if (one instanceof CSSAnimation && one.animationName === 'mg-presence-fade-in' && target instanceof Element && target.closest('.mg-workbench') && !target.closest('[data-group="ask"]')) one.finish();
+        }
+        if (due) {
+          lesson()?.scrollTo({ top: due.scroll });
+          if (due.cell !== null) focus.back(due.cell);
+          return;
         }
         if (!stays.put()) lesson()?.scrollTo({ top });
         if (cell !== null) focus.hold(cell);
