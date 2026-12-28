@@ -48,7 +48,7 @@ import { EnginePicture, RecipeCode, Steps, ThisStep } from './engine/panels.tsx'
 import { putIn } from './engine/recipe.ts';
 import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
 import { classic, info } from './info.ts';
-import { isBlank, isPage, LEVEL, PAGE, PAGE_PANELS, pageDock, pagesOf } from './page.ts';
+import { isBlank, isPage, PAGE, PAGE_PANELS, pageDock, pagesOf } from './page.ts';
 import { pageTabs, type PageTabs } from './pagetabs.tsx';
 import { keptTabs } from './tabbed.ts';
 import { landOn, repeatsOn } from './keyboard.ts';
@@ -439,7 +439,7 @@ const app: Template = {
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + 1];
       return part ? { label: 'Next part', go: () => app.run('lab.next') } : null;
     };
-    const { sectionsNow, index, tellIndex, toSection } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), shown: () => tabbing.shown() });
+    const { sectionsNow, index, tellIndex, toSection, toLevel } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), shown: () => tabbing.shown() });
     for (const id of ['contents', 'context'] as const) {
       drawn.set(id, id === 'contents' ? () => tree({ of: sectionsNow, onSection: toSection, ...index }) : () => (
         <Context
@@ -454,7 +454,7 @@ const app: Template = {
       ));
     }
     for (const { id, title, home: at } of PAGE_PANELS) app.views.add({ id, title, home: at, body: { kind: 'custom', component: drawn.get(id) } });
-    tabbing = pageTabs({ app, bench, places, focus, kept, tabs: tabsAtStart, paged, reveal: (id) => reveal(id), level: index.level, toLevel: (level) => (kept.write(LEVEL, level), tellIndex()), titled, Paged, lessonPage });
+    tabbing = pageTabs({ app, bench, places, focus, kept, tabs: tabsAtStart, paged, reveal: (id) => reveal(id), level: index.level, toLevel, titled, Paged, lessonPage });
     // A lesson open in another tab is marked in the index as well, as tabs come to hold lessons and let them go.
     tabbing.listen(tellIndex);
     app.commands.add({ id: 'layout.tab', name: 'New tab', run: tabbing.add });

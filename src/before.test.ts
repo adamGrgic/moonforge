@@ -137,7 +137,7 @@ test('a done lesson dragged out of the fold is put where it is dropped, and noth
   assert.match(String(drop(lineOf('b6', 'f-b6-c-py'), beforeLine('b6', null), 0)), /nothing is put in it/);
   assert.match(String(drop(beforeLine('b6', null), lineOf('b6'), 0)), /only a line that lists old lessons/);
   // One line and several are moved by one function, which is told the lines as they are drawn: a place is counted among no others.
-  assert.match(readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8'), /dropIn\(places, treeOf, lines, parent, index, drawnLines\.current\)/);
+  assert.match(readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8'), /dropIn\(places, treeOf, lines, parent, index, at\.lines\)/);
 });
 
 test('the fold is open with the lesson that is open in it, and no other lesson opens it', () => {

@@ -9,6 +9,7 @@ import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outlin
 import { growIn, Outline, shrinkThen, tooltip, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import { isNewLine, OFFER, ofNewLine } from './newlessons.ts';
+import { drawing } from './pageindex.ts';
 import type { Part, Places } from './places.ts';
 import { keptIn, treeIn } from './places.ts';
 import { BEFORE, foldOf, isBeforeLine } from './before.ts';
@@ -108,9 +109,6 @@ export const SEVERAL = true;
 let last: { here: string; project: string } | null = null;
 
 export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onAdd, sections }: ProjectsProps) {
-  useHeard(places.listen);
-  useHeard(bench.listen);
-  useHeard(sections ? sections.listen : () => () => {});
   const here = places.part.id;
   // Which branches are open is kept; a first look has the project and the part one is in open, and the folder of what is open in it.
   const [unfolded, setUnfolded] = useState<readonly string[]>(() => {
@@ -183,14 +181,13 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onAdd
   // While something is typed in its search, the index shows every name whole, numbers and all, so a line is found by its number and
   // what was found is marked where it is; otherwise only the project's own parts and lessons are numbered (`shownName`).
   const searching = useRef(false);
-  const retold = useRef(new Set<() => void>());
   const typed = (event: Event) => {
     const box = event.target as HTMLInputElement | null;
     if (!box || box.tagName !== 'INPUT' || !box.closest('.mg-outline')) return;
     const now = box.value.trim() !== '';
     if (now === searching.current) return;
     searching.current = now;
-    retold.current.forEach((one) => one());
+    drawn.again();
   };
 
   // An old lesson says its language, and so does the one that took its place, only while both have a line: the lines are read again as
@@ -198,48 +195,53 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onAdd
   const openBefore = useRef<ReadonlySet<string>>(new Set());
   openBefore.current = new Set(expanded.filter(isBeforeLine));
   const openNow = [...openBefore.current].sort().join(' ');
-  useEffect(() => retold.current.forEach((one) => one()), [openNow]);
 
   const lessonsRead = useRef<LessonsRead>(new Map());
-  /** The lines last drawn, for the row a lesson is drawn as, and for the place something is dropped at. */
-  const drawnLines = useRef<readonly OutlineNode[]>([]);
+  /** What is drawn: the lines, and the level, the project and the workspace they are of, which the head, the search, the keys, a press and
+   *  a drop all go by (pageindex.ts). */
+  const drawn = useMemo(
+    () =>
+      drawing(() => {
+        // The part that is open is drawn as it is now, any other as it is kept.
+        const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
+        const open = (line: string) => searching.current || openBefore.current.has(line);
+        const { workspace, project } = places;
+        if (!sections) return { level: null, project, workspace, lines: projectNodes(places, treeOf, { done: doneIn(kept.read(DONE)), open }) };
+        const level = sections.level();
+        const lines = indexNodes(places, treeOf, { opened: sections.of(), progress: sections.progress(), level, open, right: (part) => rightIn(keptIn(kept, part.id).read(RIGHT)), read: lessonsRead.current });
+        return { level, project, workspace, lines: level === 'project' && !searching.current ? bareBelow(lines) : lines };
+      }, [places.listen, bench.listen, ...(sections ? [sections.listen] : [])]),
+    [],
+  );
+  useHeard(drawn.listen);
+  // Also once as this is first drawn, when the Outline and this hear of changes and did not before: the page's tabs start in between, and
+  // may bring the index to another level (tabbing.ts).
+  useEffect(() => drawn.again(), [openNow]);
   const source = useMemo((): OutlineSource => {
     // A drop into a folder or a part moves the things there; one between the parts of a project makes each a part of it. Where
     // something left its part, it is said, with Undo, which puts back all of it at once. One line and several are moved alike.
     const moved = (lines: readonly string[], above: string | null, index: number): string | undefined => {
       if (lines.some((one) => sectionOf(one) !== null)) return 'A section moves with its lesson.';
       // The index at the level of a project draws no line above its parts: what is dropped between them is dropped in the project.
-      const parent = above ?? (sections?.level() === 'project' ? projectLine(places.project.id) : null);
+      const at = drawn.now();
+      const parent = above ?? (at.level === 'project' ? projectLine(at.project.id) : null);
       const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
-      const came = dropIn(places, treeOf, lines, parent, index, drawnLines.current);
+      const came = dropIn(places, treeOf, lines, parent, index, at.lines);
       if (typeof came === 'string') return came;
       bench.tell();
       if (came.says) app.toasts.add(came.says, { ms: UNDO_MS, action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
       return undefined;
     };
-    // The part that is open is drawn as it is now, any other as it is kept.
     return {
-      nodes: () => {
-        const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
-        const open = (line: string) => searching.current || openBefore.current.has(line);
-        if (!sections) return (drawnLines.current = projectNodes(places, treeOf, { done: doneIn(kept.read(DONE)), open }));
-        const level = sections.level();
-        const lines = indexNodes(places, treeOf, { opened: sections.of(), progress: sections.progress(), level, open, right: (part) => rightIn(keptIn(kept, part.id).read(RIGHT)), read: lessonsRead.current });
-        drawnLines.current = level === 'project' && !searching.current ? bareBelow(lines) : lines;
-        return drawnLines.current;
-      },
-      listen: (heard) => {
-        retold.current.add(heard);
-        const all = [places.listen(heard), bench.listen(heard), ...(sections ? [sections.listen(heard)] : []), () => void retold.current.delete(heard)];
-        return () => all.forEach((one) => one());
-      },
+      nodes: () => drawn.now().lines,
+      listen: drawn.listen,
       move: (id: string, parent: string | null, index: number) => moved([id], parent, index),
       // Several lines chosen together come to the kit's `moveSeveral`, in the order they are drawn, its place counted as `move`'s is.
       moveSeveral: (ids: readonly string[], parent: string | null, index: number) => moved(ids, parent, index),
     };
   }, []);
 
-  const level = sections?.level() ?? null;
+  const { level, project, workspace, lines } = drawn.now();
   // The one line lit: the one pressed or reached by the keys; the section being read is told by its yellow dot alone, never by a ground.
   // What a press lights is bound to what is in front once it has opened, so that a lesson gone to by a press keeps its pressed line lit,
   // and one gone to another way (Next lesson, the palette, another tab) lights its own row instead.
@@ -251,9 +253,8 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onAdd
   // A line that offered new lessons is gone once it is answered, and is not the one lit any more.
   const isThere = (line: string) => !isNewLine(line) || places.newLessons().some((one) => one.lessons.length > 0 && one.part.id === ofNewLine(line).part && one.course.id === ofNewLine(line).course);
   const shownLit = lit.current && lit.current.front === front && isThere(lit.current.line) ? lit.current.line : null;
-  /** The row of what is in front, among the lines last drawn; one made since then, as a simulation just opened, is among the lines as they
-   *  are now. */
-  const frontRow = () => rowOf(drawnLines.current, front) ?? (level === 'project' ? rowOf(source.nodes(), front) : null);
+  /** The row of what is in front, among the lines that are drawn. */
+  const frontRow = () => rowOf(lines, front);
   const goUp = (event: KeyboardEvent) => {
     if (!sections || level !== 'project') return;
     const typing = (event.target as Element | null)?.closest('input, textarea, [contenteditable]');
@@ -266,12 +267,12 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onAdd
       {level && (
         <div class="mf-level">
           {level === 'project' ? (
-            <button type="button" class="mf-level-up" aria-label={`Up to ${places.workspace.name}`} aria-keyshortcuts="Backspace Alt+ArrowUp" {...tooltip(`Up to ${places.workspace.name}`, 'Backspace')} onClick={() => sections!.up()}>
+            <button type="button" class="mf-level-up" aria-label={`Up to ${workspace.name}`} aria-keyshortcuts="Backspace Alt+ArrowUp" {...tooltip(`Up to ${workspace.name}`, 'Backspace')} onClick={() => sections!.up()}>
               <span class="mf-level-chevron" aria-hidden="true">‹</span>
-              <span class="mf-level-name">{places.project.name}</span>
+              <span class="mf-level-name">{project.name}</span>
             </button>
           ) : (
-            <span class="mf-level-name">{places.workspace.name}</span>
+            <span class="mf-level-name">{workspace.name}</span>
           )}
         </div>
       )}
@@ -281,7 +282,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onAdd
         show={{ tools: false, pinned: false, recents: false }}
         // Under the tab, which names the panel: a search that narrows the tree while it is typed in, and Add project beside it.
         // Searching changes nothing kept: the folders open stay as they were, and Esc or an empty box shows the tree as it was.
-        head={{ search: { placeholder: level === 'project' ? `Search ${places.project.name}` : 'Search projects', keys: SEARCH_KEYS }, tools: onAdd ? [{ id: 'add-project', label: 'Add project', glyph: 'plus', keys: ADD_KEYS, run: onAdd }] : [] }}
+        head={{ search: { placeholder: level === 'project' ? `Search ${project.name}` : 'Search projects', keys: SEARCH_KEYS }, tools: onAdd ? [{ id: 'add-project', label: 'Add project', glyph: 'plus', keys: ADD_KEYS, run: onAdd }] : [] }}
         fold="chevron"
         guides
         icon={sign}
@@ -322,7 +323,8 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onAdd
             return component ? onOpen(part, component) : undefined;
           }
           const { part, component, output } = ofLine(node.id);
-          if (node.kind === 'project') return level === 'all' ? sections!.down(projectOf(node.id) ?? '') : turn(node.id);
+          // In the index a project has a line at the top level alone, and a press goes down into it; in the full tree its line is its fold.
+          if (node.kind === 'project') return sections ? sections.down(projectOf(node.id) ?? '') : turn(node.id);
           if (component === null) {
             // On the page a part's line is its fold, as a folder's is, wherever it is.
             if (part === here || sections) return turn(node.id);

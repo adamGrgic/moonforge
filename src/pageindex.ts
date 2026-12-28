@@ -4,12 +4,50 @@
 import { groupOf } from '../../moonglass/src/core/dock.ts';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Bench } from './bench.ts';
+import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
+import { lineOf, projectLine } from './dropping.ts';
+import type { Level } from './page.ts';
 import { LEVEL, levelOf, pagesOf, readingAt } from './page.ts';
 import type { PageFocus } from './pageview.tsx';
-import type { Places } from './places.ts';
+import type { Places, Project, Workspace } from './places.ts';
 import { DONE, doneIn, markDone } from './progress.ts';
 import { frontLine, openedIn, progressOf } from './projectlines.ts';
-import { lineOf, projectLine } from './projects.tsx';
+
+/** The tree as it is drawn at one moment: its lines, and the level, the project and the workspace they are of. `level` is null for the full
+ *  tree, which has none. */
+export interface Drawn {
+  level: Level | null;
+  project: Project;
+  workspace: Workspace;
+  lines: readonly OutlineNode[];
+}
+type Listen = (heard: () => void) => () => void;
+/** What the head of the tree, its search, its keys, its presses and its lines all go by, so that they cannot differ: it is read once, and
+ *  again only after one of `hear` told of something, or `again` is called. Then whoever draws any of it is told, each after it was let go
+ *  of, so that none of them is told of one moment and reads another. */
+export function drawing(read: () => Drawn, hear: readonly Listen[]): { now: () => Drawn; again: () => void; listen: Listen } {
+  let drawn: Drawn | null = null;
+  const heard = new Set<() => void>();
+  let deaf: (() => void)[] = [];
+  const again = () => {
+    drawn = null;
+    for (const one of [...heard]) one();
+  };
+  return {
+    now: () => (drawn ??= read()),
+    again,
+    listen: (one) => {
+      if (!heard.size) deaf = hear.map((listen) => listen(again));
+      heard.add(one);
+      return () => {
+        if (!heard.delete(one) || heard.size) return;
+        for (const stop of deaf) stop();
+        // Nobody says any more what changes: it is read anew by whoever asks next.
+        drawn = null;
+      };
+    },
+  };
+}
 
 export interface IndexOn {
   app: MoonGlass;
@@ -37,8 +75,16 @@ export function pageIndex(on: IndexOn) {
   // The index of one big page: the level the tree is at, and the section being read, which it marks as the page is scrolled.
   const told = new Set<() => void>();
   const tellIndex = () => told.forEach((one) => one());
+  // The level is this window's own, as its part is (docs/decisions/0007): read once as it opens, and changed by what is done in it alone. It is
+  // written for a window opened later, and for a reload, which begin where somebody last went.
+  let level = levelOf(kept.read(LEVEL));
+  const toLevel = (to: Level) => {
+    level = to;
+    kept.write(LEVEL, to);
+    tellIndex();
+  };
   let reading: number | null = null;
-  const read = (at: number | null) => {
+  const read =(at: number | null) => {
     if (at === reading) return;
     reading = at;
     tellIndex();
@@ -68,17 +114,15 @@ export function pageIndex(on: IndexOn) {
     });
   };
   const index = {
-    level: () => levelOf(kept.read(LEVEL)),
+    level: () => level,
     up: () => {
       keepKeys(() => projectLine(places.project.id));
-      kept.write(LEVEL, 'all');
-      tellIndex();
+      toLevel('all');
     },
     down: (project: string) => {
       keepKeys(() => null);
       if (project && project !== places.project.id) on.staying(() => places.go(project));
-      kept.write(LEVEL, 'project');
-      tellIndex();
+      toLevel('project');
     },
     reading: () => reading,
     front: () => frontLine(places, bench, pagesOf(app.dock)?.active ?? null),
@@ -125,5 +169,5 @@ export function pageIndex(on: IndexOn) {
       if (piece?.dataset.mfLang) focus.choose(section.piece);
     });
   };
-  return { sectionsNow, index, tellIndex, toSection };
+  return { sectionsNow, index, tellIndex, toSection, toLevel };
 }
