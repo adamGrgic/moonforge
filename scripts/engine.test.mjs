@@ -572,6 +572,12 @@ test('the Mythwright the build carried starts on a folder and port of its own, r
         assert.match(late.stopped, /^It ran longer than [\d.]+ seconds?\.$/, JSON.stringify(ended));
         assert.equal(late.output.trim(), '@checks\n@ok the first', JSON.stringify(ended));
         assert.match(answerOf(slow, late).says, /^It was stopped: it ran longer than [\d.]+ seconds?, after the check “the first”\. /);
+        // Run, with no checks after it: what it printed before it was stopped is there, and an error is at the learner's own line.
+        const [endless, wrong] = ["print('here')\nwhile True: pass\n", 'a = 1\n\nprint(b)\n'].map((code) => prepared(code, { file: 'endless.py' }, false).there);
+        const stopped = timeSaid(endless.said(await outcomeOf(endless.text)));
+        assert.match(stopped.stopped, /^It ran longer than [\d.]+ seconds?\.$/, JSON.stringify(stopped));
+        assert.equal(stopped.output.trim(), 'here', JSON.stringify(stopped));
+        assert.match(wrong.said(await outcomeOf(wrong.text)).errors, /line 3, in <module>/);
       }
       await stop();
       const gone = await fetch(`http://127.0.0.1:${port}/api/me`).then(() => false, () => true);

@@ -276,6 +276,8 @@ Python and one for JavaScript). Each prints `@ok` or `@no` and the check's sente
 never shown: it tells what the learner's program printed from what its checks do, so that the pictures after Check are the learner's own.
 After the last of them `@checked` is printed, which is never shown either: where the checks began and it did not come, the answer is not right.
 In Python each of these lines is handed over as it is printed, so that a program stopped for its time can still be told after which check it was.
+What the learner's own Python program prints on the computer is handed over line by line too, after Run and after Check, for as much as is
+kept of it, so that one that is stopped still shows it, unless it asks Python for its own lines or words (`ASKS_ITSELF`).
 Between the two no picture is printed: a line that begins with `@line`, `@dot`, `@bars`, `@grid` or `@step` is left out as it is printed, so
 that a function which draws, and is called by a check many times, does not fill what is kept of the output and push the checks out of it.
 The answer is never given to the app: `packed()` leaves it out of what is packed.
