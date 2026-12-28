@@ -261,7 +261,8 @@ simContract(
 ````
 
 A **figure**: an image file in the course's folder, SVG best, alone on its line, its caption under it. It is packed with the
-lesson as a picture whole (`figures`, at most 512 KB each), so nothing is fetched for it, and the check finds its file.
+lesson as a picture whole (`figures`, at most 512 KB each), so nothing is fetched for it, and the check finds its file. An SVG's
+words are measured for a wide letter, since each system has its own, and `node --test scripts/figures.test.mjs` names those that do not fit.
 
 ```markdown
 ![Memory in lines of 64 bytes, and the one slot each line may sit in](figures/lines.svg)
