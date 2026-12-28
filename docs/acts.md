@@ -17,10 +17,12 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `lab.next` | Next lesson | `alt+n` | `go` (to=next) |
 | `lab.back` | Lesson before | `alt+b` | `go` (to=back) |
 | `lab.check` | Check my answer | `mod+shift+enter` | `check` |
+| `lab.hint` | Show a hint | `alt+h` | `hint` |
 | `cell.run` | Run this cell | `mod+enter` | `run` |
 | `pack.install` | Install what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | `pack.remove` | Remove what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | `program.run` | Run the program | `alt+r` | `run` |
+| `program.stop` | Stop the program | `alt+x` | `stop` |
 | `lab.fresh` | Put this file back as it came | `alt+shift+r` | `fresh` |
 | `ask.open` | Ask an agent | `alt+a` | none: The agent is in that conversation already. |
 | `ask.shown` | What the agent is shown |  | none: It reads what it is shown already: this lays it out for the person. |
@@ -36,6 +38,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `sky.next` | Next background | `alt+k` | none: How Moonforge looks is the person’s own choice. |
 | `motion.turn` | Turn animations on or off | `alt+shift+a` | none: How Moonforge looks is the person’s own choice. |
 | `names.tidy` | Tidy names… |  | `tidy` |
+| `deleted.list` | Deleted… |  | `deleted` |
 | `part.new` | New part… | `alt+shift+t` | `part` |
 | `part.rename` | Rename this part… |  | `rename` (part=ID) |
 | `part.remove` | Delete this part |  | `remove` (part=ID) |
@@ -60,6 +63,12 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `component.copy` | Copy what is open | `alt+shift+d` | `copy` |
 | `component.remove` | Delete what is open |  | `remove` (id=ID) |
 | `component.move` | Move what is open… |  | `move` (id=ID into=ID, into=top, to=ID, to=project) |
+| `line.rename` | Rename the line the keyboard is on, under Projects… | `f2` | `rename` (id=ID, part=ID, project=ID) |
+| `line.remove` | Delete the line the keyboard is on, under Projects | `delete` | `remove` (id=ID, part=ID, project=ID) |
+| `line.copy` | Copy the line the keyboard is on, under Projects | `alt+shift+d` | `copy` |
+| `line.notebook` | See the line the keyboard is on, under Projects, as a notebook | `alt+m` | `open` (panel=notebook) |
+| `line.project.rename` | Rename the project the keyboard is on, under Projects… | `alt+shift+m` | `rename` (project=ID) |
+| `line.project.remove` | Delete the project the keyboard is on, under Projects… | `alt+shift+delete` | `remove` (project=ID) |
 | `layout.index` | Fold or unfold the index | `mod+\\` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `transport.play` | Play or pause | `alt+p` | `play` |
 | `transport.step` | Step forward | `alt+.` | `step` (to=N) |
@@ -133,6 +142,12 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `nav.down` | Nudge the selection or pan down |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
 | `nav.down.far` | Nudge the selection or pan down, ten times |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
 | `nav.pan.down` | Pan down |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `board.enter` | Choose the page nearest the centre or enter the chosen page |  | none: Moonforge shows no board, and these do nothing in it. |
+| `board.back` | Return to the board from the page |  | none: Moonforge shows no board, and these do nothing in it. |
+| `board.clear` | Clear the chosen pages |  | none: Moonforge shows no board, and these do nothing in it. |
+| `board.next` | Choose the next page |  | none: Moonforge shows no board, and these do nothing in it. |
+| `board.previous` | Choose the previous page |  | none: Moonforge shows no board, and these do nothing in it. |
+| `board.leave` | Leave the board in one press |  | none: Moonforge shows no board, and these do nothing in it. |
 | `tabs.next` | Next tab |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
 | `tabs.previous` | Previous tab |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
 | `tabs.close` | Close the tab showing |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
@@ -166,6 +181,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | part | take-name | `update` (part=ID take=true) |
 | part | keep-name | `update` (part=ID take=false) |
 | part | rename | `rename` (part=ID) |
+| part | new-lessons | `offer` (part=ID take=true, take=false) |
 | part | add | `lesson`, `file`, `folder`, `part` |
 | part | remove | `remove` (part=ID) |
 | component | notebook | `open` (panel=notebook) |
@@ -198,6 +214,8 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | A line of the Projects tree | `go` |
 | A line of the Projects tree dragged to another place | `move` (id=ID into=ID at=N, to=ID) |
 | Lines of the Projects tree dropped between the parts of a project | `move` (id=ID to=project at=N) |
+| Put them in and Not now, of the new lessons a line at the end of a part offers | `offer` (part=ID take=true, take=false) |
+| Put back, in the list under Deleted… | `deleted` (id=ID) |
 | An artifact, in Artifacts | `see` |
 | Install, Try again and Remove of a pack, in Output | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | Show in the hall and See the new shift, on a lesson’s page | `open` (panel=hall) |
@@ -233,12 +251,16 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `tune` | `line=3 name=opacity value=0.5` | Offers one value of one line of the recipe that is open, as This step sets it, as a change they can undo. screen.md lists what each command takes. |
 | `rename` | `id=ID name="Loops"` | Renames something of the part by its id, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Rename does, and can be undone. A name is put into the convention, a file's is not; with exact=true it is kept as given: say it where the person asked for that name in so many words. |
 | `remove` | `id=ID` | Deletes something of the part by its id, a folder with all in it, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Delete does, and can be undone. |
-| `fresh` | `id=loop` | Puts a file back as it came, as Put this file back as it came does, and can be undone. |
+| `deleted` | `id=ID` | Lists the last things that were deleted, by them or by you, each with its id here, as Deleted… in the Project menu does; with id=ID it puts that one back where it was, with its words and its done marks. It goes over nothing made since: where its name was taken it gets a free one, and where its place is gone it goes to the end of its part. |
+| `fresh` | `id=loop` | Puts a file back as it came, as Put this file back as it came does, and can be undone. A step that goes on from the one above is put back as it began: with their own code from there, as it is now, and what the step came with after it. |
 | `update` | `take=true` | Settles an update of the lesson that is open where both they and a newer version changed it: take=false keeps theirs, take=true takes the newer one. With part=ID or project=ID, the same of its name. |
 | `move` | `id=ID into=ID` | Moves something of the part by its id, or several in their order (id=A,B,C), each with all that is in it (a lesson's folder with its lesson and its files), as one change: into=ID puts it in a folder, into=top at the top of the part, to=ID in another part (at its top, or in its folder into=ID), and at=N makes it the Nth there. to=project makes each a part of the project the part is of (project=ID of another), as a drop between parts does: a folder becomes a part of its name holding what it held, and goes; a lesson or a file becomes a part holding it; at=N makes the first the Nth part. A project goes to another workspace with project=ID workspace=ID. A name it keeps stays as it is: Tidy names, after, numbers a series again. It can be undone. |
+| `offer` | `part=ID take=true` | Answers the new lessons of a course that are offered in a part of their own, which the projects say after its name: take=true puts them in, each after the lesson of its course before it, and take=false is Not now, after which they are not offered again. They are the person's to choose: do either only where the person asks for it. take=true also puts in those they left before; with id=ID (several apart by commas) those lessons alone. |
 | `tidy` | `only=KEY` | Puts Tidy names before them: each rename that would put their names into the convention, for them to choose or leave; with only=KEY (several apart by commas) those alone. |
 | `play` | `on=true` | Plays the run of the code being worked on (the assembly, the recipe or the program's steps), or pauses it with on=false, as Play or pause does. |
 | `speed` | `to=faster` | Makes the run of the code being worked on faster or slower (to=faster, to=slower, or one of its speeds by its number). |
-| `run` |  | Runs the cell in focus, as Run under it and Ctrl+Enter do: a program on their computer (its first run asks them first), a shader drawn again, a recipe cooked, assembly to its end. screen.md says what came of it. |
+| `run` |  | Runs the cell in focus, as Run under it and Ctrl+Enter do: a program in the page, where its language runs there, or on their computer (its first run asks them first), a shader drawn again, a recipe cooked, assembly to its end. screen.md says what came of it. |
+| `stop` |  | Stops the program that runs in the page, as Stop in place of Run does. What it printed is kept. One that runs on their computer ends by itself after ten seconds. |
 | `check` |  | Checks the answer of the lesson that is open, as Check my answer does. screen.md says what it found once it is done. |
+| `hint` |  | Opens the next hint of the program they work on, as Show a hint under Check my answer does; they can undo it. screen.md says how many are open of how many. Where they are stuck and a hint is left, offer it, and open it only once they say yes or ask for one. |
 | `sim` | `do=play` | Plays the simulation that is open as its bar does: do=play, pause, step, back (one step back), again (start again), faster, slower, page (all of the room, or as its page was made) or controls (shows or hides them). set=NAME value=… sets what it names, and press=NAME presses what it can be pressed for; screen.md lists both. One written to the contract also takes seed=N (begun again with that seed) and at=N (goes to step N). |

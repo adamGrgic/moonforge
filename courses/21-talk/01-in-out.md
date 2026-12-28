@@ -4,11 +4,11 @@ joins: ai | Building with AI
 
 # Reading a program
 ## Read it from the top
-Every lab of this course is a short program in Python, a language much used for work with models. You change a little of it and run it, and a check says whether it is right. It helps to have written a little code before. This lab shows how these programs read.
+Every lab here is a short program in Python, a language much used with models. You change a little and run it, and a check says whether it is right. It helps to have written a little code.
 
-A program is read from the top. What stands after `#` is a note for you, which the computer skips. The notes in this one say what each kind of line does.
+A program is read from the top. What stands after `#` is a note for you, which the computer skips. The notes here say what each kind of line does. A line **set in**, or indented, begins with spaces, and belongs to a line above it that ends with `:`. `len` of a text counts its letters, and `''` is a text with nothing in it.
 
-The six words of its sentence are all as long as each other. Which will it call the longest? Decide, then run.
+The sentence has six words, equally long. Which will it call the longest? Decide, then run.
 
 **In practice.** Code is read far more often than written. Notes tell whoever reads it next why a line is there.
 
@@ -70,7 +70,9 @@ A loop may keep more than one value as it goes. `longest` kept the best word so 
 
 Every lab ahead adds something up this way: tokens, dollars, answers that were right.
 
-How many of the six words have three letters or more? Decide, then run.
+Keep `return` as far in as `for`. Set in further, it would end the loop at its first round.
+
+How many of the six words have three letters or more? Decide, then run. Until you have written `count`, it says 0. In most labs ahead, too, what the program prints is wrong until your part is written.
 
 > **Then.** Write `count(items, size)`: how many words of the list have at least `size` letters.
 
@@ -125,13 +127,15 @@ print('Words of four letters or more:', count(words, 4))
 
 <!-- cell -->
 
-That is nearly all the Python this course asks for: names, lists, functions, loops and `if`. Where a lab uses something new, its notes say so beside it.
+That is nearly all the Python this course asks for: names, lists, functions, loops and `if`. Where a task needs something new, the lab's words or its notes say so.
+
+Two things stand in the next lab already. `while` does the lines set in under it again and again, as long as what it asks is true. And a printed line that begins with `@bars` is drawn, as bars. So are `@line`, as a line, and `@grid`, as a grid.
 
 # Tokens, not letters
 ## Cut by a table
 A language model is a program that writes text: the kind you chat with. It reads neither letters nor words. First your text is cut into **tokens**: pieces from a table that never changes.
 
-A word that is written often is often one token. A rare word is cut into smaller pieces that are in the table, or into letters where none fits. A real table has about a hundred thousand pieces, spaces among them. This one has ten, and no spaces.
+A common word is often one token. A rare word is cut into smaller pieces of the table, or into letters where none fits. A real table has about a hundred thousand pieces, spaces among them. This one has ten, and no spaces.
 
 Everything about a model is counted in tokens: how much it can read, and what you pay.
 
@@ -149,7 +153,7 @@ li --> ev(ev):::2
 ev --> able(able):::3
 ```
 
-> **Try it.** Add one piece to `TABLE` so that `unbelievable` is cut into fewer tokens, and run it again.
+> **Try it.** Add one piece to `TABLE` so that `unbelievable` is cut into fewer tokens. Without a comma before your piece, two texts become one.
 
 ```python start tokens.py id=talk1-tokens-py
 # The pieces this model knows. Add yours at the end, after a comma.
@@ -245,7 +249,6 @@ check('one token of three letters', lambda: per_token('cat'), 3.0)
 check('letters the table lacks are one a token', lambda: per_token('zz'), 1.0)
 check('spaces are not letters', lambda: per_token('the cat'), 3.0)
 check('a long word, by the table you made', lambda: per_token('unbelievable'), 12 / len(cut('unbelievable')))
-check('an empty text has no tokens to share among', lambda: per_token(''), 0.0)
 ```
 ```done
 The table's own words carry the most, letters it lacks the fewest. A real table holds about four letters a token of ordinary English, and far fewer of names, rare languages and strings of numbers, so those cost more for what they say.
@@ -286,6 +289,37 @@ def per_token(text):
         letters += len(word)
         tokens += len(cut(word))
     return letters / tokens if tokens else 0
+
+
+TEXTS = ['the cat sat on the mat', 'unbelievable', 'zzz qqq xx']
+for text in TEXTS:
+    print(f'{text:<24}', f'{per_token(text):.2f}')
+print('@bars letters-per-token', [round(per_token(text), 2) for text in TEXTS])
+```
+```python answer divided-at-once
+TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ']
+
+
+def cut(text):
+    tokens = []
+    at = 0
+    while at < len(text):
+        best = text[at]
+        for piece in TABLE:
+            if text.startswith(piece, at) and len(piece) > len(best):
+                best = piece
+        tokens.append(best)
+        at += len(best)
+    return tokens
+
+
+def per_token(text):
+    letters = 0
+    tokens = 0
+    for word in text.split():
+        letters += len(word)
+        tokens += len(cut(word))
+    return letters / tokens
 
 
 TEXTS = ['the cat sat on the mat', 'unbelievable', 'zzz qqq xx']
@@ -402,11 +436,11 @@ print('@bars seen-of-each-message', bars)
 ```
 
 ## Keep what matters in sight
-Cutting the oldest tokens lost the name, since it was said first. A chat program can do better: keep the first message whole, since that is where instructions and names are said, and cut from the middle instead.
+Cutting the oldest tokens lost the name, since it was said first. A chat program can do better: keep the start of the talk, since that is where instructions and names are said, and cut from the middle instead.
 
 With the first five tokens kept and a window of 12, will it know the name? Decide, then run.
 
-> **Then.** Write `pinned(tokens, size, keep)`: the first `keep` tokens, then the newest that still fit in `size`.
+> **Then.** Write `pinned(tokens, size, keep)`: the first `keep` tokens, then the newest that still fit in `size`. Where all of them fit, give them all, each once. `+` joins two lists.
 
 ```python start pinned.py on
 # The first `keep` tokens always, then as many of the newest as still fit:
@@ -482,11 +516,11 @@ print('It says:', model(kept))
 
 # What a reply costs
 ## Pay by the token
-A model reached over the internet is usually paid for by the token. Here there are two prices, each for a million tokens: one for the tokens you send, the **input**, and a higher one for the tokens it writes, the **output**. These prices are made up.
+A model reached over the internet is usually paid for by the token. Here there are two prices, both made up, each for a million tokens: one for the tokens you send, the **input**, and a higher one for those it writes, the **output**.
 
-This chat sends the whole conversation again with every question, as far as it fits in `INPUT_BUDGET`: the window, less the room kept for the reply. So a turn pays for the turns before it once more.
+This chat sends the whole conversation again with every question, as far as it fits `INPUT_BUDGET`: the window, less the room kept for the reply. So each turn pays for those before it again.
 
-Nothing of `cost` is written for you. It needs `cut` and `seen` from the two labs before.
+Nothing of `cost` is written for you. It needs `cut` and `seen` from the two labs before. Give dollars: the check shows them in millionths.
 
 Once `cost` is right, will the line climb through all twelve turns? Decide, then run.
 
@@ -605,11 +639,11 @@ But a cache only helps while the start stays the same. Once the budget is full a
 
 Where will the line go once the cut begins? Decide, then run.
 
-> **Further.** Write `cached_cost(talk, reply)`: as `cost`, but while nothing is cut, the tokens before the newest message cost a tenth of `IN`.
+> **Further.** Write `cached_cost(talk, reply)`: as `cost`, but while nothing is cut, the tokens before the newest message cost a tenth of `IN`. `talk[-1]` is the last of a list, here the newest message.
 
 ```python start cached.py on
 # As cost, but where the whole conversation fits, all but its newest message
-# was read before, and costs a tenth of IN a token.
+# counts as read before, and costs a tenth of IN a token.
 def cached_cost(talk, reply):
     return cost(talk, reply)
 
@@ -627,10 +661,10 @@ for turn in range(1, 13):
 check('the newest message at full price, the rest at a tenth', lambda: round(cached_cost(['the cat', 'the mat'], '') * 10000000), 66)
 check('a first message has nothing before it', lambda: round(cached_cost(['the cat'], 'the mat') * 1000000), 36)
 check('once the budget cuts, nothing is cached', lambda: round(cached_cost(['the'] * 150, '') * 1000000), 300)
-check('the reply is paid in full', lambda: round(cached_cost([], 'cat') * 1000000), 15)
+check('the reply is paid in full', lambda: round(cached_cost(['the'], 'cat') * 1000000), 18)
 ```
 ```done
-With a cache the early turns cost little, then the line jumps once the cut begins: each turn's prompt starts somewhere new, and nothing is the same as before. Keeping a conversation's opening fixed, as pinning does, keeps it cached as well as in sight.
+With a cache the early turns cost little, then the line jumps once the cut begins: each turn's prompt starts somewhere new, and nothing is the same as before. Keeping a conversation's opening fixed, as pinning does, keeps it cached as well as in sight. One thing is kinder here than in a real service: the model's own last reply counts as kept. A service wrote it and has not yet read it as a prompt, so it is charged in full the first time it comes back.
 ```
 ```python answer
 IN = 3
@@ -684,6 +718,55 @@ def cached_cost(talk, reply):
     return (before * IN / 10 + newest * IN + len(cut(reply)) * OUT) / 1000000
 
 
+again = []
+for turn in range(1, 13):
+    again.append(ASKED)
+    dollars = int(cached_cost(again, REPLIED) * 1000000 + 0.5)
+    print('@line dollars-with-a-cache', turn, dollars)
+    again.append(REPLIED)
+```
+```python answer newest-by-itself
+IN = 3
+OUT = 15
+INPUT_BUDGET = 100
+
+TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ']
+
+
+def cut(text):
+    tokens = []
+    for word in text.split():
+        at = 0
+        while at < len(word):
+            best = word[at]
+            for piece in TABLE:
+                if word.startswith(piece, at) and len(piece) > len(best):
+                    best = piece
+            tokens.append(best)
+            at += len(best)
+    return tokens
+
+
+def seen(tokens, size):
+    return tokens[-size:]
+
+
+def cost(talk, reply):
+    sent = seen(cut(' '.join(talk)), INPUT_BUDGET)
+    return (len(sent) * IN + len(cut(reply)) * OUT) / 1000000
+
+
+def cached_cost(talk, reply):
+    sent = cut(' '.join(talk))
+    if len(sent) > INPUT_BUDGET:
+        return cost(talk, reply)
+    newest = len(cut(talk[-1]))
+    before = len(sent) - newest
+    return (newest * IN + before * IN / 10 + len(cut(reply)) * OUT) / 1000000
+
+
+ASKED = 'the cat sat on the unbelievable mat'
+REPLIED = 'the cat sat on the mat'
 again = []
 for turn in range(1, 13):
     again.append(ASKED)

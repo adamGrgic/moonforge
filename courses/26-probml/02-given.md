@@ -185,7 +185,7 @@ def _kept():
     return table
 
 
-check('a row with nothing in it', lambda: _rounded(hats([[0, 0, 0], [1, 1, 2]])), [[0.3333, 0.3333, 0.3333], [0.25, 0.25, 0.5]])
+check('a row with nothing in it', lambda: _rounded(hats([[0, 0, 0, 0, 0, 0], [1, 1, 2, 0, 0, 0]])), [[0.1667, 0.1667, 0.1667, 0.1667, 0.1667, 0.1667], [0.25, 0.25, 0.5, 0, 0, 0]])
 check('after mat, every word alike', lambda: _row(hats(count(more)), 5), [0.1667, 0.1667, 0.1667, 0.1667, 0.1667, 0.1667])
 check('the other rows as before', lambda: _row(hats(count(more)), 0), [0, 0.5, 0.25, 0, 0, 0.25])
 check('no nan anywhere', lambda: _all_numbers(hats(count(more))))
@@ -221,10 +221,56 @@ def hats(counts):
     return table
 ```
 
-## Write like the text
-Now turn it round, and write. Begin with a word. Draw the next from its hat, then the next from the hat of that one, and on. Drawing by chance has the pieces: `random()` and `pick`.
+```python answer by-the-words
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-What comes out was never in the text. Every pair of words in it was.
+
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for before, after in zip(text, text[1:]):
+        counts[words.index(before)][words.index(after)] += 1
+    return counts
+
+
+more = 'the cat sat the rat ran the cat sat the mat'.split()
+words.append('mat')
+
+
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        if total == 0:
+            table.append([1 / len(words) for word in words])
+        else:
+            table.append([one / total for one in row])
+    return table
+```
+```python fails one-more-of-each
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
+
+
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for before, after in zip(text, text[1:]):
+        counts[words.index(before)][words.index(after)] += 1
+    return counts
+
+
+more = 'the cat sat the rat ran the cat sat the mat'.split()
+words.append('mat')
+
+
+def hats(counts):
+    return [[(one + 1) / (sum(row) + len(row)) for one in row] for row in counts]
+```
+
+## Write like the text
+Now turn it round, and write. Begin with a word. Draw the next from its hat, then the next from the hat of that one, and on. The pieces are those of the part before this one, Drawing by chance: `random()` and `pick`.
+
+What comes out need not stand in the text. Every pair of words in it does.
 
 > **Further.** Write `babble(first, n, start)`: `n` words in all, the first given, each next one drawn with `pick(row, random())` from the seed `start`.
 
@@ -565,7 +611,7 @@ That is the rule for any text. Its chance is the chance of each word given what 
 
 The rule is exact where each chance is given **everything** before it. This table looks back one word only. That is a choice of this small model, and not the rule. A real language model looks at all the words so far.
 
-A longer text never gets a larger chance: each further word multiplies it by a number from 0 to 1. The last part of this course turns that product into a sum.
+A longer text never gets a larger chance: each further word multiplies it by a number from 0 to 1. The next step turns that product into a sum, and explains the last column.
 
 | Times the cat sat | Its chance | Its logarithm |
 |---:|---:|---:|
@@ -580,7 +626,7 @@ A longer text never gets a larger chance: each further word multiplies it by a n
 
 **In practice.** A translation program looks for a whole sentence with a high chance. Taking the likeliest word at each step can miss it, since a less likely word may lead to a likelier sentence. Beam search keeps several beginnings, and goes on with the best.
 
-> **Try it.** Write `chance_of(sentence)`: the chances along it, multiplied.
+> **Try it.** Write `chance_of(sentence)`, for a list of words: the chances along it, multiplied.
 
 ```python start sentence.py id=probml2-sentence-py
 text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
@@ -686,7 +732,7 @@ for said in tried:
 ## Too small to hold
 Each word multiplies the chance by a number below 1, so a long text has a tiny one. This sentence is `the cat sat` 2000 times over, and its chance is 0.5 to the power 2000. A computer holds no number that small, and rounds it to 0.
 
-The way out is the logarithm. It turns a product into a sum: the logarithm of `a · b` is the logarithm of `a` plus that of `b`. A sum of nearly 6000 logarithms is a plain number.
+The way out is the logarithm. It turns a product into a sum: the logarithm of `a · b` is the logarithm of `a` plus that of `b`. The logarithm of 1 is 0, and that of a number between 0 and 1 is below 0: the smaller the number, the farther below. A sum of nearly 6000 logarithms is a plain number.
 
 > **Then.** Write `log_chance_of(sentence)`: the logarithms of the chances along it, added up, with no product made.
 

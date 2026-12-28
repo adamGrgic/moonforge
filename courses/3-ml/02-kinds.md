@@ -52,9 +52,9 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const scale = Math.min(view.width, view.height - 30) / 7;
+        const scale = Math.min(view.width, view.height - 46) / 7;
         const sx = (v) => view.width / 2 + v * scale;
-        const sy = (v) => (view.height - 30) / 2 - v * scale;
+        const sy = (v) => (view.height - 46) / 2 - v * scale;
         const near = state.points.slice(0, state.asked);
         if (state.asked) {
           const last = near[near.length - 1];
@@ -77,8 +77,8 @@ simContract(
         const first = near.filter((one) => one.kind === 0).length;
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.asked ? `${state.asked} asked: ${first} of the first kind, ${state.asked - first} of the second. It says ${first * 2 === state.asked ? 'a tie' : first * 2 > state.asked ? 'the first' : 'the second'}.` : 'The square is the new point. Nobody asked yet.';
-        c.fillText(said, 12, view.height - 10);
+        const said = state.asked ? [`${state.asked} asked: ${first} of the first kind, ${state.asked - first} of the second.`, `It says ${first * 2 === state.asked ? 'a tie' : first * 2 > state.asked ? 'the first' : 'the second'}.`] : ['The square is the new point. Nobody asked yet.'];
+        said.forEach((line, at) => c.fillText(line, 12, view.height - 27 + 17 * at));
       },
       says: (state) => `${state.asked} of ${state.k} neighbours asked.`,
     },
@@ -217,7 +217,7 @@ def price(size, k):
 
 # From a number to a chance
 ## Bending a line into a chance
-A line gives any number. For yes or no we want a **chance**, from 0 to 1. So bend the line with the **sigmoid**: `1 / (1 + e^-z)`.
+A line gives any number. For yes or no we want a **chance**, from 0 to 1. So bend the line with the **sigmoid**: `1 / (1 + e^-z)`. Here `e` is a number, about 2.718, and Python writes `e^-z` as `math.exp(-z)`.
 
 - At z = 0 it says 0.5: no idea.
 - A large z comes near 1, one far below 0 near 0. It never gets there.
@@ -377,7 +377,7 @@ def sigmoid(z):
 ## A loss for chances
 How wrong is a chance? If the model said 0.9 for what happened, that is good. If it said 0.01 for what happened, that is far worse than 0.4.
 
-So the loss is **-log(the chance given to what happened)**. It is called **cross-entropy**.
+So the loss is **-log(the chance given to what happened)**. It is called **cross-entropy**. The log is `math.log`. `chance` is the chance of a yes, a truth of 1: where the truth is 0, the chance given to what happened is `1 - chance`.
 
 - Said 1.0: the loss is 0.
 - Said 0.5: 0.69. That is a coin.
@@ -449,7 +449,7 @@ for _ in range(3001):
 ## Why not the squares again?
 The squares of part one would also say how wrong a chance is. They are not used here, and the slope shows why.
 
-Take a model that is sure and wrong: its score `z` is -6, so its chance is 0.0025, and the truth is 1. How hard does each loss pull `z` up? The slope of cross-entropy, by `z`, is `chance - truth`. The slope of the square is `2 · (chance - truth) · chance · (1 - chance)`.
+Take a model that is sure and wrong: its score `z` is -6, so its chance is 0.00247, and the truth is 1. How hard does each loss pull `z` up? The slope of cross-entropy, by `z`, is `chance - truth`. The slope of the square is `2 · (chance - truth) · chance · (1 - chance)`.
 
 First the losses themselves, for the chance given to what happened. See it as a chart: the square never costs more than 1, however sure and wrong.
 
@@ -659,10 +659,6 @@ simContract(
       draw(c, state, view) {
         const x = (v) => 20 + v * (view.width - 40);
         const rows = { true: view.height * 0.3, false: view.height * 0.62 };
-        c.fillStyle = view.look.dim;
-        c.font = '12px sans-serif';
-        c.fillText('ill', 20, rows.true - 18);
-        c.fillText('healthy', 20, rows.false - 18);
         state.people.forEach((one, at) => {
           const called = one.score >= state.cut;
           c.fillStyle = one.ill ? view.look.inks[1] : view.look.inks[0];
@@ -676,6 +672,10 @@ simContract(
         c.moveTo(x(state.cut), 20);
         c.lineTo(x(state.cut), view.height - 40);
         c.stroke();
+        c.fillStyle = view.look.dim;
+        c.font = '12px sans-serif';
+        c.fillText('ill', 20, rows.true - 18);
+        c.fillText('healthy', 20, rows.false - 18);
         const called = state.people.filter((one) => one.score >= state.cut);
         const found = called.filter((one) => one.ill).length;
         const ill = state.people.filter((one) => one.ill).length;
@@ -752,6 +752,8 @@ which --> said(Spam, or good):::3
 With many words, multiply all their chances. That pretends that words do not go together, which is wrong, and so it is called **naive**. It works well all the same.
 
 Two tricks: add up logarithms, since a product of many small numbers becomes 0. And add 1 to each count, so that a word never seen before does not rule everything out.
+
+A kind is as common as its share of the mails. "All words of the kind" counts repeats too, and `ALL` is how many different words there are.
 
 **In practice.** Naive Bayes was among the first spam filters in wide use. It is still a quick first model for sorting text.
 

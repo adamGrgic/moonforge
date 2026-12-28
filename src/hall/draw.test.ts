@@ -13,14 +13,14 @@ import { CAR, JUDGE, PIPE, READ, READINGS, ROLES, SORTED, works } from './small.
 const HALL = layHall(CAR, ROLES, works().now()!.projects);
 const now = works().now()!;
 const order = (number: number, more: Partial<Order> = {}): Order => ({ number, reading: 'right', asked: false, faulty: false, called: false, held: false, ...more });
-const empty = hallModel(CAR, ROLES, [], {}).init({ 'orders an hour': 60, 'fault rate': 0.1, product: 'Estate' }, 1);
+const empty = hallModel(CAR, ROLES, [], {}).init({ 'work orders an hour': 60, 'fault rate': 0.1, product: 'Estate' }, 1);
 const at = (state: Partial<Shift>, lit: string[] = []) => movingOf(HALL, now, { lit }, { ...empty, ...state });
 
 test('a shift played whole draws every mark within the hall, and those on the line on its hairline', () => {
   const results: Record<string, Result> = { 'orders.read': READINGS, 'inspect.judge': SORTED };
   for (const lit of [[], Object.keys(results)]) {
     const model = hallModel(CAR, ROLES, lit, lit.length ? results : {});
-    let state = model.init({ 'orders an hour': 120, 'fault rate': 0.2, product: 'Van' }, 3);
+    let state = model.init({ 'work orders an hour': 120, 'fault rate': 0.2, product: 'Van' }, 3);
     for (let n = 0; n < SHIFT; n += 1) {
       state = model.step(state);
       const { all, more } = movingOf(HALL, now, { lit }, state);
@@ -60,7 +60,7 @@ test('a car that is called or held back has its mark at the gate, all others are
 test('after both lessons, on seed 1, each car the rule calls is marked at the gate in the minute the words say so, and none at Out', () => {
   const results: Record<string, Result> = { 'orders.read': READINGS, 'inspect.judge': SORTED };
   const model = hallModel(CAR, ROLES, Object.keys(results), results);
-  let state = model.init({ 'orders an hour': 60, 'fault rate': 0.1, product: 'Hatchback' }, 1);
+  let state = model.init({ 'work orders an hour': 60, 'fault rate': 0.1, product: 'Hatchback' }, 1);
   let called = 0;
   for (let n = 0; n < SHIFT; n += 1) {
     state = model.step(state);
@@ -146,6 +146,28 @@ test('no name of a station touches the gate, its name or its sign, at any tile, 
       const names = hall.stations.flatMap((one) => wordsAt(one.name.lines)).filter((one) => one.y < machine.y * t);
       assert.ok(names.length >= file.line.length);
       for (const { foot } of names) assert.ok(foot + 2 < Math.min(...gate), `${file.name}, ${name.lines.join(' ')} at a tile of ${t}: a name ends at ${foot}, and the gate begins at ${Math.min(...gate)}`);
+    }
+  }
+});
+
+test('what is written under a machine stands clear of the line round it as it is pressed, and within the hall, at any tile', () => {
+  // The line of a box that is pressed and has the keyboard reaches four pixels out of it (hall.css). The highest letters are 0.8 of their type.
+  for (const file of [CAR, PIPE, long('Abcdefghijklmnopqrstuvwx')]) {
+    const here = works([JUDGE], file).now()!;
+    const hall = layHall(file, ROLES, here.projects);
+    for (let t = TILE.least; t <= TILE.most; t += 0.25) {
+      const all = floorOf(hall, here, t, null).filter((one) => one.tag === 'text');
+      for (const { id, machine, name, note } of hall.areas) {
+        if (name.box.y < machine.y) continue;
+        for (const box of [name.box, note]) {
+          const under = all.filter((one) => Number(one.at.x) === Math.round(box.x * t) && Number(one.at.y) > machine.y * t);
+          assert.ok(under.length > 0);
+          for (const one of under) {
+            assert.ok(Number(one.at.y) - 0.8 * typeAt(t) > (machine.y + machine.h) * t + 4, `${file.name}, ${id} at a tile of ${t}: "${one.text}"`);
+            assert.ok(Number(one.at.y) + 0.3 * typeAt(t) <= hall.high * t, `"${one.text}" is within the hall`);
+          }
+        }
+      }
     }
   }
 });

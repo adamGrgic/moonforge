@@ -225,7 +225,7 @@ def spell(piece):
 ```
 
 ## Spell it out first
-Chat models count letters better when they first write the word out, letter by letter, with spaces between. Why that helps can be seen here.
+Chat models often count letters better when they first write the word out, letter by letter, with spaces between. Why that helps can be seen here.
 
 This tokenizer never joins a pair that holds a space. So in `s t r a w`, no letter can be joined to another: each one is a piece of its own, a single byte. Then even the count that only looks at pieces, as the start of this lesson did, comes out right.
 
@@ -340,13 +340,13 @@ def encode(text):
 
 # A number in pieces
 ## Digits joined as letters are
-To a tokenizer a number is text, and digits are joined as letters are: those that often came together. In the training text `2000` came again and again, so it is one piece. `2001` never came, and is cut into `200` and `1`.
+To a tokenizer a number is text, and digits are joined as letters are: those that often came together. In the training text `2000` came often, so it is one piece. `2001` never came, and is cut into `200` and `1`.
 
-So the cuts fall anywhere. A person adds numbers by lining them up from the right: ones under ones, tens under tens. Here the pieces have different widths, and that can make lining up digits harder. The piece `20` means twenty in `120` and two thousand in `2024`, and nothing in the piece says which.
+So the cuts fall anywhere. A person adds numbers by lining them up from the right: ones under ones, tens under tens. Here the pieces have different widths, which can make lining up digits harder. The piece `20` means twenty in `120` and two thousand in `2024`, and nothing in the piece says which.
 
 ![Five numbers lined up from the right, ones under ones, and the pieces they are cut into: 2000 is one piece, 2001 is 200 and 1, 2024 is 20, 2 and 4, 12000 is 1 and 2000, and 120 is 1 and 20](figures/numbers.svg)
 
-How will `2010` be cut? It came once in the training text. Put your guess in `GUESS`, then run.
+How will `2010` be cut? It came once in the training text. Work it out from `2001` and `2024` above. Put your guess in `GUESS` (not checked), then run.
 
 **In practice.** Some tokenizers cut every number into single digits, or into groups of up to three, so that the cuts at least fall the same way each time. How numbers are cut has been found to affect how well a model does sums.
 
@@ -596,7 +596,7 @@ check('signs are no digits', lambda: count_no_digits([47, 47, 58, 58]), {(47, 47
 check('every year is four pieces', lambda: [pieces_of(one, learn_with(TRAINING, 12, count_no_digits)) for one in _years], [4, 4, 4, 4])
 ```
 ```done
-Every year is four pieces now, and the line is flat. A model then sees the ones, tens and hundreds in the same places every time.
+Every year is four pieces now, and the line is flat. A model then sees the ones, tens and hundreds in the same places in every number of four digits.
 ```
 ```python answer
 SPACE = 32
@@ -701,7 +701,7 @@ check('more or fewer', lambda: MORE, True)
 check('MORE is True or False, and not 1 or 0', lambda: type(MORE) is bool)
 ```
 ```done
-More: 92 pieces against 80. The words gained less than the numbers lost. Tokenizers that keep digits apart pay that, for sums that come out right more often.
+More: 92 pieces against 80. The words gained less than the numbers lost. Tokenizers that keep digits apart pay that, in the hope of better sums.
 ```
 ```python answer
 SPACE = 32
@@ -988,7 +988,7 @@ w3[" the", with its space]:::0 --> n3(32, 258):::3
 w4["THE"]:::0 --> n4(84, 72, 69):::2
 ```
 
-The training text has nine words: `the`, `cat`, `sat`, `on`, `mat`, `ate`, `rat`, `then` and `hat`. For how many of them does a capital at the front cost nothing more? Write what you think in `FREE` first.
+The training text has nine words: `the`, `cat`, `sat`, `on`, `mat`, `ate`, `rat`, `then` and `hat`. The pieces it gave are still `at`, `th`, `the`, `cat`, `at.`, `sat` and `on`, and all else is single letters. For how many of them does a capital at the front cost nothing more? Write what you think in `FREE` first.
 
 > **Then.** Write `forms(word)`: how many pieces the word is in small letters, with a capital and all in capitals. Say in `FREE` for how many of the nine a capital costs nothing more.
 
@@ -1012,11 +1012,17 @@ print('a capital costs nothing more for', len(free), 'of them, and you said', FR
 ```
 ```python tests
 _words = ['the', 'cat', 'sat', 'on', 'mat', 'ate', 'rat', 'then', 'hat']
-check('the', lambda: forms('the'), [1, 3, 3])
-check('then', lambda: forms('then'), [2, 4, 4])
-check('mat', lambda: forms('mat'), [2, 2, 3])
-check('on, where capitals are two pieces either way', lambda: forms('on'), [1, 2, 2])
-check('a word it never saw', lambda: forms('dog'), [3, 3, 3])
+# The three numbers may stand in round brackets or in square ones.
+def _forms(word):
+    three = forms(word)
+    return list(three) if isinstance(three, tuple) else three
+
+
+check('the', lambda: _forms('the'), [1, 3, 3])
+check('then', lambda: _forms('then'), [2, 4, 4])
+check('mat', lambda: _forms('mat'), [2, 2, 3])
+check('on, where capitals are two pieces either way', lambda: _forms('on'), [1, 2, 2])
+check('a word it never saw', lambda: _forms('dog'), [3, 3, 3])
 check('for how many a capital is free', lambda: FREE, len([word for word in _words if forms(word)[1] == forms(word)[0]]))
 check('and that is three', lambda: FREE, 3)
 ```
@@ -1032,6 +1038,70 @@ FREE = 3
 def forms(word):
     capital = word[0].upper() + word[1:]
     return [len(encode(one)) for one in [word, capital, word.upper()]]
+
+
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def count_pairs(row):
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
+
+
+def commonest(counts):
+    return max(counts, key=counts.get, default=None)
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+def learn(text, how_many):
+    row = bytes_of(text)
+    joins = []
+    for n in range(how_many):
+        pair = commonest(count_pairs(row))
+        if pair is None:
+            break
+        row = join(row, pair[0], pair[1], 256 + n)
+        joins.append(pair)
+    return joins
+
+
+JOINS = learn(TRAINING, 7)
+
+
+def encode(text):
+    row = bytes_of(text)
+    for k, (a, b) in enumerate(JOINS):
+        row = join(row, a, b, 256 + k)
+    return row
+```
+```python answer in-round-brackets
+SPACE = 32
+TRAINING = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+FREE = 3
+
+
+def forms(word):
+    small = len(encode(word))
+    front = len(encode(word[0].upper() + word[1:]))
+    return small, front, len(encode(word.upper()))
 
 
 def bytes_of(text):
@@ -1220,7 +1290,7 @@ check('nor has an empty text', lambda: _costs(''), [])
 check('with the training text as it came, the sentence', lambda: _costs('The strawberry cost 2001 in Raspberry town'), _whole)
 ```
 ```done
-`Raspberry`: rare, and with a capital. Each family of models has its own tokenizer, with a few pieces that no text can type, such as one that says the text has ended. Count with the tokenizer of the model you use.
+`Raspberry`: rare, and with a capital. Each family of models has its own tokenizer, with a few pieces put in by hand, which are not made of joins, such as one that says the text has ended. Count with the tokenizer of the model you use.
 ```
 ```python answer
 SPACE = 32
@@ -1349,7 +1419,7 @@ check('an empty text', lambda: fit_in('', 5), '')
 check('it always fits', lambda: all(len(encode(fit_in(_sentence, room))) <= room for room in [3, 5, 8, 11, 20]))
 ```
 ```done
-At 17 it stops after `in`: `Raspberry` alone is 5 pieces and its space one more. Programs that send long texts to a model cut them so, or sum the start up, and count with the model's own tokenizer.
+At 17 it stops after `in`: `Raspberry` alone is 5 pieces and its space one more. Some programs that send long texts to a model cut them so, or sum the start up, and count with the model's own tokenizer.
 ```
 ```python answer
 SPACE = 32

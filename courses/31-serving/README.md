@@ -3,8 +3,8 @@
 Thirteen lessons and four labs in four parts, in the order they are done. Part 1 is written, in `01-requests.md`. Parts 2 to 4 are
 outlined here and not written yet.
 
-**It needs Language models first**, for how a model reads a prompt and writes an answer. Its last part, Running one fast, squeezes
-one model's numbers and keeps what it read. This course is about many requests at once. Where a lesson needs another course, it
+**Making models fast and cheap comes before it**, for how a model reads a prompt and writes an answer. The last part of Language
+models, Running one fast, squeezes one model's numbers and keeps what it read. This course is about many requests at once. Where a lesson needs another course, it
 says which. Requests and their times are made from a seed, so every answer is a number that is checked.
 
 Each part ends with a lab, "On your own", which gives no program to begin from and mixes the part's ideas. Where a run should

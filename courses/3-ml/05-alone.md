@@ -46,8 +46,8 @@ for c in centres:
 print([(round(x, 1), round(y, 1)) for x, y in centres])
 ```
 ```python tests
-check('two pairs', lambda: step([(0, 0), (0, 2), (10, 0), (10, 2)], [(1, 1), (9, 1)]), [(0.0, 1.0), (10.0, 1.0)])
-check('one that nobody goes to', lambda: step([(0, 0), (2, 0)], [(1, 0), (99, 99)]), [(1.0, 0.0), (99, 99)])
+check('two pairs', lambda: [tuple(c) for c in step([(0, 0), (0, 2), (10, 0), (10, 2)], [(1, 1), (9, 1)])], [(0.0, 1.0), (10.0, 1.0)])
+check('one that nobody goes to', lambda: [tuple(c) for c in step([(0, 0), (2, 0)], [(1, 0), (99, 99)])], [(1.0, 0.0), (99, 99)])
 check('it finds all three', lambda: sorted((round(x), round(y)) for x, y in centres), [(1, 1), (3, 5), (5, 2)])
 ```
 ```done
@@ -68,6 +68,33 @@ def step(points, centres):
         groups[min(range(len(centres)), key=lambda i: math.dist(p, centres[i]))].append(p)
     return [tuple(sum(axis) / len(group) for axis in zip(*group)) if group else centre
             for group, centre in zip(groups, centres)]
+
+
+centres = [points[0], points[40], points[80]]
+for _ in range(10):
+    centres = step(points, centres)
+```
+```python answer centres-as-lists
+import math
+import random
+
+random.seed(4)
+points = [(random.gauss(x, 0.6), random.gauss(y, 0.6))
+          for x, y in [(1, 1), (5, 2), (3, 5)] for _ in range(40)]
+
+
+def step(points, centres):
+    groups = [[] for _ in centres]
+    for p in points:
+        far = [math.dist(p, c) for c in centres]
+        groups[far.index(min(far))].append(p)
+    new = []
+    for c, group in zip(centres, groups):
+        if group:
+            new.append([sum(p[0] for p in group) / len(group), sum(p[1] for p in group) / len(group)])
+        else:
+            new.append(c)
+    return new
 
 
 centres = [points[0], points[40], points[80]]
@@ -128,8 +155,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const size = Math.min(view.width, view.height - 30) / 8;
-        const at = ([x, y]) => [view.width / 2 + x * size, (view.height - 30) / 2 - (y - 0.4) * size];
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const size = Math.min(view.width, view.height - 30 - foot) / 8;
+        const at = ([x, y]) => [view.width / 2 + x * size, (view.height - 30 - foot) / 2 - (y - 0.4) * size];
         state.points.forEach((p, i) => {
           const [x, y] = at(p);
           c.fillStyle = state.owner[i] < 0 ? view.look.dim : view.look.inks[state.owner[i] % view.look.inks.length];
@@ -146,7 +175,8 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`Round ${state.rounds}: ${state.moving ? 'each point has gone to its nearest centre' : 'each centre has moved to the middle of its points'}`, 12, view.height - 10);
+        const said = `Round ${state.rounds}: ${state.moving ? 'each point went\nto its nearest centre' : 'each centre moved\nto the middle of its points'}`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 10 - foot + 17 * at));
       },
       says: (state) => `Round ${state.rounds}.`,
     },
@@ -219,7 +249,7 @@ K = 3
 ```
 
 ## Four colours
-The same two steps work on anything with a distance. A picture is points too: each pixel is three numbers, red, green and blue.
+The same two steps work on anything with a distance. A picture is points too: each pixel is three numbers, red, green and blue. The points before had two: if your `step` adds up only two, let it take the middle of all there are. Let it give each centre as a tuple, too, not a list: the program counts the colours with `set`, which takes no lists.
 
 Group a picture's pixels into four, and paint each pixel the colour of its centre. It still looks like itself, and it needs only four colours.
 
@@ -311,7 +341,7 @@ A person is 1.8 metres tall and earns 40,000 a year. How far apart are two peopl
 
 ![Six people by height and pay. As written, a metre counts as much as a thousand of pay, so they stand on one line and height says nothing; on one scale both columns count](figures/ml5-scale.svg)
 
-So bring every column to the same scale: take away its **mean**, and divide by how far it usually strays, its **standard deviation**. Now 0 is ordinary, and 2 is remarkable, in any column.
+So bring every column to the same scale: take away its **mean**, and divide by how far it usually strays, its **standard deviation**: the root of the mean of the squared distances from the mean. (This is `statistics.pstdev`, and not `stdev`.) Now 0 is ordinary, and 2 is remarkable, in any column.
 
 Gradient descent needs it as well. Without it the valley is a narrow gorge.
 
@@ -422,6 +452,7 @@ check('four in a row', lambda: [robust([[1], [2], [3], [4]])(row) for row in ([2
 check('two columns', lambda: robust([[1, 10], [2, 10], [3, 10], [4, 10]])([3.5, 12]), [0.5, 2.0])
 check('the middle of the eight is 0', lambda: robust(pay)([39]), [0.0])
 check('the seven are told apart', lambda: robust(pay)([45])[0] - robust(pay)([30])[0] > 1)
+check('rows in no order: the halves are of the sorted values', lambda: robust([[4], [1], [3], [2]])([4]), [0.75])
 ```
 ```done
 On the standard scale the seven differ by 0.009, and on the robust one by more than 1.5. The rich man is still far out, as he should be, but he no longer decides for everybody.
@@ -466,9 +497,11 @@ Things are often described by a hundred numbers that mostly say the same. Can tw
 
 To find it, multiply any arrow by the table of how the columns vary together. It turns a little towards that direction. Again and again, and it points there. That is **power iteration**.
 
+An arrow is a list of numbers, one for each column. To multiply it by the table, take the dot product of each row with it. The arrow's length is the root of the sum of its squares.
+
 **In practice.** PCA is often the first look at a table with many columns: it draws the points as a picture in two. It is also used to shrink data before a slower model sees it.
 
-> **Try it.** Write the loop body: the arrow times the table, then made 1 long again. These points lie along a line that rises by 1 for every 2 to the right.
+> **Try it.** Write the loop body: the arrow times the table, then divided by its length, to be 1 long again. These points rise by 1 for every 2 to the right.
 
 ```python start pca.py
 import math
@@ -537,7 +570,7 @@ def direction(points, rounds=50):
 ```
 
 ## How much it says
-A direction is worth keeping if much of the spread lies along it. Lay each point on the arrow: how far along it is, measured from the mean. The spread of those places, over all the spread there is, is its **share**.
+A direction is worth keeping if much of the spread lies along it. Lay each point on the arrow: take the mean away from the point, and the dot product of what is left with the arrow says how far along it lies. The spread of those places, over all the spread there is, is its **share**. Spread here is the **variance**: the mean of the squared distances from the mean.
 
 First play the loop you wrote, on a cloud you can turn and stretch. The rounder the cloud, the slower the arrow finds its way.
 
@@ -589,8 +622,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const size = Math.min(view.width, view.height - 30) / 26;
-        const centre = [view.width / 2, (view.height - 30) / 2];
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const size = Math.min(view.width, view.height - 30 - foot) / 26;
+        const centre = [view.width / 2, (view.height - 30 - foot) / 2];
         const at = ([x, y]) => [centre[0] + (x - state.mean[0]) * size, centre[1] - (y - state.mean[1]) * size];
         c.fillStyle = view.look.dim;
         for (const p of state.points) {
@@ -612,7 +647,8 @@ simContract(
         c.font = '13px sans-serif';
         const cos = Math.abs(state.arrow[0] * state.most[0] + state.arrow[1] * state.most[1]);
         const off = ((Math.acos(Math.min(1, cos)) * 180) / Math.PI).toFixed(1);
-        c.fillText(`After ${state.turns} turns the arrow is ${off} degrees off the direction of most spread.`, 12, view.height - 10);
+        const said = `After ${state.turns} turns: ${off}° off\nthe direction of most spread.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 10 - foot + 17 * at));
       },
       says: (state) => `${state.turns} turns.`,
     },
@@ -871,6 +907,7 @@ check('the first film', lambda: set(alike(0)[:2]), {1, 2})
 check('the fourth', lambda: set(alike(3)[:2]), {4, 5})
 check('the fifth', lambda: set(alike(4)[:2]), {3, 5})
 check('the last', lambda: set(alike(5)[:2]), {3, 4})
+check('it goes by the way they point, and not by how long they are', lambda: (lambda kept: (globals().update(films=[[1, 0], [0.1, 0], [5, 5]]), alike(0), globals().update(films=kept))[1])(films), [1, 2])
 ```
 ```done
 Two families, the first three films and the last three, though nobody said so. That is all "people who liked this also liked" needs.
@@ -990,7 +1027,7 @@ Going by the **last few** values lets it follow slow changes, such as the warmth
 
 **In practice.** Checks like this watch servers, machines and payments, and raise an alarm when a number strays. They are easy to explain, which matters to whoever is woken by the alarm.
 
-> **Try it.** Write `alarms(values, window, limit)`: the places whose value strays more than `limit` deviations from the `window` values before it.
+> **Try it.** Write `alarms(values, window, limit)`: the places whose value strays more than `limit` deviations from the mean of the `window` values before it. The first `window` values have too few before them, and raise no alarm.
 
 ```python start odd.py
 import math
@@ -1091,8 +1128,19 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        // Many alarms go in as many lines as they need.
+        c.font = '13px sans-serif';
+        const alarms = ['Alarms so far:'];
+        for (const one of (state.alarms.join(', ') || 'none').split(' ')) {
+          const longer = `${alarms.at(-1)} ${one}`;
+          if (c.measureText(`${longer}.`).width > view.width - 24) alarms.push(one);
+          else alarms[alarms.length - 1] = longer;
+        }
+        const more = 17 * (alarms.length - 1);
         const x = (i) => 16 + ((view.width - 32) * i) / state.values.length;
-        const y = (v) => view.height - 36 - ((view.height - 60) * (v - 12)) / 18;
+        const y = (v) => view.height - 54 - foot - more - ((view.height - 78 - foot - more) * (v - 12)) / 18;
         c.fillStyle = view.look.line;
         state.bands.forEach(([low, high], k) => {
           const i = state.window + k;
@@ -1105,7 +1153,9 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`Glitches at 70 and ${state.second}. Alarms so far: ${state.alarms.join(', ') || 'none'}. Shaded: what passes as ordinary.`, 12, view.height - 12);
+        const said = `Glitches at 70 and ${state.second}.\nShaded: what passes as ordinary.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 28 - foot - more + 17 * at));
+        alarms.forEach((line, at) => c.fillText(at === alarms.length - 1 ? `${line}.` : line, 12, view.height - 10 - more + 17 * at));
       },
       says: (state) => `${state.alarms.length} alarms after ${state.seen} readings.`,
     },

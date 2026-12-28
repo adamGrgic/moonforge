@@ -1,11 +1,15 @@
 # A small interpreter of LLVM's language, for lessons: whole numbers, numbers with a point, blocks, phi, memory, arrays, calls and printf.
-# It looks at the program as a whole first, then runs main, or each line of the form "; run name(1, 2)", and says every step of the first.
+# It looks at the program as a whole first, then runs main, or each line of the form "; run name(1, 2)", and says the steps of every run, one
+# run after another. Where they are too many, each run has its share, and what is left out is said in a step.
 import json
 import re
 import struct
 import sys
 
+# About how many steps are said of a program, over all its runs. One of more letters than these counts for more than one, so that together
+# they stay well under what is kept of what a program prints, and what a run gives is never cut off behind them.
 STEPS = 400
+LETTERS = 120
 MOST = 3_000_000
 NAME = r'[%@][\w.$-]+'
 
@@ -150,11 +154,12 @@ def look(function):
 
 
 class Machine:
-    def __init__(self, functions, kept):
+    def __init__(self, functions, kept, run, share):
         self.functions = functions
+        self.run, self.share, self.quiet, self.out = run, share, False, 0
         self.memory = bytearray(1 << 20)
         self.top, self.regions, self.names = 16, [], {}
-        self.told, self.done, self.trace = 0, 0, True
+        self.told, self.done, self.begun = 0, 0, ''
         for number, name, type, value in kept:
             self.names[name] = self.room(type, name)
             self.fill(self.names[name], type, value, number)
@@ -249,7 +254,7 @@ class Machine:
                     if type != function.gives:
                         stop(number, f'@{function.name} gives {function.gives}, and this is {type}')
                     back = None if type == 'void' else self.value(type, value, frame, number)
-                    self.step(number, frame, function, deep, f'gives back {self.shown(type, back)}' if type != 'void' else 'ends')
+                    self.step(number, frame, function, deep, f'gives back {self.shown(type, back)}' if type != 'void' else 'ends', deep == 0)
                     self.top = top
                     del self.regions[regions:]
                     return type, back
@@ -383,14 +388,30 @@ class Machine:
         text = bytes(self.memory[given[0][1]:]).split(b'\0')[0].decode()
         rest = [bytes(self.memory[value:]).split(b'\0')[0].decode() if type == 'ptr' else value for type, value in given[1:]]
         said = re.sub(r'%(l+)', '%', text) % tuple(rest)
-        sys.stdout.write(said)
+        # A step is a line of its own: words with no end of line yet wait, so that none is said in the middle of them.
+        whole, end, self.begun = (self.begun + said).rpartition('\n')
+        sys.stdout.write(whole + end)
         return 'i32', len(said)
 
-    def step(self, number, frame, function, deep, says):
-        if not self.trace or self.told >= STEPS:
+    def step(self, number, frame, function, deep, says, last=False):
+        """A step is said while its run has some of its share left, and after that only the last one is, with how many were left out."""
+        if not self.share or self.quiet and not last:
+            self.out += 1
             return
-        self.told += 1
-        print('@step', number, json.dumps({name: self.shown(*one) for name, one in frame.items()}, ensure_ascii=False), says)
+        if not self.told:
+            says = f'{self.run}: {says}' if says else self.run
+        elif self.out:
+            says = f'{says}. {counted(self.out, "step")} before this one {"is" if self.out == 1 else "are"} left out'
+        elif self.told >= self.share and not last:
+            says = f'{says}. ' * bool(says) + f'From here on only the last step of {self.run} is shown'
+            self.quiet = True
+        line = f'@step {number} {json.dumps({name: self.shown(*one) for name, one in frame.items()}, ensure_ascii=False)} {says}'
+        self.told += max(1, len(line) / LETTERS)
+        print(line)
+
+
+def counted(count, what):
+    return f'{count} {what}' + 's' * (count != 1)
 
 
 def div(a, b):
@@ -413,9 +434,15 @@ def go(source):
         look(function)
     if not runs and 'main' not in functions:
         stop(0, 'There is nothing to run: write a function @main, or a line such as "; run add(2, 3)".')
-    for at, (number, name, given) in enumerate(runs or [(0, 'main', [])]):
-        machine = Machine(functions, kept)
-        machine.trace = at == 0
+    every, left, over = runs or [(0, 'main', [])], STEPS, False
+    for at, (number, name, given) in enumerate(every):
+        called = f'{name}({", ".join(given)})' if runs else 'main'
+        # What a run leaves of its share goes to those after it, so a long one does not take the steps of the function below it.
+        share = max(1, left // (len(every) - at)) if left > 0 else 0
+        if not share and not over:
+            over, after = True, len(every) - at - 1
+            print('@step', number, '{}', f'The steps of {called}' + (f' and of the {counted(after, "run")} after it' if after else '') + ' are left out: there are too many')
+        machine = Machine(functions, kept, called, share)
         function = functions.get(name) or stop(number, f'there is no function called @{name}')
         values = []
         for (type, _), one in zip(function.takes, given):
@@ -428,9 +455,13 @@ def go(source):
                 values.append((type, machine.value(type, one, {}, number)))
         if len(values) != len(given):
             stop(number, f'@{name} takes {len(function.takes)}, and is given {len(given)}')
-        got = machine.call(name, values, number)
+        try:
+            got = machine.call(name, values, number)
+        finally:
+            sys.stdout.write(machine.begun)
+        left -= machine.told
         said = '' if got[0] == 'void' else machine.shown(*got)
-        print(f'{name}({", ".join(given)}) = {said}' if runs else f'main gives {said}')
+        print(f'{called} = {said}' if runs else f'main gives {said}')
 
 
 SOURCE = r'''

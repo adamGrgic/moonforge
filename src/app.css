@@ -319,7 +319,7 @@ html {
 }
 
 .mg-workbench .mg-tabs-new:focus-visible::before {
-  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
+  outline: 2px solid var(--mg-focus-ink, var(--mg-accent));
 }
 
 /* Written in, a box of code keeps the edge it had at rest: the caret alone says where the keyboard is. */
@@ -398,7 +398,8 @@ html {
   background: none;
 }
 
-.mg-workbench .mg-button:disabled {
+.mg-workbench .mg-button:disabled,
+.mf-deleted .mg-button:disabled {
   opacity: 0.35;
 }
 
@@ -1107,6 +1108,12 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   background: none;
 }
 
+/* Its corner is cut, and not only drawn: a box of code that scrolls is a layer of its own, and a browser that draws with no
+   graphics card leaves out the sky under it at the wrong height (as for a picture, above). */
+.nb .mg-code-box {
+  clip-path: inset(0 round 2px);
+}
+
 /* A notebook's code block has the room of three more lines under its last, as empty lines of its own box (notebook.ts, `roomed`),
    numbered faintly: they are never part of the code. */
 .nb .mg-code-line:nth-last-child(-n + 3 of .mg-code-line) .mg-code-num {
@@ -1123,6 +1130,17 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   border-left: 2px solid var(--mg-accent);
   background: none;
   color: var(--mg-text);
+}
+
+/* A table in a lesson. The kit's words may break anywhere, which would let a column be narrower than its longest number: in a cell a number
+   or a word is whole, and a table wider than the lesson scrolls in the kit's own box round it, which the keyboard reaches. */
+:is(.nb, .mf-lesson) .mg-prose-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+:is(.nb, .mf-lesson) .mg-prose-table :is(th, td, code) {
+  overflow-wrap: break-word;
 }
 
 /* In the empty row over the words, at its right end: it takes none of their width, and lies over none of them. */
@@ -1616,7 +1634,8 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 
 .big-ways {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   gap: 2px;
 }
 
@@ -1709,9 +1728,43 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   height: 100%;
 }
 
+/* In a panel too narrow for one line of it, nothing of the bar is cut off. What plays the simulation, from Start again to the speeds, is kept
+   together: where it does not fit whole beside the simulation's own buttons, it goes to a line of its own. Only where that line is too
+   narrow as well do the speeds go under the rest. */
 .played-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  row-gap: 4px;
+}
+
+/* By the baseline, Start again stays level with the first of the buttons beside it, and not between two lines of them. */
+.played-run {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.played-run > .mg-tbtn {
+  flex: none;
+}
+
+.played-run > .mg-transport {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  min-width: 0;
+}
+
+.played-bar .mg-speeds {
+  flex-wrap: wrap;
+}
+
+.big-foot > span {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .played-bar > .mg-button {
@@ -1719,7 +1772,7 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 }
 
 /* The kit fills what stands on its play buttons; this one is a line. */
-.played-bar > .mg-tbtn svg {
+.played-run > .mg-tbtn svg {
   fill: none;
   stroke: currentcolor;
   stroke-width: 2px;
@@ -1857,6 +1910,28 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 
 .mf-printed.is-wrong {
   color: var(--mg-error);
+}
+
+/* While a program runs, the line on how it ran keeps the height it had, so that nothing under it moves. */
+.mf-says[data-held] {
+  overflow: hidden;
+}
+
+/* The lines a step printed as the step above did, in one line that opens them. */
+.mf-as-above {
+  align-self: flex-start;
+}
+
+.mf-as-above::before {
+  display: inline-block;
+  width: 1.2em;
+  content: '+';
+  content: '+' / '';
+}
+
+.mf-as-above[aria-expanded='true']::before {
+  content: '−';
+  content: '−' / '';
 }
 
 .mf-figure {
@@ -2002,6 +2077,83 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 
 .mf-tidy-gap {
   flex: 1;
+}
+
+/* While the list of what was deleted, Tidy names or New lessons is open, the notices stand behind it: just under the shade of the kit's
+   dialog, which is at 80. */
+:root[data-notices-behind] {
+  --mg-toast-z: 79;
+}
+
+/* What was deleted: a line for each, its name with Put back at its right, and under them what it is, where it stood and when it went. */
+.mf-deleted {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 0;
+}
+
+.mf-deleted li {
+  align-items: center;
+  column-gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 5px 6px;
+}
+
+.mf-deleted li:hover {
+  background: color-mix(in srgb, var(--mg-text) 6%, transparent);
+}
+
+.mf-deleted button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.mf-deleted-name {
+  color: var(--mg-text);
+  overflow-wrap: anywhere;
+}
+
+.mf-deleted-where {
+  color: var(--mg-dim);
+  font-size: calc(var(--mg-size) * 0.9);
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+
+.mf-deleted-waits {
+  color: var(--mg-text);
+  display: block;
+}
+
+/* What came of the last press, beside Close. */
+.mf-deleted-said {
+  color: var(--mg-dim);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The new lessons offered in a part of one's own: their names, a line each (newlessonsview.tsx). */
+.mf-new-lessons {
+  color: var(--mg-text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 0 6px;
+}
+/* The line that offers them is quiet: it is no lesson, and is there for whoever looks at the end of the part. */
+.mf-projects .mg-outline-line[data-line^='offer:'] :is(.mg-outline-name, .mg-outline-icon) {
+  color: var(--mg-dim);
 }
 
 /* A pack a lesson needs, offered over what came of its run (toolpackview.tsx). */
@@ -2306,7 +2458,7 @@ html:root {
 [data-page] .mg-workbench .mg-group[data-group='ask'] {
   border-left: 0;
   background:
-    linear-gradient(var(--mf-row-tint), var(--mf-row-tint)) 1px 0 / calc(100% - 1px) calc(40px * var(--mg-tall)) no-repeat,
+    linear-gradient(var(--mf-row-tint), var(--mf-row-tint)) 0 0 / 100% calc(40px * var(--mg-tall)) no-repeat,
     linear-gradient(var(--mg-line), var(--mg-line)) left calc(40px * var(--mg-tall)) / 1px 100% no-repeat;
 }
 /* On the page the dock keeps no room at the window's right and foot: the tabs' band and Ask reach its edge. */
@@ -2402,6 +2554,10 @@ html:root {
 .mf-projects .mg-outline-line.is-later {
   opacity: 1;
 }
+/* Right before its code changed, and to be answered again: a dot half full, in the ink of the words, neither done's green nor here's yellow. */
+.mf-projects .mg-outline-line.is-again .mg-outline-mark {
+  color: var(--mg-text);
+}
 
 /* The workspace in the top row on the page: its tile, its name and its chevron, as tall as Ask beside it. */
 .mf-where-top {
@@ -2427,12 +2583,13 @@ html:root {
 }
 
 /* On the page the column begins with the Outline's search, level with the page's title, then the level the index is of, with its chevron
-   up where there is a level above, then the index; the level's head stands in the room left over the index. */
+   up where there is a level above, then the index; the level's head stands in the room left over the index, and over the words that stand
+   there instead where a search finds nothing. */
 [data-page] .pg-left > .mf-projects {
   position: relative;
   padding-top: var(--mf-column-top, 8px);
 }
-[data-page] .pg-left > .mf-projects .mg-outline-tree {
+[data-page] .pg-left > .mf-projects :is(.mg-outline-tree, .mg-outline-none) {
   margin-top: 34px;
 }
 .mf-level {
@@ -2466,8 +2623,9 @@ html:root {
   background: var(--mg-hover, color-mix(in srgb, var(--mg-text) 6%, transparent));
 }
 .mf-level-up:focus-visible {
-  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
+  outline: 2px solid var(--mg-focus-ink, var(--mg-accent));
   outline-offset: -2px;
+  box-shadow: none;
 }
 .mf-level-chevron {
   position: absolute;
@@ -2485,13 +2643,69 @@ html:root {
 
 
 /* Nothing on the page scrolls sideways, Ask open or not: the column beside the notebook gives up room before the notebook does, and the
-   notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). */
+   notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). Where there is no room for the
+   notebook's 480px and the column's 280px, the column goes under the notebook (below); until it has, the notebook is no wider than the
+   room, and the column is what the notebook leaves, down to nothing. What is placed by itself in the column is held by it, and so cut
+   off with it. */
 .pg-side {
+  position: relative;
   flex: 0 1 380px;
-  min-width: 280px;
+  min-width: min(280px, 100% - 480px);
 }
 .pg-main {
-  min-width: 300px;
+  min-width: min(480px, 100%);
+}
+/* What is in the column is never narrower than the column's least while the two are side by side: the column cuts it off for as long as
+   it is squeezed, and its words do not wrap anew, nor does it get a bar. */
+:root:not([data-mf-narrow]) .pg-page:not([data-under]) .pg-beside {
+  min-width: 280px;
+}
+/* Where the two do not fit side by side (under.ts, `data-under`, by the room the page has), what the lesson comes to is under it: as tall as
+   it is, two fifths of the page at most, and scrolling by itself, with a line over it, as the lesson scrolls by under that line. The page
+   of one column has a view for each (narrow.css), and none of this. */
+:root:not([data-mf-narrow]) .pg-page[data-under] {
+  flex-direction: column;
+}
+:root:not([data-mf-narrow]) .pg-page[data-under] > .pg-main {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  /* Its width as Ask closes, until the room has settled (under.ts). */
+  max-width: var(--mf-lesson-most, none);
+}
+:root:not([data-mf-narrow]) .pg-page[data-under] > .pg-side {
+  flex: none;
+  min-width: 0;
+  max-height: 40%;
+  overflow: auto;
+  border-top: 1px solid var(--mg-line);
+}
+/* A lesson in which nothing runs has nothing to show there, and the lesson keeps the room. */
+:root:not([data-mf-narrow]) .pg-page[data-under] > .pg-side:not(:has(.pg-of)) {
+  display: none;
+}
+/* All of it is as tall as what is in it, so that one bar scrolls it, and not one in another. */
+:root:not([data-mf-narrow]) .pg-page[data-under] .pg-beside {
+  height: auto;
+}
+:root:not([data-mf-narrow]) .pg-page[data-under] :is(.pg-body, .pg-part, .pg-part-body) {
+  flex: none;
+  max-height: none;
+}
+/* A picture is as large as is seen whole there with its name over it and Full screen under it, and is never too small to see. */
+:root:not([data-mf-narrow]) .pg-page[data-under] .pg-beside .big-box:not(:fullscreen) .big-stage {
+  width: min(100%, max(160px, 40vh - 140px));
+}
+/* With the index and Ask both open in a window under 900px, the lesson and its output keep room for a line that can be read, and the
+   index gives up what that takes, its names cut short. */
+:root:not([data-mf-narrow]) .pg-right:has(> .pg-page) {
+  min-width: 220px;
+}
+:root:not([data-mf-narrow]) .pg-left {
+  flex-shrink: 1;
+}
+:root:not([data-mf-narrow], [data-index='folded']) .pg-frame:has(> .pg-right > .pg-page[data-under]) > .pg-left > .mf-projects {
+  min-width: 0;
 }
 [data-page] .nb-head {
   flex-wrap: wrap;
@@ -2592,8 +2806,11 @@ html:root {
 }
 /* Ask comes in from the right as a drawer does: its column grows from nothing, the page giving up its room as it does, and Ask itself,
    as wide as it ends, is drawn from its right edge, so it slides in; as it closes, the same the other way (main.tsx, `closeAsk`, by an
-   animation of its own that what the dock draws again cannot take away). */
+   animation of its own that what the dock draws again cannot take away). The kit lays the second of two panels 1 px over the first, so
+   that their rims are one line; here only Ask has a line, and the page would have 1 px more room for as long as Ask's column is there,
+   enough at one width for the output to go beside the lesson and back. */
 [data-page] .mg-part:has(> .mg-group[data-group='ask']) {
+  margin-left: 0;
   overflow: hidden;
   animation: mf-ask-in var(--mg-motion-enter) var(--mg-motion-ease-enter);
 }
@@ -2647,6 +2864,31 @@ html:root {
 }
 :root[data-tier='flat'] .pg-check .mf-answer {
   animation: none;
+}
+
+/* The hints of a step, under its check: a quiet button, and those that are open under it by their numbers, close together, so that three
+   take little of the page. */
+.mf-hints {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.mf-hint {
+  color: var(--mg-dim);
+}
+.mf-hints ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.8em;
+}
+.mf-hints li::marker {
+  color: var(--mg-dim);
+}
+.mf-hints li p {
+  margin: 0;
 }
 
 /* The + beside the search (Add project) is pointed at as a circle, as the tabs' + is. */
@@ -2766,5 +3008,11 @@ html:root {
 .nb-waits {
   margin: 4px 0 0;
   color: var(--mg-faint);
+  font-size: 12.5px;
+}
+/* Over a step that was right until its code changed: why it is to be answered again, with the index's own mark for it. */
+.mf-again {
+  margin: 4px 0 8px;
+  color: var(--mg-text);
   font-size: 12.5px;
 }

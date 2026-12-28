@@ -63,7 +63,7 @@ simContract(
             c.fillText(word, 96 + step * 60, y);
           });
           c.fillStyle = view.look.dim;
-          if (!state.atomic && one.stage > 0) c.fillText(`holds ${one.held}`, 280, y);
+          if (!state.atomic && one.stage > 0) c.fillText(`holds ${one.held}`, Math.min(280, view.width - 62), y);
         });
         c.fillStyle = view.look.ink;
         c.fillText(`adds done: ${state.adds}   the number says: ${state.count}   lost: ${state.adds - state.count}`, 12, view.height - 14);
@@ -77,7 +77,7 @@ simContract(
 
 `atomicAdd(&count[0], 1)` makes the three steps into one. Nobody can come between. It is slower, for then they queue.
 
-On the processor, which stands in for a card, the threads of a block take turns, so the count may come out whole. The race is there all the same, and Check my answer looks for the atomic add.
+In the page, which stands in for a card, the threads come between each other as they do on one, so adds are lost here too, and not the same number each time. Check my answer looks for the atomic add.
 
 > **Try it.** Mend it.
 

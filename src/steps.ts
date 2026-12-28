@@ -70,6 +70,20 @@ export function ownStart(start: string, above: string | undefined): string {
 /** The code a step that goes on begins with once the step above is right: the learner's own code there, and its own after it. */
 export const carried = (learner: string, own: string): string => (own.trim() ? `${learner.trimEnd()}\n\n\n${own}` : learner);
 
+/** What a file is put back to, and whether that is the learner's code in the step above with its own after it, or what it came with. */
+export interface Back {
+  text: string;
+  above: boolean;
+}
+/** How a file that was put back is, in a few words, for the notice and for the agent: `whose` code is in the step above. */
+export const backSaid = ({ above }: Pick<Back, 'above'>, whose = 'your'): string => (above ? `as it began, with ${whose} code from the step above` : 'as it came');
+/** Said where a step is not put back, since it is folded still. */
+export const waitsSaid = (name: string): string => `${name} waits for the step above to be right, and is left as it is until then.`;
+
+/** Said of a step that was right until its code changed as it shipped, wherever it is: its line in the index, the step on the page, and
+ *  what the agent is told. It is no longer done, as a step done in the lesson before it (before.ts) still is. */
+export const ANSWER_AGAIN = 'Done before. Its code changed since, so it is to be answered again.';
+
 /** The steps that go on from the one above and wait for it: folded, their code not shown, until the step above is right. */
 export const waitingOf = (steps: readonly Judged[], goesOn: (file: string) => boolean, right: ReadonlySet<string>): Set<string> =>
   new Set(steps.filter((one) => { const above = stepBefore(steps, one.file); return !!above && goesOn(one.file) && !right.has(above.file); }).map((one) => one.file));

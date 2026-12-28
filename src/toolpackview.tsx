@@ -40,7 +40,7 @@ export function PackOffer({ packs, language, failed }: { packs: ToolPacks; langu
   return <PackLine packs={packs} pack={pack} failed={failed} />;
 }
 
-/** What a pack's own words say first, as one short line: "… run on the processor here, which stands in for the card." */
+/** What a pack's own words say first, as one short line: "… run in the page here, which stands in for the card." */
 const first = (says: string) => (/^[^.]*\./.exec(says)?.[0] ?? says).trim();
 
 /**

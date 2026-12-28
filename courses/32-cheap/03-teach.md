@@ -75,7 +75,7 @@ for requests in range(0, 1001, 100):
 ```
 
 ## A prompt the seller keeps
-Every request here begins with the same instructions and examples. Some sellers keep what reading them made, as Serving models does, and charge a tenth for those tokens when a request begins with them again. The first request pays in full.
+Every request here begins with the same instructions and examples. Some sellers keep what reading them made, as a later course, Serving models, shows, and charge a tenth for those tokens when a request begins with them again. The first request pays in full.
 
 | Token | Price |
 |---|---:|
@@ -106,7 +106,7 @@ check('no requests', lambda: bill_kept(5, 0), 0.0)
 check('a month of them', lambda: _whole(bill_kept(20, 30000)), round(bill(20, 1) + 29999 * (83 + 20 + 40)))
 ```
 ```done
-With the prompt kept, a request of 20 examples costs 143 in place of 890, and the examples are nearly free. It changes the next two lessons' sum: telling stays cheap far longer.
+With the prompt kept, a request of 20 examples costs 143 in place of 890, and its examples cost 80 in place of 800. It changes the next two lessons' sum: telling stays cheap far longer. With 20 examples or fewer a told request then costs 143 or less, below a taught one at 180, and teaching never pays.
 ```
 ```python answer
 READ = 1
@@ -146,7 +146,7 @@ print('and', bill_kept(20, 30000), 'with the prompt kept')
 # Teaching is paid for once
 The other way is to teach the model, which is called **fine-tuning**. Your examples are run through the model many times. Each time its weights, the numbers it is made of, are moved a little, so that it learns your task. Here we assume it then does the task with no examples in the prompt. Test that on fresh questions.
 
-How many examples teaching takes depends on the task. Say 500, of 40 tokens each, gone through 3 times. A token taught costs 20, and that is paid once.
+How many examples teaching takes depends on the task. Say 500, of 40 tokens each, gone through 3 times. Each time through, a token costs 20. The whole is paid once.
 
 After it a request is short: instructions of 30 tokens and a question of 20 to read, and 10 to write. But a model of your own often costs more for each token: say 2 to read and 8 to write.
 
@@ -294,7 +294,7 @@ print('a year at 1000 a day: taught', taught_for(1000, 365), 'and told', told(36
 # Where the two lines cross
 Telling costs nothing to begin with, and much for each request. Teaching costs much to begin with, and little for each request.
 
-Drawn against the number of requests, each bill is a straight line. Where the two **cross**, teaching becomes the cheaper. Where both pass the same test of their answers, take the lower bill for the requests you expect.
+Drawn against the number of requests, each bill is a straight line. Where the two **cross**, teaching becomes the cheaper. Where both answer well enough, take the lower bill for the requests you expect.
 
 A short prompt changes it. With few examples, a request that is told can cost less than one that was taught. Then the lines never cross.
 
@@ -377,7 +377,7 @@ for examples in [0, 2, 3, 5, 10, 20, 40]:
 ```
 
 ## When prices fall
-Prices for reading tokens fall year by year. Each fall makes telling cheaper, and the crossing moves away.
+Prices for reading tokens have fallen over the years, and may again. Each fall makes telling cheaper, and the crossing moves away.
 
 > **Then.** Write `crossing_at(examples, read)`: as `crossing`, where a token read for a told request costs `read` in place of 1. The taught bill stays as it is.
 
@@ -407,6 +407,7 @@ check('at the price of before', lambda: crossing_at(20, 1), crossing(20))
 check('at half', lambda: crossing_at(20, 0.5), _from(20, 0.5))
 check('at a quarter', lambda: crossing_at(20, 0.25), _from(20, 0.25))
 check('cheap enough, never', lambda: crossing_at(2, 0.25), 'never')
+check('with 20 examples and reading at a tenth, a told request costs 125 and a taught one 180', lambda: crossing_at(20, 0.1), 'never')
 ```
 ```done
 Halve the price of reading, and teaching must wait for more than twice as many requests; at a quarter, nearly ten times as many. A sum made once is made again when prices change.
@@ -459,13 +460,13 @@ for read in [1, 0.5, 0.25]:
 # Good enough, in time, then cheapest
 Nothing is written for you here, and it takes the whole course.
 
-Your assistant answers questions from a staff handbook. Four ways of running it were each tried on 100 questions with known answers, and timed. Each has its `name`, how many it got `right`, its ticks in the `queue` and in the `pass`, what is paid `once`, and what `each` request costs.
+Your assistant answers questions from a staff handbook. Four ways of running it were tried on 100 questions with known answers, and timed. Each has its `name`, how many it got `right`, its ticks in the `queue` and the `pass`, what is paid `once`, and for `each` request.
 
-The rule has three steps, in this order:
+The rule has three steps, in order:
 
 1. It gets at least `least` of the 100 right.
 2. Its answer comes within `limit` ticks of the asking, queue and pass together.
-3. Of the ways left, take the lowest bill for the requests you expect.
+3. Of the ways left, take the lowest bill for the requests you expect. Of equal bills, take either.
 
 Decide first: the small model is the cheapest by far. Is it chosen? Then write it and run.
 
@@ -584,6 +585,8 @@ check('1000 requests', lambda: ranked(WAYS, 1000, 90, 30), ['told', 'taught'])
 check('10 000 requests', lambda: ranked(WAYS, 10000, 90, 30), ['taught', 'told'])
 check('the first is the chosen one', lambda: (ranked(WAYS, 10000, 90, 60) or [])[:1], [choose(WAYS, 10000, 90, 60)])
 check('none pass', lambda: ranked(WAYS, 1000, 99, 30), [])
+check('queue and pass count together: 40 and 10 are not within 45', lambda: ranked(WAYS, 10000, 90, 45), ['taught', 'told'])
+check('and exactly in time passes: 40 and 10 are within 50', lambda: ranked(WAYS, 10000, 90, 50), ['batched', 'taught', 'told'])
 check('where two bills are equal, the one that stands first in the list', lambda: ranked(list(_TIED), 10, 90, 30), ['b', 'c', 'a'])
 check('the list it was given is left as it was', lambda: _after(list(_TIED)), ['c', 'b', 'a'])
 ```

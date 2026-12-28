@@ -31,7 +31,7 @@ test('every lesson of the courses, put in a part of one’s own in any version i
   /** Whether the digests know a lesson as it is, or it ships no longer and is not asked for. */
   const known = (one) => {
     const ever = digests[one.id];
-    return !ever || (shippedAs(ever.words, one.lesson) && shippedAs(ever.code, one.start) && (one.steps ?? []).every((step) => stepShippedAs(ever, step.id.slice(one.id.length + 2), step.start)));
+    return ever ? (shippedAs(ever.words, one.lesson) && shippedAs(ever.code, one.start) && (one.steps ?? []).every((step) => stepShippedAs(ever, step.id.slice(one.id.length + 2), step.start))) : !now.has(one.id);
   };
   const files = partsIn([courses]);
   const packs = packsOf(packed(files, GIVEN, digests));

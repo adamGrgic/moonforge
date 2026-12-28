@@ -7,6 +7,8 @@ Turn a gear, and it turns the next one twice as fast, which turns a third three 
 
 A network is such a chain: the weight changes the sum, the sum changes the output, the output changes the loss. How much does the loss change with the weight? **Multiply the slopes along the way.**
 
+The output here is bent by `tanh`: a smooth bend like the sigmoid of Machine learning, but from -1 to 1.
+
 ```diagram
 across
 title: The chain from the weight to the loss: each link knows only its own slope
@@ -189,12 +191,14 @@ def slope(w, x=0.5, y=0.8):
 
 # Numbers that remember
 ## Numbers that hand back blame
-Doing this by hand for every network would be misery. So make numbers that **remember how they were made**. When all is worked out, go back along the way, and each hands the blame on to those it came from.
+Doing this by hand for every network would be misery. So make numbers that **remember how they were made**. Then go back along the way, and each hands the blame on to those it came from. A number's **blame**, its `grad`, is how much the end changes with it: 1 for the end itself.
+
+For `a + b` Python calls `a.__add__(b)`, and for `a * b`, `a.__mul__(b)`.
 
 - In `c = a + b`, both get the blame of c as it is.
 - In `c = a * b`, a gets the blame of c **times b**, and b times a.
 
-A number used twice gets blame from both sides, and they **add up**. That is why it says `+=`.
+A number used twice gets blame from both sides, and they **add up**: so write `+=`.
 
 **In practice.** The name for this is automatic differentiation. A person writes only how the answer is worked out, and the library finds every slope.
 
@@ -249,6 +253,13 @@ def twice():
     out.back()
     return a.grad
 check('a · a: blame from both sides', twice, 6.0)
+def doubled():
+    a = Value(3.0)
+    out = a + a
+    out.grad = 1.0
+    out.back()
+    return a.grad
+check('a + a: blame from both sides', doubled, 2.0)
 ```
 ```done
 No step knows of the whole. Each only multiplies what comes back to it by its own slope.
@@ -279,9 +290,35 @@ class Value:
         out.back = back
         return out
 ```
+```python fails the-sum-sets-and-does-not-add
+class Value:
+    def __init__(self, data, made_of=(), back=lambda: None):
+        self.data, self.grad = data, 0.0
+        self.made_of, self.back = made_of, back
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+
+        def back():
+            self.grad = out.grad
+            other.grad = out.grad
+
+        out.back = back
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+
+        def back():
+            self.grad += out.grad * other.data
+            other.grad += out.grad * self.data
+
+        out.back = back
+        return out
+```
 
 ## On paper, before it runs
-Here is a sum of four steps made of your values. The blame begins at `e` as 1, and is handed back one step at a time: from `e` to `d`, from `d` to `c` and `a`, from `c` to `a` and `b`.
+Here is a sum of three steps made of your values. The blame begins at `e` as 1, and is handed back one step at a time: from `e` to `d`, from `d` to `c` and `a`, from `c` to `a` and `b`.
 
 ```diagram
 across
@@ -357,9 +394,11 @@ for one in (e, d, c):
 ```
 
 ## A step that bends
-Adding and multiplying make only straight lines. A neuron needs a bend, such as `tanh`. A new kind of step needs only two things: its value, and its own slope to hand the blame back by.
+Adding, and multiplying by fixed weights, make only straight lines. A neuron needs a bend, such as `tanh`. A new kind of step needs only two things: its value, and its own slope to hand the blame back by.
 
 The slope of `tanh` you have met: `1 - t²`, where `t` is what it gave.
+
+`tanh` is written outside the class here. The line `Value.tanh = tanh` puts it in, so that every value can do `s.tanh()`.
 
 See the table as a chart: the slope is 1 at 0, and nearly gone by 3, where the curve has flattened.
 
@@ -417,6 +456,13 @@ def twice():
     out.made_of[1].back()
     return a.grad
 check('a number bent twice', twice, 2 * (1 - math.tanh(0.3) ** 2))
+def half():
+    a = Value(0.3)
+    out = a.tanh()
+    out.grad = 0.5
+    out.back()
+    return a.grad
+check('where a blame of 0.5 comes back, half as much is handed on', half, 0.5 * (1 - math.tanh(0.3) ** 2))
 ```
 ```done
 Any step can be added so: say what it gives, and its slope. Libraries hold hundreds of them, and none knows of the others.
@@ -467,6 +513,58 @@ def tanh(self):
 
     def back():
         self.grad += out.grad * (1 - t * t)
+
+    out.back = back
+    return out
+
+
+Value.tanh = tanh
+
+x, w, b = Value(0.5), Value(-1.5), Value(0.25)
+xw = x * w
+s = xw + b
+n = s.tanh()
+n.grad = 1.0
+for one in (n, s, xw):
+    one.back()
+```
+
+```python fails hands-on-its-slope-alone
+import math
+
+
+class Value:
+    def __init__(self, data, made_of=(), back=lambda: None):
+        self.data, self.grad = data, 0.0
+        self.made_of, self.back = made_of, back
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+
+        def back():
+            self.grad += out.grad
+            other.grad += out.grad
+
+        out.back = back
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+
+        def back():
+            self.grad += out.grad * other.data
+            other.grad += out.grad * self.data
+
+        out.back = back
+        return out
+
+
+def tanh(self):
+    t = math.tanh(self.data)
+    out = Value(t, (self,))
+
+    def back():
+        self.grad += 1 - t * t
 
     out.back = back
     return out
@@ -557,6 +655,13 @@ def deep():
     backward(y)
     return x.grad
 check('doubled twenty times', deep, 2.0 ** 20)
+def again():
+    x, w = Value(3.0), Value(2.0)
+    y = x * w
+    loss = y + y * y
+    backward(loss)
+    return w.grad
+check('y + y²: y waits for the blame that comes the longer way', again, 39.0)
 ```
 ```done
 This is backpropagation. For any network it gives the slope of every weight, for about the price of running it twice.
@@ -594,6 +699,42 @@ def backward(end):
     visit(end)
     end.grad = 1.0
     for one in reversed(order):
+        one.back()
+```
+
+```python fails listed-before-its-parts
+class Value:
+    def __init__(self, data, made_of=(), back=lambda: None):
+        self.data, self.grad, self.made_of, self.back = data, 0.0, made_of, back
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+        out.back = lambda: (self.take(out.grad), other.take(out.grad))
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+        out.back = lambda: (self.take(out.grad * other.data), other.take(out.grad * self.data))
+        return out
+
+    def take(self, blame):
+        self.grad += blame
+
+
+def backward(end):
+    order, seen = [], set()
+
+    def visit(one):
+        if one in seen:
+            return
+        seen.add(one)
+        order.append(one)
+        for each in one.made_of:
+            visit(each)
+
+    visit(end)
+    end.grad = 1.0
+    for one in order:
         one.back()
 ```
 
@@ -724,7 +865,7 @@ for n in range(31):
 check('the first step', lambda: round(train(1).data, 9), 1.2)
 check('the second goes by its own blame', lambda: round(train(2).data, 9), 1.92)
 check('it settles at the floor', lambda: abs(train(30).data - 3) < 0.001)
-check('and the grad it ends with is that of its last step alone', lambda: round(train(1).grad, 9), -24.0)
+check('and no blame is left over from the step before', lambda: round(train(2).grad, 9) in (-14.4, 0.0))
 ```
 ```done
 Each step added its blame to what was left from all the steps before, so `w` was pushed by its whole past. Libraries add blame the same way, on purpose, and so every training loop sets the grads to 0 before each way back.
@@ -773,6 +914,53 @@ def train(steps, rate=0.05):
         w.grad = 0.0
         backward(loss)
         w.data -= rate * w.grad
+    return w
+```
+
+```python answer emptied-after-the-step
+class Value:
+    def __init__(self, data, made_of=(), back=lambda: None):
+        self.data, self.grad, self.made_of, self.back = data, 0.0, made_of, back
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+        out.back = lambda: (self.take(out.grad), other.take(out.grad))
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+        out.back = lambda: (self.take(out.grad * other.data), other.take(out.grad * self.data))
+        return out
+
+    def take(self, blame):
+        self.grad += blame
+
+
+def backward(end):
+    order, seen = [], set()
+
+    def visit(one):
+        if one in seen:
+            return
+        seen.add(one)
+        for each in one.made_of:
+            visit(each)
+        order.append(one)
+
+    visit(end)
+    end.grad = 1.0
+    for one in reversed(order):
+        one.back()
+
+
+def train(steps, rate=0.05):
+    w = Value(0.0)
+    for _ in range(steps):
+        error = w * Value(2.0) + Value(-6.0)
+        loss = error * error
+        backward(loss)
+        w.data -= rate * w.grad
+        w.grad = 0.0
     return w
 ```
 
@@ -874,7 +1062,7 @@ def batch_train(rounds, rate):
 
 # It finds XOR by itself
 ## Let the weights be found
-Earlier you set the weights for XOR by hand. Now let them be found.
+You set the weights for XOR by hand. Now let them be found.
 
 ```diagram
 across
@@ -895,15 +1083,13 @@ h3(tanh):::2 --> out
 h4(tanh):::2 --> out
 ```
 
-Two inputs, four neurons that bend, one that answers. The way back is written out here, as it is for a whole layer at a time:
+Two inputs, four neurons that bend, one that answers. The way back, a whole layer at a time:
 
-1. `error` at the end: what was said, less what is true.
+1. `error` at the end: what was said, less what is true. The 2 of the square is left out: it only makes every step twice as long, and the rate can do that.
 2. To each neuron of the middle goes the error, times the weight that led there, times its own slope.
 3. Each weight is corrected by the blame of its neuron, times its input.
 
-The grid shows what the network says between the corners, as it learns. Play it.
-
-This one plays now, before you write anything: the same network, learning XOR from a random beginning, a few rounds a step.
+Play it first: the same network learns XOR from a random beginning, a few rounds a step. The grid shows what it says between the corners.
 
 ```sim
 // A network of four bending neurons finding XOR by itself, from weights drawn at random. Each step is some rounds of learning.
@@ -960,7 +1146,7 @@ simContract(
       kind: '2d',
       draw(c, state, view) {
         const said = (x0, x1) => state.W.reduce((sum, w, j) => sum + state.V[j] * Math.tanh(w[0] * x0 + w[1] * x1 + state.b[j]), state.c);
-        const side = Math.min(view.height - 60, view.width - 48);
+        const side = Math.min(view.height - 66, view.width - 48);
         const cell = side / 21;
         const left = (view.width - side) / 2;
         for (let i = 0; i <= 20; i += 1)
@@ -974,7 +1160,10 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const corners = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([x0, x1]) => `${x0}${x1}: ${said(x0, x1).toFixed(2)}`);
-        c.fillText(`What it says at the corners: ${corners.join('   ')}`, left, view.height - 18);
+        c.textAlign = 'center';
+        c.fillText('What it says at the corners:', view.width / 2, view.height - 30);
+        c.fillText(corners.join('   '), view.width / 2, view.height - 12);
+        c.textAlign = 'left';
       },
       says: (state) => `At 00, 01, 10 and 11 it says ${[[0, 0], [0, 1], [1, 0], [1, 1]].map(([x0, x1]) => state.W.reduce((sum, w, j) => sum + state.V[j] * Math.tanh(w[0] * x0 + w[1] * x1 + state.b[j]), state.c).toFixed(2)).join(', ')}.`,
     },
@@ -1027,6 +1216,10 @@ print([run(x)[1] > 0.5 for x, _ in DATA])
 ```python tests
 check('all four', lambda: [int(run(x)[1] > 0.5) for x, _ in DATA], [0, 1, 1, 0])
 check('and close', lambda: max(abs(run(x)[1] - y) for x, y in DATA) < 0.1)
+# The last blame worked out again, from V as it was before that last correction. Twice as much, for the 2 of the square, is right too.
+led = [error * (v + 0.1 * error * one) * (1 - one ** 2) for v, one in zip(V, h)]
+near = lambda times: all(abs(got - times * one) <= 1e-6 * abs(one) for got, one in zip(blame, led))
+check('each blame is the error, times its weight in V, times its slope', lambda: near(1) or near(2))
 ```
 ```done
 Nobody told the middle neurons what to look for. They found something that works.
@@ -1054,6 +1247,37 @@ for _ in range(2001):
         h, said = run(x)
         error = said - y
         blame = [error * V[j] * (1 - h[j] ** 2) for j in range(N)]
+        for j in range(N):
+            V[j] -= 0.1 * error * h[j]
+            b[j] -= 0.1 * blame[j]
+            for i in range(2):
+                W[j][i] -= 0.1 * blame[j] * x[i]
+        c -= 0.1 * error
+```
+
+```python fails without-the-weight-that-led-there
+import math
+import random
+
+random.seed(3)
+N = 4
+W = [[random.uniform(-1, 1) for _ in range(2)] for _ in range(N)]
+b = [0.0] * N
+V = [random.uniform(-1, 1) for _ in range(N)]
+c = 0.0
+DATA = [((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)]
+
+
+def run(x):
+    h = [math.tanh(w[0] * x[0] + w[1] * x[1] + one) for w, one in zip(W, b)]
+    return h, sum(v * one for v, one in zip(V, h)) + c
+
+
+for _ in range(2001):
+    for x, y in DATA:
+        h, said = run(x)
+        error = said - y
+        blame = [error * (1 - h[j] ** 2) for j in range(N)]
         for j in range(N):
             V[j] -= 0.1 * error * h[j]
             b[j] -= 0.1 * blame[j]
@@ -1243,7 +1467,7 @@ Compare them **in proportion**: the difference over the size of the two. Below 0
 
 **In practice.** Libraries for deep learning come with a tool for this check, for people who write a new kind of layer. Trying is too slow to train with, since it runs the network again for every weight.
 
-> **Try it.** Write `felt(f, w, i)`, the slope of `f` for the i-th weight, and `apart(a, b)`. One of the two slopes given here is wrong. Which?
+> **Try it.** Write `felt(f, w, i)`, the slope of `f` for weight `i`, counted from 0, and leave `w` as it was. `apart(a, b)`, the difference in proportion, is written. One of the two slopes given here is wrong. Which?
 
 ```python start check.py
 def f(w):
@@ -1274,7 +1498,7 @@ check('the second', lambda: round(felt(f, [0.5, 3.0], 1), 4), 108.0)
 def same():
     w = [0.5, 3.0]
     felt(f, w, 0)
-    return w
+    return [round(one, 9) for one in w]
 check('the weights are as they were', same, [0.5, 3.0])
 check('which is wrong', lambda: WRONG, 1)
 ```
@@ -1301,12 +1525,29 @@ def felt(f, w, i, e=1e-5):
 WRONG = 1
 ```
 
+```python answer there-and-back
+def f(w):
+    return (w[0] * 2 + w[1] * w[1] - 1) ** 2
+
+
+def felt(f, w, i, e=1e-5):
+    w[i] += e
+    more = f(w)
+    w[i] -= 2 * e
+    less = f(w)
+    w[i] += e
+    return (more - less) / (2 * e)
+
+
+WRONG = 1
+```
+
 ## How small a nudge?
 The check nudges each weight by `e` and looks at the change. A large nudge feels the bend of the curve as well as its slope. But a computer keeps only about 16 digits, and with a very small nudge the change is mostly rounding.
 
 Here the slope is known exactly: `x³` at 1 has slope 3.
 
-> **Then.** Write `error(h)`, how far the slope felt with a nudge of `h` is from 3. Before you run it, guess which nudge of the list is best, and write it in `BEST`. Then look.
+> **Then.** Write `error(h)`, how far the slope felt with a nudge of `h` is from 3. The program tries nudges from 0.1 down to 1e-13, each a tenth of the one before. Before you run it, guess which is best, and write the nudge itself in `BEST`, as in `BEST = 1e-3`. Then look.
 
 ```python start nudge.py
 import math
@@ -1331,6 +1572,7 @@ for k in range(1, 14):
 ```python tests
 check('a large nudge feels the bend', lambda: round(error(0.1), 6), 0.01)
 check('and a very small one, rounding', lambda: error(1e-12) > 1e-5)
+check('how far, so it is never below 0', lambda: min(error(10.0 ** -k) for k in range(1, 14)) >= 0)
 check('the best of them', lambda: BEST is not None and round(math.log10(BEST)), -6)
 ```
 ```done
@@ -1355,10 +1597,29 @@ def error(h):
 BEST = 1e-6
 ```
 
+```python fails with-its-sign
+import math
+
+
+def f(x):
+    return x ** 3
+
+
+def felt(h):
+    return (f(1 + h) - f(1 - h)) / (2 * h)
+
+
+def error(h):
+    return felt(h) - 3
+
+
+BEST = 1e-6
+```
+
 ## The slope of a right answer
 A network that chooses ends in two steps. A softmax turns its scores into chances, and the loss is `-log` of the chance it gave to the right one. Through both, the slope of the loss for each score comes out plain: **`p - y`**.
 
-`p` is the chance that score got, and `y` is 1 for the right one and 0 for the others. A wrong one's slope is the chance it took. The right one's is below 0, by what it lacks to 1: raising it lowers the loss.
+`p` is the chance that score got, and `y` is 1 for the right one and 0 for the others. A wrong one's slope is the chance it took. The right one's is its chance less 1, so it is below 0: raising that score lowers the loss.
 
 Why it comes out so is the chain rule, through the `log` and the softmax, and Calculus has the rules for it. Here, state it, and feel it by trying.
 

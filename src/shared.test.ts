@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
-import { keptIn } from './places.ts';
-import { bothProgress, DONE, doneIn, isProgress, markDone, markRight, RIGHT, rightIn, unmarkRight } from './progress.ts';
+import { keptIn, Places, treeIn } from './places.ts';
+import { AGAIN, againOf, askAgain, bothProgress, DONE, doneIn, isProgress, markDone, markRight, RIGHT, rightIn, unmarkRight } from './progress.ts';
 import { revisionOf } from './revision.ts';
 import type { Shared } from './shared.ts';
 import { draftsIn, putProgress, sharedHere, stepIn, withDraft } from './shared.ts';
@@ -30,9 +30,29 @@ interface Around {
   loses: (is: boolean) => void;
 }
 
+interface Served extends Around {
+  down: (is: boolean) => void;
+  deaf: (is: boolean) => void;
+  holds: (is: boolean) => void;
+  /** The news of one window, by its number from 0, breaks, or opens: what is written while it is broken that window is never told. */
+  breaks: (window: number, is: boolean) => void;
+  /** A window that comes in as the page does, by the server alone. Its news opens once `breaks` says so. */
+  arrives: () => ReturnType<(typeof PAGES)[number]['arrive']>;
+  /** From now on what is asked is done at once, and its answer waits until it is let go. */
+  slow: (what: 'reads' | 'writes', is: boolean) => void;
+  /** Whether reading all that is kept is refused. */
+  unread: (is: boolean) => void;
+  /** All that was asked, a line each, as `GET /api/kept`. */
+  asked: string[];
+}
+
 /** The app's server, as far as what is kept: a write is compared and done in one turn, and told to every page in that order. */
-function served(begun: Record<string, string> = {}): Around & { down: (is: boolean) => void; deaf: (is: boolean) => void; holds: (is: boolean) => void } {
+function served(begun: Record<string, string> = {}): Served {
   const files = new Map(Object.entries(begun));
+  const asked: string[] = [];
+  const waiting: Record<'reads' | 'writes', (() => void)[] | null> = { reads: null, writes: null };
+  const letGo = (what: 'reads' | 'writes') => waiting[what] && new Promise<void>((then) => void waiting[what]!.push(then));
+  let unread = false;
   const streams: { onmessage?: (said: { data: string }) => void; onopen?: () => void; readyState: number }[] = [];
   let down = false;
   let loses = false;
@@ -47,9 +67,17 @@ function served(begun: Record<string, string> = {}): Around & { down: (is: boole
     }
   }
   globalThis.EventSource = Stream as unknown as typeof EventSource;
-  globalThis.fetch = (async (path: string, { headers, body }: { headers: Record<string, string>; body: string }) => {
+  globalThis.fetch = (async (path: string, { method, headers, body }: { method: string; headers: Record<string, string>; body: string }) => {
+    asked.push(`${method} ${path}`);
     await tick();
     if (down) throw new Error('no answer');
+    if (path === '/api/app') return { ok: true, status: 200, json: async () => ({ in: true }) };
+    if (method === 'GET') {
+      const [all, refused] = [Object.fromEntries(files), unread];
+      await letGo('reads');
+      await tick();
+      return refused ? { ok: false, status: 409, json: async () => ({ code: 1007, says: 'It could not be read.' }) } : { ok: true, status: 200, json: async () => all };
+    }
     const key = path.slice('/api/kept/'.length);
     const there = files.get(key);
     const from = headers['x-from'];
@@ -58,11 +86,14 @@ function served(begun: Record<string, string> = {}): Around & { down: (is: boole
     else {
       files.set(key, body);
       const data = JSON.stringify({ key, value: body, by: headers['x-page'] });
-      const tells = () => streams.forEach((one) => one.onmessage?.({ data }));
+      // One whose news is broken as it is written is not told of it, nor one whose news breaks before it comes.
+      const hearing = streams.filter((one) => one.readyState === 1);
+      const tells = () => hearing.forEach((one) => one.readyState === 1 && one.onmessage?.({ data }));
       if (waits) waits.push(tells);
       else if (!deaf) void tick().then(tells);
     }
     const lost = loses;
+    await letGo('writes');
     await tick();
     if (lost) throw new Error('no answer');
     return { ok: true, status: 200, json: async () => answer };
@@ -79,8 +110,25 @@ function served(begun: Record<string, string> = {}): Around & { down: (is: boole
     },
     down: (is) => {
       down = is;
-      if (!is) for (const one of streams) one.onopen?.();
+      if (!is) for (const one of streams) if (one.readyState === 1) one.onopen?.();
     },
+    breaks: (window, is) => {
+      streams[window]!.readyState = is ? 0 : 1;
+      if (!is) streams[window]!.onopen?.();
+    },
+    arrives: () => {
+      Object.assign(globalThis, { location: { protocol: 'http:', hash: '' } });
+      const coming = PAGES[streams.length]!.arrive();
+      Reflect.deleteProperty(globalThis, 'location');
+      return coming;
+    },
+    slow: (what, is) => {
+      const waited = waiting[what] ?? [];
+      waiting[what] = is ? waited : null;
+      if (!is) for (const then of waited) then();
+    },
+    unread: (is) => void (unread = is),
+    asked,
   };
 }
 
@@ -519,6 +567,30 @@ test('two lists of progress always fit together, and one that comes to what is k
   assert.deepEqual([DONE, RIGHT, PART_RIGHT, 'moonforge.code.right', 'moonforge.rights', 'moonforge.p.mine.tree'].map(isProgress), [true, true, true, false, false, false]);
 });
 
+test('a file that is to be answered again is so in every window, and in none once it is right again in one', async () => {
+  for (const [how, around] of ways) {
+    const place = around({ [PART_RIGHT]: '["loop","list"]' });
+    const [one, other] = [place.window(), place.window()];
+    const windows = [one, other];
+    const again = () => windows.map((each) => [...againOf(partOf(each))]);
+    askAgain(partOf(one), 'loop');
+    await quiet();
+    // One that is opened since reads it as it is kept.
+    windows.push(place.window());
+    assert.deepEqual([again(), right(other)], [Array(3).fill(['loop']), ['list']], how);
+    // Both take the update at once, and one of them answers another step.
+    askAgain(partOf(other), 'loop');
+    markRight(partOf(other), 'sum');
+    await quiet();
+    assert.deepEqual([again(), right(one)], [Array(3).fill(['loop']), ['list', 'sum']], how);
+    markRight(partOf(other), 'loop');
+    await quiet();
+    windows.push(place.window());
+    assert.deepEqual([again(), right(one)], [Array(4).fill([]), ['list', 'loop', 'sum']], how);
+  }
+  assert.ok(isProgress(AGAIN) && isProgress('moonforge.p.mine.again') && !isProgress('moonforge.code.again'));
+});
+
 test('the command line puts a list together with what a window wrote meanwhile, and writes until it is there', async () => {
   let there = '["a","b"]';
   const others = ['["a","b","c"]', '["a","b","c","d"]'];
@@ -531,6 +603,355 @@ test('the command line puts a list together with what a window wrote meanwhile, 
   };
   await putProgress(put, RIGHT, '["b","e"]', '["a","b"]');
   assert.deepEqual(JSON.parse(there), ['b', 'c', 'd', 'e']);
+});
+
+// ——— News that broke, and came back ———
+
+const TREE = 'moonforge.p.mine.tree';
+const SKY = 'moonforge.sky';
+const LOOP = 'moonforge.code.loop';
+/** A window as somebody sees it: its projects, drawn anew as the page has them (main.tsx), a part of it, and the names it was told. */
+function seen(kept: Shared) {
+  const places = new Places(kept);
+  const told: string[] = [];
+  kept.listen!((key) => {
+    told.push(key);
+    if (key === 'moonforge.workspaces') places.again();
+  });
+  return { kept, places, told, tree: new Bench(keptIn(kept, 'mine'), 'empty').tree, projects: () => places.projects.map((one) => one.name) };
+}
+/** The names of what is in a part, as it is kept in a window. */
+const inPart = (kept: Shared, id = 'mine') => treeIn(kept, { id, name: '', begins: 'empty' }).all.filter((one) => one.kind !== 'conversation').map((one) => one.name);
+
+test('a project made while the news of another window was broken is still there after that one makes a project too, and both show both', async () => {
+  const place = served();
+  const [one, other] = [seen(place.window()), seen(place.window())];
+  await quiet();
+  place.breaks(0, true);
+  other.places.addProject('Theirs');
+  await quiet();
+  assert.ok(!one.projects().includes('Theirs'), 'it was not told');
+  place.breaks(0, false);
+  await quiet();
+  assert.ok(one.projects().includes('Theirs'), 'it shows it as its news comes back, with nothing pressed');
+  one.places.addProject('Mine');
+  await quiet();
+  for (const { projects } of [one, other, seen(place.window())]) assert.deepEqual(projects().slice(-2), ['Theirs', 'Mine']);
+});
+
+test('a part made, and a lesson added to a part, while the news of another window was broken are there after that one makes its own', async () => {
+  const place = served();
+  const [one, other] = [seen(place.window()), seen(place.window())];
+  const project = one.places.project.id;
+  await quiet();
+  place.breaks(0, true);
+  const made = other.places.addPart('Their part', project, false);
+  treeIn(other.kept, made).add('lesson', 'In their part', null, { text: 'Words.' });
+  const theirs = other.tree.add('lesson', 'Theirs', null, { text: 'Their words.' });
+  await quiet();
+  place.breaks(0, false);
+  await quiet();
+  assert.ok(one.tree.get(theirs.id), 'the tree it shows has it');
+  one.places.addPart('My part', project, false);
+  const mine = one.tree.add('lesson', 'Mine', null, { text: 'My words.' });
+  await quiet();
+  for (const kept of [one.kept, other.kept, place.window()]) {
+    assert.deepEqual(new Places(kept).ownerOf(made.id).parts.slice(-2).map((part) => part.name), ['Their part', 'My part']);
+    assert.deepEqual([inPart(kept), inPart(kept, made.id)], [['Theirs', 'Mine'], ['In their part']]);
+    assert.deepEqual([mine, theirs].map(({ id }) => keptIn(kept, 'mine').read(`moonforge.code.${id}`)), ['My words.', 'Their words.']);
+  }
+});
+
+test('all that was missed is there before the first of it is told', async () => {
+  const place = served();
+  const [one, other] = [place.window(), place.window()];
+  place.breaks(0, true);
+  other.write('moonforge.a', 'a');
+  other.write('moonforge.b', 'b');
+  await quiet();
+  const had: (string | null)[][] = [];
+  one.listen!(() => had.push([one.read('moonforge.a'), one.read('moonforge.b')]));
+  place.breaks(0, false);
+  await quiet();
+  assert.deepEqual(had, Array(2).fill(['a', 'b']));
+});
+
+test('what a window had not sent as its news broke is there afterwards, and so is what another wrote under another name', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const how of ['not sent', 'sent, and its answer lost']) {
+    const place = served({ [SKY]: 'as it was', [TREE]: '[]', [DONE]: '["c:first:l-old"]', [LOOP]: 'a\nb\nc' });
+    const [one, other] = [place.window(), place.window()];
+    const told: string[] = [];
+    one.listen!((key) => told.push(key));
+    const breaks = how === 'not sent' ? place.down : place.loses;
+    place.breaks(0, true);
+    breaks(true);
+    one.write(SKY, 'mine');
+    one.write(LOOP, 'A\nb\nc');
+    markDone(one, LINES[0]);
+    await quiet();
+    breaks(false);
+    other.write(TREE, '[1]');
+    await quiet();
+    place.breaks(0, false);
+    await quiet();
+    t.mock.timers.tick(1000);
+    await quiet();
+    assert.deepEqual([one.read(SKY), place.kept(SKY)], ['mine', 'mine'], how);
+    assert.deepEqual([one.read(TREE), place.kept(TREE)], ['[1]', '[1]'], how);
+    assert.deepEqual([one.read(LOOP), place.kept(LOOP)], Array(2).fill('A\nb\nc'), how);
+    assert.deepEqual([done(one), sorted(doneIn(place.kept(DONE)!))], Array(2).fill(sorted([LINES[0], 'c:first:l-old'])), how);
+    assert.deepEqual(told, [TREE], `${how}: nothing of its own is told it as another's`);
+  }
+});
+
+test('the words of a lesson changed in both windows while one heard nothing are put together, or one is kept as a draft', async () => {
+  for (const [what, mine, theirs, now, drafts] of [
+    ['in different places', 'A\nb\nc', 'a\nb\nC', 'A\nb\nC', []],
+    ['in the same place', 'mine\nb\nc', 'theirs\nb\nc', 'theirs\nb\nc', ['mine\nb\nc']],
+  ] as const)
+    for (const when of ['before its news is back', 'just before', 'just after']) {
+      const place = served();
+      // The windows 1 and 2: the first wrote the words they begin with.
+      const [one, other] = await two(place, 'a\nb\nc', 'loop');
+      place.breaks(1, true);
+      other.write('loop', theirs);
+      await quiet();
+      if (when !== 'just after') one.write('loop', mine);
+      if (when === 'before its news is back') await quiet();
+      place.breaks(1, false);
+      if (when === 'just after') one.write('loop', mine);
+      await quiet();
+      assert.deepEqual([one.codeOf('loop'), other.codeOf('loop'), place.kept(LOOP)], Array(3).fill(now), `${what}, ${when}`);
+      assert.deepEqual([one.draftsOf('loop'), other.draftsOf('loop')], [drafts, drafts], `${what}, ${when}`);
+    }
+});
+
+test('a text and a lesson done that a window only missed are there as its news comes back, each told once', async () => {
+  const place = served({ [LOOP]: 'a', 'moonforge.code.list': 'a' });
+  const [one, other] = [place.window(), place.window()];
+  // One of the two texts was looked at before, and one never was.
+  assert.equal(one.read(LOOP), 'a');
+  place.breaks(0, true);
+  for (const key of [LOOP, 'moonforge.code.list']) other.write(key, 'b');
+  markDone(other, LINES[0]);
+  await quiet();
+  const told: string[] = [];
+  one.listen!((key) => told.push(key));
+  place.breaks(0, false);
+  await quiet();
+  assert.deepEqual([one.read(LOOP), one.read('moonforge.code.list'), done(one)], ['b', 'b', [LINES[0]]]);
+  assert.deepEqual(told.sort(), ['moonforge.code.list', LOOP, DONE]);
+});
+
+test('where a newer change is heard before what is read comes, the newer one stands', async () => {
+  const place = served({ [SKY]: '0', [LOOP]: '0' });
+  const [one, other] = [place.window(), place.window()];
+  const told: string[] = [];
+  one.listen!((key, value) => told.push(`${key} ${value}`));
+  place.breaks(0, true);
+  for (const key of [SKY, LOOP]) other.write(key, '1');
+  await quiet();
+  place.slow('reads', true);
+  place.breaks(0, false);
+  await quiet();
+  for (const key of [SKY, LOOP]) other.write(key, '2');
+  await quiet();
+  place.slow('reads', false);
+  await quiet();
+  assert.deepEqual([one.read(SKY), one.read(LOOP)], ['2', '2']);
+  assert.deepEqual(told.sort(), [`${LOOP} 2`, `${SKY} 2`]);
+});
+
+test('what a window writes itself while all is read again is not put back to what was read', async () => {
+  const place = served({ [SKY]: '0', [LOOP]: '0', [DONE]: '["a"]' });
+  const one = place.window();
+  const told: string[] = [];
+  one.listen!((key) => told.push(key));
+  place.breaks(0, true);
+  place.slow('reads', true);
+  place.breaks(0, false);
+  await quiet();
+  one.write(SKY, 'mine');
+  one.write(LOOP, 'mine');
+  markDone(one, 'b');
+  await quiet();
+  assert.equal(place.kept(SKY), 'mine', 'it is sent, and does not wait for what is read');
+  place.slow('reads', false);
+  await quiet();
+  assert.deepEqual([one.read(SKY), one.read(LOOP), done(one), told], ['mine', 'mine', ['a', 'b'], []]);
+});
+
+test('what was on its way as the news broke is not put back, and what another wrote after it is there', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const after of [false, true]) {
+    const place = served({ [SKY]: '0', [LOOP]: '0' });
+    const [one, other] = [place.window(), place.window()];
+    place.breaks(0, true);
+    place.slow('writes', true);
+    one.write(SKY, 'mine');
+    one.write(LOOP, 'mine');
+    await quiet();
+    if (after) for (const key of [SKY, LOOP]) other.write(key, 'theirs');
+    await quiet();
+    place.breaks(0, false);
+    await quiet();
+    assert.deepEqual([one.read(SKY), one.read(LOOP)], ['mine', 'mine'], 'while nothing answered what it sent');
+    place.slow('writes', false);
+    await quiet();
+    // The text waits a second to hear of its own write, which was told while nothing was heard.
+    t.mock.timers.tick(1000);
+    await quiet();
+    assert.deepEqual([one.read(SKY), one.read(LOOP), place.kept(SKY), place.kept(LOOP)], Array(4).fill(after ? 'theirs' : 'mine'));
+  }
+});
+
+test('where all cannot be read as the news comes back nothing is thrown away, and it is read the next time', async () => {
+  const place = served({ [SKY]: '0' });
+  const [one, other] = [place.window(), place.window()];
+  place.breaks(0, true);
+  other.write(SKY, '1');
+  await quiet();
+  place.unread(true);
+  place.breaks(0, false);
+  one.write('moonforge.mine', 'mine');
+  await quiet();
+  assert.deepEqual([one.read(SKY), one.read('moonforge.mine'), place.kept('moonforge.mine')], ['0', 'mine', 'mine']);
+  place.unread(false);
+  place.breaks(0, true);
+  place.breaks(0, false);
+  await quiet();
+  assert.deepEqual([one.read(SKY), one.read('moonforge.mine')], ['1', 'mine']);
+});
+
+test('where the news breaks again while all is read, it is read anew, and the older answer is let go', async () => {
+  const place = served({ [SKY]: '0' });
+  const [one, other] = [place.window(), place.window()];
+  const told: string[] = [];
+  one.listen!((_, value) => told.push(value));
+  for (const value of ['1', '2']) {
+    place.breaks(0, true);
+    other.write(SKY, value);
+    await quiet();
+    place.slow('reads', true);
+    place.breaks(0, false);
+    await quiet();
+  }
+  place.slow('reads', false);
+  await quiet();
+  assert.deepEqual([one.read(SKY), told], ['2', ['2']]);
+});
+
+test('a window that missed nothing is told nothing and sends nothing as its news comes back, and at rest it asks for nothing', async () => {
+  const place = served({ [SKY]: '0', [DONE]: '["a"]', 'moonforge.code.never': 'not looked at' });
+  const [one, other] = [seen(place.window()), seen(place.window())];
+  for (const [{ places, kept, tree }, name] of [[one, 'mine'], [other, 'theirs']] as const) {
+    places.addProject(name);
+    kept.write(`moonforge.code.${name}`, name);
+    kept.write(LOOP, name);
+    markDone(kept, name);
+    tree.add('folder', name, null);
+    await quiet();
+  }
+  const [before, told] = [place.asked.length, one.told.length];
+  await quiet();
+  assert.equal(place.asked.length, before, 'at rest');
+  place.breaks(0, true);
+  place.breaks(0, false);
+  await quiet();
+  assert.deepEqual(place.asked.slice(before), ['GET /api/kept']);
+  assert.equal(one.told.length, told);
+});
+
+test('what is written between the first reading and the news of a window that opens is not missed', async () => {
+  const place = served({ [SKY]: '0', [LOOP]: '0' });
+  const other = place.window();
+  const reads = () => place.asked.filter((one) => one === 'GET /api/kept').length;
+  place.slow('reads', true);
+  const coming = place.arrives();
+  await quiet();
+  assert.equal(reads(), 0, 'it is read once the news is there');
+  place.breaks(1, false);
+  await quiet();
+  assert.equal(reads(), 1);
+  // Read by now, and on its way: this is told, and is in no answer.
+  other.write(SKY, '1');
+  other.write(LOOP, '1');
+  await quiet();
+  place.slow('reads', false);
+  const { how, kept } = await coming;
+  assert.deepEqual([how, kept!.read(SKY), kept!.read(LOOP)], ['in', '1', '1']);
+  await quiet();
+  assert.equal(reads(), 1, 'and it is not read twice');
+});
+
+test('a window whose news does not open at first opens all the same, and reads again once it does', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const place = served({ [SKY]: '0' });
+  const other = place.window();
+  const coming = place.arrives();
+  await quiet();
+  place.breaks(1, true);
+  t.mock.timers.tick(1000);
+  const { kept } = await coming;
+  other.write(SKY, '1');
+  await quiet();
+  assert.equal(kept!.read(SKY), '0');
+  place.breaks(1, false);
+  await quiet();
+  assert.equal(kept!.read(SKY), '1');
+});
+
+test('three windows whose news breaks and whose answers are lost, at any distance from one another, have what is kept in the end, and no lesson done is lost', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let at = 11;
+  const chance = () => (at = (at * 48271) % 2147483647) / 2147483647;
+  for (let round = 0; round < 20; round += 1) {
+    const place = served({ [SKY]: 'begun', [LOOP]: '0\n-\n1\n-\n2' });
+    const windows = [place.window(), place.window(), place.window()];
+    const lessons = new Set<string>();
+    const last = ['0', '1', '2'];
+    for (let n = 0; n < 40; n += 1) {
+      const who = Math.floor(chance() * 3);
+      const window = windows[who]!;
+      place.loses(chance() < 0.2);
+      if (chance() < 0.3) place.breaks(who, chance() < 0.5);
+      if (chance() < 0.4) window.write(SKY, `${who} ${n}`);
+      if (chance() < 0.4) (markDone(window, `${who}-${n}`), lessons.add(`${who}-${n}`));
+      // Each window writes on a line of its own.
+      if (chance() < 0.4) window.write(LOOP, window.read(LOOP)!.split('\n').with(who * 2, (last[who] = `${who} at ${n}`)).join('\n'));
+      for (let wait = Math.floor(chance() * 12); wait > 0; wait -= 1) await tick();
+      if (chance() < 0.2) t.mock.timers.tick(1000);
+    }
+    place.loses(false);
+    for (const n of [0, 1, 2]) place.breaks(n, false);
+    for (let n = 0; n < 4; n += 1) {
+      await quiet();
+      t.mock.timers.tick(30_000);
+    }
+    await quiet();
+    assert.deepEqual(windows.map((one) => one.read(SKY)), Array(3).fill(place.kept(SKY)), `round ${round}`);
+    assert.deepEqual([place.kept(LOOP), ...windows.map((one) => one.read(LOOP))], Array(4).fill(last.join('\n-\n')), `round ${round}`);
+    assert.deepEqual([sorted(doneIn(place.kept(DONE) ?? null)), ...windows.map(done)], Array(4).fill(sorted(lessons)), `round ${round}`);
+  }
+});
+
+test('so it is today, and is no promise: of the workspaces, or of one tree, changed in both windows before the one hears again, what the one wrote stands whole, and what the other made is gone from it', async () => {
+  const place = served();
+  const [one, other] = [seen(place.window()), seen(place.window())];
+  await quiet();
+  place.breaks(0, true);
+  for (const [{ places, tree }, name] of [[other, 'Theirs'], [one, 'Mine']] as const) {
+    places.addProject(name);
+    tree.add('folder', name, null);
+    await quiet();
+  }
+  place.breaks(0, false);
+  await quiet();
+  for (const { projects, kept } of [one, other]) {
+    assert.ok(projects().includes('Mine') && !projects().includes('Theirs'));
+    assert.deepEqual(inPart(kept), ['Mine']);
+  }
 });
 
 test('drafts are kept once each, and what cannot be read among them is left out', () => {

@@ -265,7 +265,15 @@ Try `w` from 0 to 6 in steps of 0.05, and `b` from 0 to 50 in steps of 1. Count 
 
 > **Then.** Write `search()`, which gives the best `w` and `b` of that grid, and sets `TRIED` to how many losses it worked out.
 
-```python start search.py on
+```python start search.py
+sizes = [30, 45, 50, 62, 75, 80, 95, 110]
+prices = [118, 160, 172, 215, 250, 262, 310, 355]
+
+
+def loss(w, b):
+    return sum((w * s + b - p) ** 2 for s, p in zip(sizes, prices)) / len(sizes)
+
+
 TRIED = 0
 
 
@@ -279,7 +287,7 @@ print('the best of the grid:', w, b, ' its loss:', loss(w, b))
 print('losses worked out:', TRIED)
 ```
 ```python tests
-check('the best pair', lambda: search(), (3.0, 25))
+check('the best pair', lambda: tuple(round(one, 6) for one in search()), (3.0, 25))
 check('every pair was tried once', lambda: (globals().update(TRIED=0), search(), TRIED)[2], 6171)
 check('and its loss is the least of all', lambda: (lambda best: all(best <= loss(i / 20, j) for i in range(121) for j in range(51)))(loss(*search())))
 ```
@@ -309,17 +317,42 @@ def search():
                 best = (here, i / 20, j)
     return best[1], best[2]
 ```
+```python answer adding-up
+sizes = [30, 45, 50, 62, 75, 80, 95, 110]
+prices = [118, 160, 172, 215, 250, 262, 310, 355]
+
+
+def loss(w, b):
+    return sum((w * s + b - p) ** 2 for s, p in zip(sizes, prices)) / len(sizes)
+
+
+TRIED = 0
+
+
+def search():
+    global TRIED
+    best = None
+    w = 0.0
+    for _ in range(121):
+        for b in range(51):
+            TRIED += 1
+            here = loss(w, b)
+            if best is None or here < best[0]:
+                best = (here, w, b)
+        w += 0.05
+    return best[1], best[2]
+```
 
 # Feel which way is down
 ## Walking down in fog
-You stand in the valley in fog. You cannot see the floor, but your feet feel **which way it slopes**. So take a step down, and feel again. That is **gradient descent**.
+You stand in the valley in fog. You cannot see the floor, but you feel **which way it slopes**. So step down, and feel again. That is **gradient descent**.
 
 The slope can be felt by trying: how much does the loss change if `w` is a tiny bit larger?
 
 - A slope above 0: going right goes up. So step left.
 - The step is the slope times a small number, the **learning rate**. Steep slopes make long steps, and near the floor they get short by themselves.
 
-At a rate of 0.1 each step closes a fifth of the gap: see the table as a chart. Then play the valley below it.
+At a rate of 0.1 each step closes a fifth of the gap to 3, the floor: see the table as a chart, and play the valley below.
 
 | Step | w | Loss |
 |---:|---:|---:|
@@ -356,8 +389,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const x = (w) => 30 + ((w + 2) / 10) * (view.width - 60);
-        const y = (loss) => view.height - 40 - (loss / 27) * (view.height - 70);
+        const y = (loss) => view.height - 40 - foot - (loss / 27) * (view.height - 70 - foot);
         c.strokeStyle = view.look.dim;
         c.lineWidth = 2;
         c.beginPath();
@@ -377,7 +412,8 @@ simContract(
         c.fill();
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`step ${state.steps}: w = ${state.w.toFixed(3)}, slope ${slope.toFixed(2)}, next step ${(-state.rate * slope).toFixed(3)}`, 30, view.height - 12);
+        const said = `step ${state.steps}: w = ${state.w.toFixed(3)}, slope ${slope.toFixed(2)},\nnext step ${(-state.rate * slope).toFixed(3)}`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 30, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `After ${state.steps} steps w is ${state.w.toFixed(3)}, and the floor is at 3.`,
     },
@@ -486,6 +522,8 @@ Not every valley has one floor. This one has two, and a hill between them. Feeli
 
 One way out is simple: start from several places, walk from each, and keep the best place found.
 
+`slope` is not felt here: it is this valley's slope worked out on paper, as a later lesson does for the line. Use it as it stands.
+
 > **Then.** Write `lowest(starts)`: walk from each start with `walk`, and give back the place whose loss is the least. Is it the one farthest left?
 
 ```python start floors.py
@@ -518,7 +556,7 @@ check('the lower floor, wherever it is', lambda: round(lowest([-3, 1]), 3), 2.11
 check('in any order', lambda: round(lowest([1, -3, -1]), 3), 2.115)
 ```
 ```done
-The floor on the right is lower, and a walk from the left never finds it. Networks have valleys of millions of directions, and they are begun from many random places for this reason among others.
+The floor on the right is lower, and a walk from the left never finds it. The loss of a network has millions of directions, and where it begins matters there too. It is begun at random, and some people train several and keep the best.
 ```
 ```python answer
 def loss(w):
@@ -764,7 +802,7 @@ for step in range(1000):
 ```
 
 ## Which of three is right?
-Slopes from paper are easy to get wrong by a sign or a 2, and the model still learns, only badly. So hold them against slopes that were felt.
+Slopes from paper are easy to get wrong by a sign or a 2. With a 2 lost the model still learns, only at another pace; with a sign turned round it walks uphill. So hold them against slopes that were felt.
 
 Here are three that claim to be the slopes of the same loss. Two of them are wrong, and each in a different way.
 
@@ -857,7 +895,23 @@ For a line, there is no need to walk. At the floor both slopes are 0, and those 
 
 > **Then.** Write `floor(xs, ys)`, which gives `w` and `b` so. Does it agree with what a thousand steps found?
 
-```python start floor.py on
+```python start floor.py
+xs = [0.30, 0.45, 0.50, 0.62, 0.75, 0.80, 0.95, 1.10]
+ys = [1.18, 1.60, 1.72, 2.15, 2.50, 2.62, 3.10, 3.55]
+
+
+def slopes(w, b):
+    errors = [w * x + b - y for x, y in zip(xs, ys)]
+    n = len(xs)
+    return 2 * sum(e * x for e, x in zip(errors, xs)) / n, 2 * sum(errors) / n
+
+
+w, b = 0.0, 0.0
+for step in range(1000):
+    dw, db = slopes(w, b)
+    w, b = w - 0.3 * dw, b - 0.3 * db
+
+
 def floor(xs, ys):
     return 0.0, 0.0
 
@@ -913,7 +967,7 @@ sum --> price[The guessed price]:::3
 
 Multiplying two rows of numbers one by one and adding up is the **dot product**. You will meet it everywhere: it is nearly all that a neural network does.
 
-The slope for each weight is as before: the error times that weight's own input.
+The slope for each weight is as before: the error times that weight's own input. The 2 is left out here: it only makes every step twice as long, and the rate can do that.
 
 **In practice.** Models often go by hundreds or thousands of inputs at once, and a dot product does the adding up. Graphics cards are built to do a great many of them at once, which is why models are trained on them.
 
@@ -974,7 +1028,7 @@ Above, the weights were corrected after every row: 200 small corrections in each
 
 Each such step is surer, since it has heard from everyone. But there are far fewer of them.
 
-> **Then.** Write `batch_step(w, b, rate)`: one step against the mean slope of all rows. Before you run it, write in `FEWER` which of the two you think needs fewer passes to come within 0.05 of the true weights.
+> **Then.** Write `batch_step(w, b, rate)`: one step against the mean slope of all rows, the 2 left out as above. Before you run it, write in `FEWER` which of the two you think needs fewer passes to come within 0.05 of the true weights.
 
 ```python start batch.py on
 def batch_step(w, b, rate):

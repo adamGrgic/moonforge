@@ -16,6 +16,7 @@ const WHERE: Level = { not: 'Which workspace and part is open is the person’s:
 /** Downloading is the person's own word, never an agent's (AGENTS.md), and the licence it is fetched under is accepted by them alone. */
 const PRESSED: Level = { not: 'Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed.' };
 const FRAME: Level = { not: 'The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows.' };
+const BOARD: Level = { not: 'Moonforge shows no board, and these do nothing in it.' };
 
 /** Every command, by its id; one that ends in `.*` stands for all of a family, each made from a list (a panel, a background). */
 export const LEVEL: Readonly<Record<string, Level>> = {
@@ -31,6 +32,13 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'component.copy': act('copy'),
   'component.remove': act('remove', 'id=ID'),
   'component.move': act('move', 'id=ID into=ID, into=top, to=ID, to=project'),
+  // The keys on a line of the Projects tree, which do what stands in that line's menu.
+  'line.rename': act('rename', 'id=ID, part=ID, project=ID'),
+  'line.remove': act('remove', 'id=ID, part=ID, project=ID'),
+  'line.copy': act('copy'),
+  'line.notebook': act('open', 'panel=notebook'),
+  'line.project.rename': act('rename', 'project=ID'),
+  'line.project.remove': act('remove', 'project=ID'),
   'part.new': act('part'),
   'part.rename': act('rename', 'part=ID'),
   'part.remove': act('remove', 'part=ID'),
@@ -43,6 +51,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'workspace.rename': act('rename', 'workspace=ID'),
   'workspace.remove': act('remove', 'workspace=ID'),
   'names.tidy': act('tidy'),
+  'deleted.list': act('deleted'),
   'places.open': WHERE,
   // The Lesson menu.
   'code.says': act('point', 'line=N says="what it means"'),
@@ -50,10 +59,12 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'lab.next': act('go', 'to=next'),
   'lab.back': act('go', 'to=back'),
   'lab.check': act('check'),
+  'lab.hint': act('hint'),
   'cell.run': act('run'),
   'lab.fresh': act('fresh'),
   // The Run menu.
   'program.run': act('run'),
+  'program.stop': act('stop'),
   'pack.install': PRESSED,
   'pack.remove': PRESSED,
   'transport.play': act('play'),
@@ -105,13 +116,14 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'place.*': FRAME,
   'workspace.next': FRAME,
   'peek.*': FRAME,
+  'board.*': BOARD,
 };
 
 /** Every menu's lines that do something of their own, beside the commands it lists, by the menu's id and then the line's. */
 export const MENUS: Readonly<Record<string, Readonly<Record<string, Level>>>> = {
   places: { 'w-ID': WHERE, 'new-workspace': act('workspace'), 'rename-workspace': act('rename', 'workspace=ID'), 'remove-workspace': act('remove', 'workspace=ID') },
   project: { 'take-name': act('update', 'project=ID take=true'), 'keep-name': act('update', 'project=ID take=false'), rename: act('rename', 'project=ID'), add: act('part, lesson, file, folder, project'), move: act('move', 'project=ID workspace=ID'), remove: act('remove', 'project=ID') },
-  part: { 'take-name': act('update', 'part=ID take=true'), 'keep-name': act('update', 'part=ID take=false'), rename: act('rename', 'part=ID'), add: act('lesson, file, folder, part'), remove: act('remove', 'part=ID') },
+  part: { 'take-name': act('update', 'part=ID take=true'), 'keep-name': act('update', 'part=ID take=false'), rename: act('rename', 'part=ID'), 'new-lessons': act('offer', 'part=ID take=true, take=false'), add: act('lesson, file, folder, part'), remove: act('remove', 'part=ID') },
   component: { notebook: act('open', 'panel=notebook'), add: act('file, folder', 'in=ID'), open: act('go'), rename: act('rename', 'id=ID'), copy: act('copy'), move: act('move', 'id=ID into=ID, into=top, to=ID, to=project'), remove: act('remove', 'id=ID') },
   commands: { 'COMMAND': act('write', 'the recipe with the line in it') },
   apart: { 'PANEL-full, PANEL-window, PANEL-browser': APART },
@@ -138,6 +150,8 @@ export const BUTTONS: Readonly<Record<string, Level>> = {
   'A line of the Projects tree': act('go'),
   'A line of the Projects tree dragged to another place': act('move', 'id=ID into=ID at=N, to=ID'),
   'Lines of the Projects tree dropped between the parts of a project': act('move', 'id=ID to=project at=N'),
+  'Put them in and Not now, of the new lessons a line at the end of a part offers': act('offer', 'part=ID take=true, take=false'),
+  'Put back, in the list under Deleted…': act('deleted', 'id=ID'),
   'An artifact, in Artifacts': act('see'),
   'Install, Try again and Remove of a pack, in Output': PRESSED,
   // The hall (docs/factory.md, part 5), in an app a factory was brought to. The agent's own acts for it are a piece of work of their own.

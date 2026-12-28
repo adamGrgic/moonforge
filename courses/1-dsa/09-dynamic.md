@@ -7,7 +7,7 @@ Each Fibonacci number is the sum of the two before it. Written just so, `fib(30)
 
 **Write down what you have worked out.** Before working out, look whether it is there. Now `fib(30)` takes 31 steps.
 
-That is all **dynamic programming** is: recursion that remembers. The name was chosen in 1950 to sound impressive.
+That is all **dynamic programming** is: recursion that remembers. As its maker told it, the name was chosen so that nobody could object to it.
 
 ```diagram
 title: The calls of the plain fib(4): fib(2) is worked out twice, and fib(1) three times; a memory would work each out once
@@ -32,7 +32,7 @@ Calls with no memory, against calls with one. Press **Chart**: one line climbs a
 
 **In practice.** Remembering is only right where the same question always has the same answer. Remember a price or the weather, and you go on giving the old one. A function that is safe to remember is called a pure function.
 
-> **Try it.** Give `fib` a memory: the dictionary `known`. `calls` counts how often the work is done.
+> **Try it.** Give `fib` a memory: the dictionary `known`. `calls` counts how often the work is done, so a call that finds its answer in `known` does not count.
 
 ```python start memory.py
 calls = 0
@@ -59,7 +59,7 @@ check('fib(25)', lambda: counted(25), 75025)
 check('in no more than a step for each', lambda: (counted(25), calls <= 30)[1])
 ```
 ```done
-From 2ⁿ to n, with one dictionary. `functools.cache` does the same for any function.
+From about 1.6ⁿ calls to n, with one dictionary. `functools.cache` does the same for any function.
 ```
 ```python answer
 calls = 0
@@ -147,6 +147,7 @@ def counted(n):
         a, b, c = a + b + c, a, b
     return a
 check('a thousand', lambda: ways(1000), counted(1000))
+check('ten thousand, from the bottom up', lambda: ways(10_000) == counted(10_000), True)
 ```
 ```done
 Three numbers of room, n steps, and a number with 265 digits at the end. Once the rule is found, filling the table is easy.
@@ -247,6 +248,7 @@ print(fewest([1, 4, 5], 8))
 check('8 with 1, 4, 5', lambda: fewest([1, 4, 5], 8), 2)
 check('11 with 1, 2, 5', lambda: fewest([1, 2, 5], 11), 3)
 check('3 with only 2', lambda: fewest([2], 3), None)
+check('3 with only 5', lambda: fewest([5], 3), None)
 check('nothing to pay', lambda: fewest([1], 0), 0)
 check('a large one', lambda: fewest([7, 11, 100], 1234), 25)
 ```
@@ -261,6 +263,17 @@ def fewest(coins, amount):
         for coin in coins:
             if coin <= a:
                 best[a] = min(best[a], best[a - coin] + 1)
+    return None if best[amount] == no else best[amount]
+```
+```python answer the-picture-left-in
+def fewest(coins, amount):
+    no = float('inf')
+    best = [0] + [no] * amount
+    for a in range(1, amount + 1):
+        for coin in coins:
+            if coin <= a:
+                best[a] = min(best[a], best[a - coin] + 1)
+    print('@bars fewest', [0 if one == no else one for one in best])
     return None if best[amount] == no else best[amount]
 ```
 
@@ -283,6 +296,7 @@ check('8 with 1, 4, 5', lambda: sorted(paid([1, 4, 5], 8)), [4, 4])
 check('11 with 1, 2, 5', lambda: fine([1, 2, 5], 11, paid([1, 2, 5], 11)), True)
 check('a large one', lambda: fine([7, 11, 100], 1234, paid([7, 11, 100], 1234)), True)
 check('3 with only 2', lambda: paid([2], 3), None)
+check('3 with only 5', lambda: paid([5], 3), None)
 check('nothing to pay', lambda: paid([1], 0), [])
 ```
 ```done
@@ -315,11 +329,39 @@ def paid(coins, amount):
         amount -= last[amount]
     return out
 ```
+```python answer the-picture-left-in
+def fewest(coins, amount):
+    no = float('inf')
+    best = [0] + [no] * amount
+    for a in range(1, amount + 1):
+        for coin in coins:
+            if coin <= a:
+                best[a] = min(best[a], best[a - coin] + 1)
+    print('@bars fewest', [0 if one == no else one for one in best])
+    return None if best[amount] == no else best[amount]
+
+
+def paid(coins, amount):
+    no = float('inf')
+    best = [0] + [no] * amount
+    last = [0] * (amount + 1)
+    for a in range(1, amount + 1):
+        for coin in coins:
+            if coin <= a and best[a - coin] + 1 < best[a]:
+                best[a], last[a] = best[a - coin] + 1, coin
+    if best[amount] == no:
+        return None
+    out = []
+    while amount:
+        out.append(last[amount])
+        amount -= last[amount]
+    return out
+```
 
 ## In how many ways?
 Not the fewest coins: in **how many ways** can 5 be paid with 1, 2 and 5? Four: 5, 2 + 2 + 1, 2 + 1 + 1 + 1, and five 1s.
 
-`ways` is filled in from the smallest up, as before, and says 9. It counts 2 + 1 + 1 and 1 + 2 + 1 as two ways. The loops are in the wrong order.
+`ways` is filled in from the smallest up, as before, and says 9. It counts 2 + 2 + 1 and 2 + 1 + 2 as two ways. The loops are in the wrong order.
 
 - With the amounts outside, each amount may end with any coin, in any order.
 - With the coins outside, all the 1s are used first, then the 2s.
@@ -361,7 +403,7 @@ def ways(coins, amount):
 ## A bag of 10 kilos
 A bag holds 10 kilos. Each thing has a weight and a worth. What is the most you can carry?
 
-Trying every bag works, for four things. Run the example, and see what forty would take.
+Trying every bag works, for four things. `combinations(THINGS, n)` gives every choice of n of them. Run the example, and see what forty would take.
 
 ```python example every_bag.py
 from itertools import combinations
@@ -394,7 +436,7 @@ left[row above, room less its weight]:::2 -- take it: add its worth --> here
 
 **In practice.** A town with a fixed budget has to choose among projects. The cost of each is its weight, and the benefit its worth. This is called capital budgeting, and its answer can be no better than the guesses about the benefits.
 
-> **Try it.** Write the line that fills in `table[i][room]`.
+> **Try it.** Mend the line that fills in one place of `row`: the better of leaving the thing and, where it fits, taking it.
 
 ```python start bag.py
 def most(things, room):
@@ -419,7 +461,7 @@ check('it just fits', lambda: most([(10, 7), (1, 1)], 10), 7)
 check('each only once', lambda: most([(2, 5)], 10), 5)
 ```
 ```done
-It is the knapsack problem. Cutting stock, loading ships and choosing what to keep in fast memory are all this.
+It is the knapsack problem. Loading a ship, or choosing what to keep in fast memory, can be the same problem.
 ```
 ```python answer
 def most(things, room):
@@ -430,6 +472,18 @@ def most(things, room):
         for r in range(room + 1):
             row.append(max(above[r], above[r - weight] + worth) if weight <= r else above[r])
         table.append(row)
+    return table[-1][room]
+```
+```python answer the-picture-left-in
+def most(things, room):
+    table = [[0] * (room + 1)]
+    for weight, worth in things:
+        above = table[-1]
+        row = []
+        for r in range(room + 1):
+            row.append(max(above[r], above[r - weight] + worth) if weight <= r else above[r])
+        table.append(row)
+    print('@grid worth', table)
     return table[-1][room]
 ```
 
@@ -494,7 +548,7 @@ Four things, and 7 kilos:
 
 Draw the table: a row for each thing, a column for each kilo from 0 to 7. Fill each place with the better of leaving the thing and taking it.
 
-> **Then.** Write the last row in `LAST_ROW`, and the things the best bag holds in `TAKEN`. Then run it.
+> **Then.** Write the last row in `LAST_ROW`. In `TAKEN`, write which things the best bag holds, by their numbers in the first column. Then run it.
 
 ```python start by_hand.py
 THINGS = [(1, 1), (3, 4), (4, 5), (5, 7)]
@@ -531,6 +585,8 @@ TAKEN = [1, 2]
 ## Three kinds of change
 From `kitten` to `sitting` takes three changes: k to s, e to i, and a g at the end. A change puts in, takes out or replaces one letter.
 
+In a table `d`, let `d[i][j]` be the distance from the first i letters of one word to the first j of the other.
+
 Look at the **last letters** of both. Are they the same? Then they cost nothing, and it is the distance without them. Otherwise it is 1 more than the least of three smaller cases:
 
 - take out: `[i-1][j]`
@@ -566,10 +622,11 @@ check('kitten, sitting', lambda: distance('kitten', 'sitting'), 3)
 check('the same', lambda: distance('gpu', 'gpu'), 0)
 check('from nothing', lambda: distance('', 'abc'), 3)
 check('flaw, lawn', lambda: distance('flaw', 'lawn'), 2)
+check('hello, helo', lambda: distance('hello', 'helo'), 1)
 check('intention, execution', lambda: distance('intention', 'execution'), 5)
 ```
 ```done
-Spelling help, comparing two versions of a file, and matching strands of DNA are this very table.
+Spelling help, comparing two versions of a file, and matching strands of DNA can all be done with tables like this.
 ```
 ```python answer
 def distance(a, b):
@@ -582,6 +639,18 @@ def distance(a, b):
                 d[i][j] = 1 + min(d[i - 1][j], d[i][j - 1], d[i - 1][j - 1])
     return d[-1][-1]
 ```
+```python answer the-picture-left-in
+def distance(a, b):
+    d = [[i + j if i == 0 or j == 0 else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            if a[i - 1] == b[j - 1]:
+                d[i][j] = d[i - 1][j - 1]
+            else:
+                d[i][j] = 1 + min(d[i - 1][j], d[i][j - 1], d[i - 1][j - 1])
+    print('@grid distance', d)
+    return d[-1][-1]
+```
 
 ## Show the changes
 The distance says how many changes. A program that compares two files shows **which**. Write the words one over the other, with a `-` where a letter is put in or taken out:
@@ -591,7 +660,7 @@ kitten-
 sitting
 ```
 
-Walk back from the corner of the table. At each place, see which of the three cases, or the free one, its number came from. That says what to write in this column.
+`distance` gives back only the corner of its table, so build the table again and keep it. Then walk back from the corner. At each place, see which of the three cases, or the free one, its number came from. That says what to write in this column.
 
 > **Then.** Write `lined_up(a, b)`: the two words, lined up so, with as few changes as can be.
 
@@ -608,13 +677,16 @@ for top, under in [lined_up('kitten', 'sitting'), lined_up('flaw', 'lawn')]:
 ```python tests
 def fine(a, b):
     top, under = lined_up(a, b)
-    same = top.replace('-', '') == a and under.replace('-', '') == b and len(top) == len(under)
-    gaps = not any(x == y == '-' for x, y in zip(top, under))
-    return same and gaps and sum(x != y for x, y in zip(top, under)) == distance(a, b)
-check('kitten, sitting', lambda: fine('kitten', 'sitting'), True)
-check('flaw, lawn', lambda: fine('flaw', 'lawn'), True)
-check('intention, execution', lambda: fine('intention', 'execution'), True)
-check('from nothing', lambda: lined_up('', 'ab'), ('--', 'ab'))
+    if (top.replace('-', ''), under.replace('-', '')) != (a, b):
+        return f'without its dashes it is not {a} over {b}'
+    if len(top) != len(under):
+        return 'one word is longer than the other'
+    if any(x == y == '-' for x, y in zip(top, under)):
+        return 'a dash stands over a dash'
+    return f'{sum(x != y for x, y in zip(top, under))} changes'
+for a, b in [('kitten', 'sitting'), ('flaw', 'lawn'), ('intention', 'execution')]:
+    check(f'{a}, {b}', lambda: fine(a, b), f'{distance(a, b)} changes')
+check('from nothing', lambda: tuple(lined_up('', 'ab')), ('--', 'ab'))
 ```
 ```done
 Every place you passed is a column, and each step back is one of the four cases. Comparing versions of a file is this, done with lines in place of letters.
@@ -650,9 +722,42 @@ def lined_up(a, b):
             top.append('-'); under.append(b[j - 1]); j -= 1
     return ''.join(reversed(top)), ''.join(reversed(under))
 ```
+```python answer the-picture-left-in
+def table(a, b):
+    d = [[i + j if i == 0 or j == 0 else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            if a[i - 1] == b[j - 1]:
+                d[i][j] = d[i - 1][j - 1]
+            else:
+                d[i][j] = 1 + min(d[i - 1][j], d[i][j - 1], d[i - 1][j - 1])
+    return d
+
+
+def distance(a, b):
+    d = table(a, b)
+    print('@grid distance', d)
+    return d[-1][-1]
+
+
+def lined_up(a, b):
+    d = table(a, b)
+    top, under = [], []
+    i, j = len(a), len(b)
+    while i or j:
+        if i and j and a[i - 1] == b[j - 1] and d[i][j] == d[i - 1][j - 1]:
+            top.append(a[i - 1]); under.append(b[j - 1]); i, j = i - 1, j - 1
+        elif i and j and d[i][j] == d[i - 1][j - 1] + 1:
+            top.append(a[i - 1]); under.append(b[j - 1]); i, j = i - 1, j - 1
+        elif i and d[i][j] == d[i - 1][j] + 1:
+            top.append(a[i - 1]); under.append('-'); i -= 1
+        else:
+            top.append('-'); under.append(b[j - 1]); j -= 1
+    return ''.join(reversed(top)), ''.join(reversed(under))
+```
 
 ## The longest shared part
-The same table answers another question with another rule. What is the longest run of letters that **both** words have, in the same order, though not side by side? For `kitten` and `sitting` it is `ittn`, four.
+The same table answers another question with another rule. What is the longest run of letters that **both** words have, in the same order, though they need not stand side by side? For `kitten` and `sitting` it is `ittn`, four.
 
 Look at the last letters again. The same? Then they belong to it: one more than without both. Not the same? Then one of them is no use: the better of leaving out the one, or the other.
 
@@ -670,6 +775,7 @@ print(shared('kitten', 'sitting'))
 check('kitten, sitting', lambda: shared('kitten', 'sitting'), 4)
 check('abcde, ace', lambda: shared('abcde', 'ace'), 3)
 check('nothing shared', lambda: shared('abc', 'def'), 0)
+check('ab, ba', lambda: shared('ab', 'ba'), 1)
 check('from nothing', lambda: shared('', 'abc'), 0)
 check('AGGTAB, GXTXAYB', lambda: shared('AGGTAB', 'GXTXAYB'), 4)
 ```
@@ -690,11 +796,11 @@ def shared(a, b):
 
 # The longest way up
 ## Runs that rise
-Strike out numbers from a list until what is left only rises. How long can it be? In 10, 9, 2, 5, 3, 7, 101, 18 it is 4: 2, 3, 7, 18.
+Strike out numbers from a list until what is left only rises. How long can it be? In 10, 9, 2, 5, 3, 7, 101, 18 it is 4: 2, 3, 7, 18. Two equal numbers do not rise.
 
 The plain way asks at each number: what is the longest that **ends here**? One more than the longest that ends at a smaller number before it. That is O(n²).
 
-Here is a finer one, O(n log n). `ends[k]` is the **smallest number a run of length k + 1 can end with**. A new number takes the place of the first one that is not smaller. Small ends leave the most room.
+Here is a finer one, O(n log n). `ends[k]` is the **smallest number a run of length k + 1 can end with**. A new number takes the place of the first one that is not smaller, or, with none, goes on the end. Small ends leave the most room.
 
 Step it, and watch `ends` grow by one or get smaller in one place.
 
@@ -736,11 +842,12 @@ simContract(
         c.fillStyle = view.look.dim;
         c.font = '13px sans-serif';
         c.fillText('ends:', 12, 100);
+        const step = Math.min(64, (view.width - 76) / state.ends.length);
         state.ends.forEach((x, k) => {
           c.fillStyle = k === state.put ? view.look.accent : view.look.inks[0];
-          c.fillRect(70 + k * 64, 80, 56, 32);
+          c.fillRect(70 + k * step, 80, step - 8, 32);
           c.fillStyle = view.look.ground;
-          c.fillText(String(x), 80 + k * 64, 101);
+          c.fillText(String(x), 80 + k * step, 101);
         });
         c.fillStyle = view.look.ink;
         c.fillText(`The longest so far: ${state.ends.length}`, 12, view.height - 16);
@@ -772,10 +879,32 @@ print(rising([10, 9, 2, 5, 3, 7, 101, 18]))
 ```
 ```python tests
 check('eight numbers', lambda: rising([10, 9, 2, 5, 3, 7, 101, 18]), 4)
+check('3, 4, 1', lambda: rising([3, 4, 1]), 2)
 check('all the same', lambda: rising([7, 7, 7]), 1)
 check('falling', lambda: rising([3, 2, 1]), 1)
 check('in order', lambda: rising(list(range(50))), 50)
 check('none', lambda: rising([]), 0)
+import random
+class Counted(int):
+    looks = 0
+    def __lt__(self, other):
+        Counted.looks += 1
+        return int(self) < int(other)
+    def __gt__(self, other):
+        Counted.looks += 1
+        return int(self) > int(other)
+    def __le__(self, other):
+        Counted.looks += 1
+        return int(self) <= int(other)
+    def __ge__(self, other):
+        Counted.looks += 1
+        return int(self) >= int(other)
+def looks():
+    r = random.Random(5)
+    Counted.looks = 0
+    rising([Counted(r.randrange(10 ** 6)) for _ in range(600)])
+    return Counted.looks
+check('600 numbers, and not each compared with each before it', lambda: looks() < 60_000, True)
 ```
 ```done
 Dynamic programming and binary search in six lines. Few things in programming are as neat.
@@ -792,6 +921,21 @@ def rising(a):
             ends.append(x)
         else:
             ends[at] = x
+    return len(ends)
+```
+```python answer the-picture-left-in
+from bisect import bisect_left
+
+
+def rising(a):
+    ends = []
+    for x in a:
+        at = bisect_left(ends, x)
+        if at == len(ends):
+            ends.append(x)
+        else:
+            ends[at] = x
+        print('@bars ends', ends or [0])
     return len(ends)
 ```
 
@@ -866,14 +1010,18 @@ def length(a):
 def fine(a):
     run = run_up(a)
     left = iter(a)
-    inside = all(x in left for x in run)
-    return inside and all(x < y for x, y in zip(run, run[1:])) and len(run) == length(a)
-check('eight numbers', lambda: fine([10, 9, 2, 5, 3, 7, 101, 18]), True)
+    if not all(x in left for x in run):
+        return 'not numbers of the list, in the order they stand there'
+    if not all(x < y for x, y in zip(run, run[1:])):
+        return 'it does not rise at every step'
+    return f'a rising run of {len(run)}'
+check('eight numbers', lambda: fine([10, 9, 2, 5, 3, 7, 101, 18]), 'a rising run of 4')
 check('3, 4, 1', lambda: run_up([3, 4, 1]), [3, 4])
-check('all the same', lambda: fine([7, 7, 7]), True)
+check('all the same', lambda: fine([7, 7, 7]), 'a rising run of 1')
 check('none', lambda: run_up([]), [])
 r = random.Random(9)
-check('300 at random', lambda: fine([r.randrange(1000) for _ in range(300)]), True)
+many = [r.randrange(1000) for _ in range(300)]
+check('300 at random', lambda: fine(many), f'a rising run of {length(many)}')
 ```
 ```done
 The quick way for the length, the plain way when you need more. Knowing both lets you choose.

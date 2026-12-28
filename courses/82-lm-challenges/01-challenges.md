@@ -92,6 +92,15 @@ check('four sentences of 6, 1, 4 and 2 words', lambda: _r(shares(_many, [6, 1, 4
 _long = [[[round(_draw.uniform(-3, 3), 2) for _ in range(40)] for _ in range(40)] for _ in range(3)]
 check('three sentences of 40, 17 and 3 words', lambda: _r(shares(_long, [40, 17, 3])), _r(_alone(_long, [40, 17, 3])))
 ```
+```hint
+Softmax makes each share from every number in the row. If you take the filling out only afterwards, what do the shares of the real words add up to?
+```
+```hint
+A row has to come out as if the filling had never been there, so it must be out before softmax. What belongs in its places in the row you give back?
+```
+```hint
+There are two kinds of row. A real word hears the real words alone, and the filling hears nothing at all. `lengths[s]` tells them apart, for the rows and along each row.
+```
 ```done
 Every word may look ahead here, so the triangle of "Do not look ahead" is left out. With it, and the filling at the end, no mask is needed at all: a real word never looks as far as the filling. Another way to write it: the softmax of `row[:n]` alone, and noughts after it.
 ```
@@ -175,6 +184,15 @@ _ten = {'': {'dog': 0.154, 'red': 0.385, 'big': 0.256, 'cat': 0.205},
 check('ten words, keeping three, at most eight', lambda: best(_ten, 3, 8), ['red', 'big', 'sat', 'mat', 'dog', '.'])
 _long = {'': {'a': 0.98, 'b': 0.015, 'c': 0.005}, 'a': {'a': 0.01}, 'b': {'b': 0.0102}, 'c': {'c': 0.01}}
 check('keeping three, 300 words, each chance after the first about a hundredth', lambda: best(_long, 3, 300), ['b'] * 300)
+```
+```hint
+Two beginnings are kept, and each can go on by several words. Do you choose the best word for each of the two, or the best two of all they can become?
+```
+```hint
+Put everything the kept ones can become in one list, each with its worth, and only then cut it down. What goes into that list for a beginning that has ended?
+```
+```hint
+One that has ended goes in once, as it is, with the worth it has. Better ones may still put it out. When every kept one has ended, or `most` words are reached, give the best.
 ```
 ```done
 Here is where keeping two missed. After `''`: `a` 0.4, `b` 0.35, `c` 0.25. After `a` and after `b`, `x` is likelier than `y`, and after `c` comes `z`, surely. Two kept give `a x .` at 0.24, and `c z .` is 0.25. **Keeping the few best is not finding the best.** Finding the best is trying every sentence, which grows with every word. Another way to write it: `heapq.nlargest(keep, grown)` in place of the sort.
@@ -307,6 +325,15 @@ check('eleven words, and a key made once for each', lambda: (_cached(_eleven, 4)
 check('and a value made once for each', lambda: (_cached(_eleven, 4), _made['value'])[1], 11)
 _long = _round * 20
 check('380 words in a cache of 16', lambda: _cached(_long, 16), _sure(_long, 16))
+```
+```hint
+The oldest word leaves, so every key that is kept moves up by one in the cache. Does the place that key was turned by change too?
+```
+```hint
+A key can be turned once, as it is kept, by where its word stands in the whole sentence. The query is turned by its own place. What is not turned at all?
+```
+```hint
+At each word the order matters: first keep its key and value, then let the oldest go if there are too many, and only then attend. So a word always hears itself.
 ```
 ```done
 The cache never grows past `last`, however long the conversation, and what a word costs stays the same. Words further back are not heard at all, which is what is given up for it. Another way to keep it: a ring of `last` places, where word `p` is written at place `p % last`.
@@ -448,9 +475,10 @@ def _walk(text, joins):
 def _took(do, times):
     best = float('inf')
     for _ in range(times):
-        began = time.perf_counter()
+        # The time this program itself had of the processor: what else the computer does is not counted.
+        began = time.process_time()
         do()
-        best = min(best, time.perf_counter() - began)
+        best = min(best, time.process_time() - began)
     return best
 
 
@@ -463,6 +491,18 @@ def _quick():
 
 
 check('and in at most 50 times as long as the walk', _quick)
+```
+```hint
+One join is done at one place in the text. Which pairs are now other than they were, and how many of them are there?
+```
+```hint
+Only the pairs beside it changed. So the text need not be gone through again, if you keep where each pair that fits stands, and always take the one that is due next.
+```
+```hint
+A heap of join numbers and places gives the earliest join first, and its leftmost place. By the time you come to one, its pair may be gone. How can you tell?
+```
+```hint
+By the time you come to a place, its pair may be gone: look at the two pieces there again before you join. Leave a joined piece where it is, marked as gone, and let each piece know its neighbours.
 ```
 ```done
 Each join that is done changes only the two pieces beside it, so only there can a new join fit. Keep the places where a join fits, the earliest join first and then the leftmost, and a text is gone through once. Another way: for each pair, the places it stands, kept up to date as pieces are joined.

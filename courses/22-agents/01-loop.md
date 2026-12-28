@@ -196,6 +196,8 @@ A model may ask for a tool that does not exist, or misspell one. Run as it is, `
 
 Better to hand the model its mistake as text, as the calculator does with a sum it cannot read. The model reads it next round, and can try again.
 
+The two lines this program prints are right before you begin. To see your `use` at work, print `use('weather', 'today')` too.
+
 > **Then.** Write `use(name, text)`: what the tool of that name gives, or `error: there is no tool called` and the name.
 
 ```python start use.py on
@@ -210,10 +212,25 @@ print(use('calculator', '2 + 2'))
 print(use('letters', 'banana'))
 ```
 ```python tests
+def _said_missing():
+    """Whether use says that a tool is not there, of one that is there and fails."""
+    def broken(text):
+        raise KeyError(text)
+
+    TOOLS['broken'] = broken
+    try:
+        return 'no tool' in str(use('broken', 'today'))
+    except KeyError:
+        return False
+    finally:
+        del TOOLS['broken']
+
+
 check('a tool there is runs', lambda: use('calculator', '2 + 2'), 4)
 check('and so does the other', lambda: use('letters', 'banana'), 6)
 check('one that is not there is said so', lambda: use('weather', 'today'), 'error: there is no tool called weather')
 check('and so is one that is misspelt', lambda: use('leters', 'banana'), 'error: there is no tool called leters')
+check('a tool that is there and fails is not said to be missing', _said_missing, False)
 ```
 ```done
 A mistake of the model's is now one more line of the talk, not the end of the program. Real agents do the same with a tool's own failures: the error goes back as its result.
@@ -483,7 +500,7 @@ check('three rounds for the pencils', lambda: len(handed(run('What do six pencil
 check('each round is handed more than the one before', lambda: _climbs(handed(run('What do six pencils cost?', model))))
 ```
 ```done
-Every round hands over all of the rounds before. An agent of fifty calls reads its first lines fifty times, which is why long tasks are summed up as they go, or split among agents that each see less.
+Every round hands over all of the rounds before. An agent of fifty calls reads its first lines more than fifty times, which is why long tasks are summed up as they go, or split among agents that each see less.
 ```
 ```python answer
 import re
@@ -563,7 +580,7 @@ if pencils:
 ## Done is no call
 How many rounds does a question take? A greeting takes one: the model just answers. A sum over two prices takes four. The program cannot know before it begins.
 
-So it does not count rounds. It watches for a sign that the model is done. The loop below takes any words for that sign. But a real model may say words and ask for a tool in one turn, and here the stand-in does so. What will the question about prices print? Decide, then run.
+So the count of rounds cannot tell it when to stop: the 12 in the loop is only a far limit. It watches for a sign that the model is done. The loop below takes any words for that sign. But a real model may say words and ask for a tool in one turn, and here the stand-in does so. What will the question about prices print? Decide, then run.
 
 The sign is that the model asks for **no tool**. In these labs, a reply with no call is the answer.
 
@@ -772,8 +789,8 @@ You have mended the loop a line at a time. Now write it whole. Nothing is filled
 `run` begins the talk with `{'from': 'person', 'text': question}`. Then it asks the model, round after round.
 
 - Where the model asks for no tool, its words go into the talk as `{'from': 'model', 'text': ...}`, and the talk is returned.
-- Where it asks for a tool, the call goes in as one line from `model`. Its text holds any words said with the call, and names the tool and its input. The tool is run, and its result goes in as `{'from': 'tool', 'text': ...}`, always as text.
-- After 12 rounds with no answer, it returns the talk as it is.
+- Where it asks for a tool, always one of `TOOLS`, the call goes in as one line from `model`. Its text holds any words said with the call, and names the tool and its input. The tool is run, and its result goes in as `{'from': 'tool', 'text': ...}`, always as text.
+- After 12 rounds with no answer, it returns the talk with nothing added.
 
 **In practice.** Coding assistants and other agents run a loop like this one: ask, run the tool, hand back the result, ask again. A coding assistant's tools read files, change them and run commands.
 
@@ -942,6 +959,7 @@ check('the model is asked once a round: twice for one price', lambda: _times(_ru
 check('each call runs its tool once', lambda: [_runs(_ruler, model), _runs(_both, model)], [1, 3])
 check('a model that never answers is asked 12 times, and no more', lambda: _times('Hm', _never()), 12)
 check('and each of its 12 calls is in the talk', lambda: len([one for one in run('Hm', _never()) if one['from'] == 'model']), 12)
+check('that talk ends with the last call and its result: no line is added to it', lambda: [one['from'] for one in run('Hm', _never())[-2:]], ['model', 'tool'])
 check('each question begins a talk of its own', lambda: [len(run('Hello', model)), len(run('Hello', model))], [2, 2])
 ```
 ```done
@@ -1033,6 +1051,7 @@ check('a greeting is one round', lambda: rounds(run('Hello', model)), 1)
 check('the ruler two', lambda: rounds(run('What does a ruler cost?', model)), 2)
 check('the pencil and the pen four', lambda: rounds(run('What do a pencil and a pen cost?', model)), 4)
 check('an empty talk none', lambda: rounds([]), 0)
+check('it is the lines from the model that count: one of these four', lambda: rounds([{'from': one, 'text': 'a'} for one in ['person', 'tool', 'tool', 'model']]), 1)
 ```
 ```done
 The loop is yours now, and so is what it costs: each tool is one more round, and each round reads all the others again.

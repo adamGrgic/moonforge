@@ -2,9 +2,9 @@ workspace: reading | Reading an ML paper
 project: reading3 | 3 · Try it small
 
 # The claim in ten lines
-The surest way to read a paper is to try its idea yourself, small, on data you make. Many sound ideas show there too; some show only when large.
+The surest way to read a paper is to try its idea yourself, small, on data you make. Many sound ideas show in small trials; some only in large.
 
-Here a thing to sort is a number from -1 to 1, and its kind is whether it is above 0. A method never sees the number. It sees a **look**: the number with **noise**, a little added by chance, drawn from a seed as in part 2.
+Here a thing to sort is a number from -1 to 1, and its kind is whether it is above 0. A method never sees the number. It sees a **look**: the number with **noise**, an amount above or below 0 added by chance, drawn from a seed as in part 2.
 
 Plain takes one look and says whether it is above 0. Lantern does two things. It **clips** each look: above 1 counts as 1, and below -1 as -1. And it looks twice, and takes the mean of both.
 
@@ -84,6 +84,7 @@ check('two looks below 0', lambda: lantern({'looks': [-0.5, -0.2]}), False)
 check('the second look counts too', lambda: lantern({'looks': [-0.2, 0.9]}), True)
 check('and can outweigh the first', lambda: lantern({'looks': [0.3, -0.8]}), False)
 check('a mixed pair whose mean is above 0', lambda: lantern({'looks': [0.9, -0.2]}), True)
+check('a mean of exactly 0 is not above 0', lambda: lantern({'looks': [0.5, -0.5]}), False)
 check('each look is clipped before the mean is taken', lambda: lantern({'looks': [3, -1.5]}), False)
 check('clipped whichever of the two is the large one', lambda: lantern({'looks': [-1.2, 4]}), False)
 check('the second look is clipped too', lambda: lantern({'looks': [-1.5, 3]}), False)
@@ -153,7 +154,7 @@ A paper should say, and many do not. You can find out. Take one part away, leave
 
 Here `parts` says what is switched on: `parts['clip']` for the clipping, and `parts['twice']` for the second look. So far `lantern` takes no notice of them. Without the second look, the first is all there is.
 
-First say which part you think earned the gap, and which row will fall furthest.
+First say: without which part will the score fall furthest?
 
 > **Try it.** Change `lantern` so that it clips only where `parts['clip']` is true, and takes the second look only where `parts['twice']` is true.
 
@@ -305,9 +306,9 @@ print('@bars score-of-each-row', scores)
 ## Twenty seeds
 Part 2 taught not to trust one run. So run the rows again, on seeds 1 to 20.
 
-On each seed all four rows see the same things, so compare them seed by seed: all of it, less the row without a part. In part 2, the runs of Lantern and of Kite each had draws of their own, so the luck of the draw was mixed into their gap of 0.4. Here the luck is the same on both sides, and what is left is the part.
+On each seed all four rows see the same things, so compare them seed by seed: all of it, less the row without a part. In part 2, the runs of Lantern and of Kite each had draws of their own, so the luck of the draw was mixed into their gap of 0.4. Here both sides see the same draws, so most of that luck cancels, and what the part does is easier to see.
 
-The bars will show what the clipping is worth on each seed. Decide first whether it is behind on most of them.
+The bars will show what the clipping is worth on each seed. Decide first: on most seeds, does Lantern score lower with the clipping than without it?
 
 > **Then.** Write `tally(differences)`: their mean, and on how many of them the difference is below 0, as the pair `mean, behind`.
 
@@ -470,7 +471,7 @@ Here `roll` is a fresh draw of chance, from 0 up to 1, made for each look. A rol
 
 Decide first whether the clipping will help now.
 
-> **Try it.** Write `wild(noise, roll)`: the noise eight times as large where `roll` is below 0.1, and as it is elsewhere.
+> **Try it.** Write `wild(noise, roll)`: the noise eight times as large where `roll` is below 0.1, and unchanged at any other roll.
 
 ```python start wild.py id=reading3-wild-py
 # Chance from a seed: the same seed gives the same numbers on every run.

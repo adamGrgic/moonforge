@@ -38,7 +38,9 @@ print('it stops at', well, 'by the middle house')
 ## Three wells on a map
 Now three wells, for the houses of three villages on a map of 10 by 10. Each house walks to its nearest well along the streets: the steps east and west, plus the steps north and south.
 
-A step moves one well one square, one way. So a placement of three wells has up to 12 neighbours, fewer at the edge of the map.
+A step moves one well one square, one way. So a placement of three wells has up to 12 neighbours, fewer at the edge of the map. Two wells may stand on one square. Where two neighbours are equally good, take either.
+
+A placement is a tuple of squares: `((5, 5), (0, 2))` is two wells. `neighbours` gives a list of such tuples. A placement written as a list will not do, since `walking` remembers what it has worked out, and `@cache` can remember a tuple but not a list.
 
 > **Try it.** Write `neighbours(wells)`, which stays on the map, and `climb(wells)`.
 
@@ -84,6 +86,21 @@ print(START, 'walks', walking(START))
 print(end, 'walks', walking(end))
 ```
 ```python tests
+import random
+from functools import cache
+
+
+@cache
+def _ends(wells):
+    """Every place where a climb to the best neighbour may stop, however equals are settled."""
+    low = min(walking(one) for one in neighbours(wells))
+    if low >= walking(wells):
+        return {wells}
+    return set().union(*(_ends(one) for one in neighbours(wells) if walking(one) == low))
+
+
+_rng = random.Random(1)
+_thrown = [tuple((_rng.randrange(10), _rng.randrange(10)) for _ in range(3)) for _ in range(30)]
 check('a well in the middle has four', lambda: len(neighbours(((5, 5),))), 4)
 check('a well in a corner has two', lambda: sorted(neighbours(((0, 0),))), [((0, 1),), ((1, 0),)])
 check('each well moves in turn', lambda: len(neighbours(((5, 5), (0, 0), (9, 4)))), 4 + 2 + 3)
@@ -91,6 +108,7 @@ check('one well moves, the others stay', lambda: all(sum(a != b for a, b in zip(
 check('from the far corners it finds 19', lambda: walking(climb(((0, 9), (9, 9), (0, 5)))), 19)
 check('it stops where no neighbour is better', lambda: all(walking(one) >= walking(climb(((0, 9), (9, 9), (0, 5)))) for one in neighbours(climb(((0, 9), (9, 9), (0, 5))))))
 check('where it begins at the best, it stays', lambda: climb(((1, 1), (8, 0), (4, 9))), ((1, 1), (8, 0), (4, 9)))
+check('each move is to the best neighbour, not to the first that is better', lambda: all(climb(one) in _ends(one) for one in _thrown))
 ```
 ```done
 From the far corners the three wells walked to the three villages, a square at a time, and stopped at 19.
@@ -129,7 +147,7 @@ def climb(wells):
 ## A top that is not the highest
 Now begin with all three wells in the west village, where eight of the houses are. Decide first: will one of them walk off to the other villages?
 
-It will not. A well that steps away from the west makes the west walk more, and is still far from the others. Every neighbour is worse, so the climb stops at 65, where 19 can be had. That is a **local** best: a top only among its neighbours.
+One may set out, but it does not arrive. It soon comes to a place from which no single step makes the walking less, so the climb stops at 65, where 19 can be had. That is a **local** best: a top only among its neighbours.
 
 What counts as a neighbour decides where the tops are. Let a step **jump** one well to any square of the map, and the false top is gone. But each step now weighs 297 neighbours in place of 12.
 
@@ -210,15 +228,15 @@ def draw(wells):
 ```
 
 ## Start again, somewhere else
-There is a cheaper cure than looking further: keep the small steps, and **climb again from somewhere else**. Throw the three wells on the map at random, climb, and do it again. Keep the best of the ends.
+There is a cheaper cure than looking further: keep the small steps, and **climb again from somewhere else**. Throw three wells on the map at random, climb, and do it again. Keep the best of the ends.
 
-Every placement on this map was tried once, off the page: none walks less than 19. So we can count how often a few climbs find it. Each climb that misses is another ticket in a lottery, and the chance that all of them miss falls fast.
+Every placement was tried once, off the page: none walks less than 19. So we can count how often climbs find it. Each climb is another ticket in a lottery, and the chance that all of them miss falls fast.
 
 Play the climb: from the far corners, from the west, or thrown anew by each seed, as a restart is.
 
 ```sim
 // Hill climbing on the map: each step moves one well one square, to the neighbour that walks least, until no neighbour is better.
-// Watch where it stops. From the far corners it reaches the three villages; from the west village it stays there, unless a well may jump.
+// Watch where it stops. From the far corners it reaches the three villages; from the west village it stops at 65, unless a well may jump.
 simContract(
   {
     model: {
@@ -263,7 +281,9 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const cell = Math.min((view.width - 24) / 10, (view.height - 44) / 10);
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const cell = Math.min((view.width - 24) / 10, (view.height - 44 - foot) / 10);
         const left = (view.width - cell * 10) / 2;
         const top = 8;
         c.strokeStyle = view.look.line;
@@ -286,7 +306,8 @@ simContract(
         const walking = state.houses.reduce((sum, [x, y]) => sum + Math.min(...state.wells.map(([a, b]) => Math.abs(x - a) + Math.abs(y - b))), 0);
         c.fillStyle = state.stuck ? view.look.tints.green : view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(state.stuck ? `Stuck after ${state.steps} moves: no neighbour walks less than ${walking}.` : `Move ${state.steps}: the houses walk ${walking}.`, 12, view.height - 12);
+        const said = state.stuck ? `Stuck after ${state.steps} moves:\nno neighbour walks less than ${walking}.` : `Move ${state.steps}: the houses walk ${walking}.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => (state.stuck ? `Stopped after ${state.steps} moves.` : `${state.steps} moves so far.`),
     },
@@ -295,7 +316,7 @@ simContract(
 );
 ```
 
-> **Further.** Write `restarts(n, seed)`, the best end of `n` climbs from `random_wells`, all drawn from one `random.Random(seed)`. Then write `found(n)`: of the seeds 0 to 99, the share where `n` climbs find 19.
+> **Further.** Write `restarts(n, seed)`, the best end of `n` climbs from `random_wells`, all with one `rng = random.Random(seed)`: made anew, it repeats its throws. Then write `found(n)`: of the seeds 0 to 99, the share, from 0 to 1, where `n` climbs find 19.
 
 ```python start again.py on
 import random
@@ -391,11 +412,11 @@ If one climb misses a quarter of the time, and climbs miss by themselves, all of
 | 4 | 0.99 | 0.996 |
 | 8 | 1.00 | 1.000 |
 
-The counts sit a little under the rule: climbs from nearby throws often miss together. Still, a handful of restarts is nearly sure.
+The counts sit a little under the rule. A hundred seeds are few, so a count strays a little. Still, a handful of restarts is nearly sure.
 
 # A walk on a ridge in fog
 ## Sometimes step down
-A hill climber never takes a step down, so the first bump stops it. **Simulated annealing** sometimes does. Pick a neighbour at random. If it is higher, go. If it is lower by `worse`, go with the chance `exp(-worse / t)`.
+With the wells, less was better. Here higher is better. A hill climber never takes a step down, so the first bump stops it. **Simulated annealing** sometimes does. Pick a neighbour at random. If it is higher, go. If it is lower by `worse`, go with the chance `exp(-worse / t)`. `exp(x)` is e to the power of `x`, where e is about 2.718; in Python, `math.exp(x)`.
 
 The **temperature** `t` says how much it minds. Hot, a step down is nearly as good as a step up. Cold, it is nearly never taken. After each step `t` is multiplied by a **cooling** a little below 1, so the walk wanders at first and grows careful.
 
@@ -418,11 +439,11 @@ for cooling in (0.999, 0.99):
 ```
 
 ## A ridge in fog
-A walker on a ridge in fog can feel only the posts on either side. The ridge has 60 posts, and many small bumps on the way to its top. A hill climber from post 0 stops on the first bump, at post 1.
+A walker on a ridge in fog feels only the posts on either side. The ridge has 60 posts, and many small bumps before its top. A hill climber from post 0 stops on the first bump, at post 1.
 
-The walk is given its start, a seed for its random numbers, a temperature, a cooling and a number of steps. At each step it picks the post to the left or the right, and takes it by `accept`.
+The walk is given its start, a seed, a temperature, a cooling and a number of steps. Each step picks the left or the right post. Where there is none, stay or take the other. `accept` gives the chance of going there: go if `rng.random()`, between 0 and 1, is below it. Then `t` cools, step taken or not.
 
-Play it first. The orange bar along the top is the temperature. Hot, the dot crosses bumps both ways. Cool it faster, and watch it freeze sooner, wherever it happens to be.
+Play it first. The orange bar is the temperature. Hot, the dot crosses bumps both ways. Cool it faster, and it freezes sooner, wherever it is.
 
 ```sim
 // Simulated annealing on a ridge with many small bumps: a walker steps left or right, always taking a step up and a step down only by chance.
@@ -462,10 +483,12 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const top = Math.max(...state.height);
         const low = Math.min(...state.height);
         const across = (x) => 16 + (x * (view.width - 32)) / 59;
-        const up = (h) => view.height - 40 - ((h - low) * (view.height - 90)) / (top - low);
+        const up = (h) => view.height - 40 - foot - ((h - low) * (view.height - 90 - foot)) / (top - low);
         c.strokeStyle = view.look.dim;
         c.lineWidth = 2;
         c.beginPath();
@@ -482,7 +505,8 @@ simContract(
         c.fillRect(16, 12, Math.min(1, state.t / 40) * (view.width - 32), 6);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`step ${state.walked}   temperature ${state.t.toFixed(2)}   post ${state.x}, height ${state.height[state.x]}`, 16, view.height - 12);
+        const said = [`step ${state.walked}   temperature ${state.t.toFixed(2)}`, `post ${state.x}, height ${state.height[state.x]}`];
+        (foot ? said : [said.join('   ')]).forEach((line, at) => c.fillText(line, 16, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `At post ${state.x}, temperature ${state.t.toFixed(2)}.`,
     },
@@ -536,8 +560,11 @@ check('so is a step along the level', lambda: accept(0, 1), 1.0)
 check('a step down by 2 at a temperature of 2', lambda: accept(2, 2), math.exp(-1))
 check('hot, it hardly minds', lambda: accept(1, 100) > 0.99)
 check('cold, it nearly never goes down', lambda: accept(5, 0.5) < 0.001)
-check('frozen, it never does', lambda: accept(5, 0), 0.0)
+check('all but frozen, it never does', lambda: accept(5, 0.001) < 1e-9)
 check('every walk stays on the ridge', lambda: all(0 <= anneal(0, seed) < POSTS for seed in range(30)))
+_bump = lambda x: all(HEIGHT[y] <= HEIGHT[x] for y in (x - 1, x + 1) if 0 <= y < POSTS)
+check('it cools at every step, so a long walk comes to rest on a bump', lambda: all(_bump(anneal(0, seed, 20.0, 0.99, 1000)) for seed in range(100)))
+check('what comes back is where the walk ends, not the highest post it passed', lambda: sum(anneal(0, seed, 20.0, 1.0, 5000) == TOP for seed in range(40)) <= 15)
 check('most walks from 0 end on the top', lambda: sum(anneal(0, seed) == TOP for seed in range(100)) >= 60)
 check('the climb from 0 still stops at 1', lambda: climb(0), 1)
 ```
@@ -579,6 +606,38 @@ def anneal(x, seed, t=20.0, cooling=0.999, steps=5000):
         t *= cooling
     return x
 ```
+```python answer chance-as-the-words-give-it
+import math
+import random
+
+POSTS = 60
+HEIGHT = [round(30 * math.exp(-((x - 45) / 10) ** 2) + 5 * math.sin(x * 1.3) + 0.2 * x, 1)
+          for x in range(POSTS)]
+TOP = HEIGHT.index(max(HEIGHT))
+
+
+def climb(x):
+    while True:
+        best = max((y for y in (x - 1, x + 1) if 0 <= y < POSTS), key=lambda y: HEIGHT[y])
+        if HEIGHT[best] <= HEIGHT[x]:
+            return x
+        x = best
+
+
+def accept(worse, t):
+    return 1 if worse <= 0 else math.exp(-worse / t)
+
+
+def anneal(x, seed, t=20.0, cooling=0.999, steps=5000):
+    rng = random.Random(seed)
+    for _ in range(steps):
+        y = rng.choice([one for one in (x - 1, x + 1) if 0 <= one < POSTS])
+        worse = HEIGHT[x] - HEIGHT[y]
+        if worse <= 0 or rng.random() < accept(worse, t):
+            x = y
+        t *= cooling
+    return x
+```
 
 ## Cooled too fast
 How fast it cools is the whole art. Multiply `t` by 0.9 at each step, and after 60 steps it is below a twentieth of a degree. Then nothing worse is ever taken again.
@@ -608,9 +667,11 @@ check('and the guess was right', lambda: GUESS == 0)
 check('the cooling of the first program', lambda: wins(20, 0.999, 5000) >= 0.6)
 check('never cooled, it ends anywhere', lambda: wins(20, 1.0, 5000) < 0.15)
 check('it is a share', lambda: 0 <= wins(20, 0.995, 5000) <= 1)
+check('30 steps are too few to reach the top', lambda: wins(20, 0.999, 30), 0.0)
+check('begun cold, no walk gets past the first bump', lambda: wins(0.01, 0.998, 3000), 0.0)
 ```
 ```done
-Cooled fast, every walk stops on the first bump: it is hill climbing again, with extra steps. Never cooled, it ends where it happens to be. The good schedules are in between.
+Cooled fast, every walk stops on the first bump or the second: it is hill climbing again, with extra steps. Never cooled, it ends where it happens to be. The good schedules are in between.
 ```
 ```python answer
 import math
@@ -735,11 +796,13 @@ print('it is where x + y = 5 meets y = 3')
 ```
 
 ## Cross the lines
-Trying a grid is slow, and only as fine as its grid. Since the best is at a corner, try the corners alone: cross the limit lines two at a time, keep the crossings that break no limit, and take the best.
+A grid is slow and coarse. Since the best is at a corner, try the corners alone: cross the lines two at a time, keep the crossings that break no limit, and take the best.
 
-Two lines `a1 · x + b1 · y = c1` and `a2 · x + b2 · y = c2` cross where both hold. Lines side by side never cross.
+Two lines `a1·x + b1·y = c1` and `a2·x + b2·y = c2` cross where both hold. `b2` times the first, less `b1` times the second, loses `y`: `(a1·b2 - a2·b1)·x = c1·b2 - c2·b1`. Lose `x` likewise. Lines side by side never cross: there the number before `x` is 0.
 
-> **Try it.** Write `cross(one, other)`, the point where two limit lines meet or `None`, and `corners(limits)`.
+`bowls ≥ 0` is a limit too, written `-1·bowls ≤ 0`; so for vases. Until `corners` finds a point, `best` breaks. `allowed` adds `1e-9`, since sums can miss by a last digit.
+
+> **Try it.** Write `cross(one, other)`, the point where two limit lines meet or `None`, and `corners(limits)`, each corner once, to six decimals.
 
 ```python start potter.py
 LIMITS = {'clay': (2, 3, 60), 'kiln': (1, 4, 60), 'glaze': (1, 1, 25),
@@ -780,8 +843,8 @@ _round = lambda points: sorted((round(x, 6) + 0, round(y, 6) + 0) for x, y in po
 check('two lines that cross', lambda: tuple(round(v, 6) for v in cross((1, 1, 25), (1, -1, 5))), (15, 10))
 check('the axes cross at 0', lambda: tuple(cross((-1, 0, 0), (0, -1, 0))), (0, 0))
 check('lines side by side never meet', lambda: cross((1, 1, 25), (2, 2, 30)), None)
-check('one corner of a square', lambda: _round(corners({'x': (1, 0, 2), 'y': (0, 1, 2), 'a': (-1, 0, 0), 'b': (0, -1, 0)})), [(0, 0), (0, 2), (2, 0), (2, 2)])
-check('three lines through one corner give it once', lambda: corners({'x': (1, 0, 2), 'y': (0, 1, 2), 'd': (1, 1, 4), 'a': (-1, 0, 0), 'b': (0, -1, 0)}).count((2, 2)), 1)
+check('the four corners of a square', lambda: _round(corners({'x': (1, 0, 2), 'y': (0, 1, 2), 'a': (-1, 0, 0), 'b': (0, -1, 0)})), [(0, 0), (0, 2), (2, 0), (2, 2)])
+check('three lines through one corner give it once', lambda: _round(corners({'x': (1, 0, 2), 'y': (0, 1, 2), 'd': (1, 1, 4), 'a': (-1, 0, 0), 'b': (0, -1, 0)})).count((2, 2)), 1)
 check('the potter has five corners', lambda: _round(corners(LIMITS)), [(0, 0), (0, 15), (12, 12), (15, 10), (25, 0)])
 check('a crossing outside the shape is no corner', lambda: (40 / 3, 35 / 3) not in corners(LIMITS))
 check('the best week', lambda: (round(best(LIMITS, PROFIT)[0], 6), tuple(round(v, 6) for v in best(LIMITS, PROFIT)[1])), (96, (12, 12)))
@@ -818,6 +881,33 @@ def corners(limits):
             if point is not None and allowed(limits, point):
                 found.add((round(point[0], 9), round(point[1], 9)))
     return sorted(found)
+
+
+def best(limits, profit):
+    return max((profit[0] * x + profit[1] * y, (x, y)) for x, y in corners(limits))
+```
+```python answer corners-in-a-set
+LIMITS = {'clay': (2, 3, 60), 'kiln': (1, 4, 60), 'glaze': (1, 1, 25),
+          'bowls': (-1, 0, 0), 'vases': (0, -1, 0)}
+PROFIT = (3, 5)
+
+
+def cross(one, other):
+    (a1, b1, c1), (a2, b2, c2) = one, other
+    under = a1 * b2 - a2 * b1
+    if under == 0:
+        return None
+    return ((c1 * b2 - c2 * b1) / under, (a1 * c2 - a2 * c1) / under)
+
+
+def allowed(limits, point):
+    x, y = point
+    return all(a * x + b * y <= c + 1e-9 for a, b, c in limits.values())
+
+
+def corners(limits):
+    points = [cross(one, other) for one in limits.values() for other in limits.values()]
+    return {point for point in points if point and allowed(limits, point)}
 
 
 def best(limits, profit):
@@ -930,6 +1020,7 @@ check('with 61 kg', lambda: best_whole(MORE, PROFIT), (97, (14, 11)))
 check('with 60 kg the corner is whole already', lambda: best_whole(LIMITS, PROFIT), (96, (12, 12)))
 check('a plan that keeps every limit', lambda: allowed(MORE, best_whole(MORE, PROFIT)[1]))
 check('whole pots, as whole numbers', lambda: all(isinstance(n, int) for n in best_whole(MORE, PROFIT)[1]))
+check('the 30th bowl and the 15th vase are tried too', lambda: best_whole({'bowls': (1, 0, 30), 'vases': (0, 1, 15)}, (1, 1)), (45, (30, 15)))
 ```
 ```done
 Rounded down, 12 bowls and 11 vases earn 91. The best whole plan, 14 and 11, earns 97. In whole numbers the best need not be next to the corner, and in general it is much harder to find.
@@ -980,7 +1071,7 @@ Corners alone can mislead. Two shapes break the method.
 - **Nothing is allowed.** An order for at least 30 bowls, with glaze for only 25 pots: no plan keeps both. There is no corner, and `best` breaks on an empty list.
 - **There is no end.** Say clay and glaze are plenty, and bowls are fired outside, so the kiln is for vases alone. Then nothing limits bowls, and more always earns more. Yet the corners give a best, as if there were one.
 
-One mend: put the shape in a box far larger than any plan, with sides of `10⁶`, and then in a box twice as large. If the best grows with the box, there is no end.
+One mend: put the shape in a box far larger than any plan. That is two more limits: at most `10⁶` bowls, at most `10⁶` vases. Then double the box. If the best grows with the box, there is no end.
 
 > **Further.** Write `plan(limits, profit)`: `'nothing allowed'`, `'no end'`, or the best, as `best` gives it.
 
@@ -1003,9 +1094,11 @@ ORDER = {**LIMITS, 'order': (-1, 0, -30)}
 OPEN = {'kiln': (0, 4, 60), 'bowls': (-1, 0, 0), 'vases': (0, -1, 0)}
 check('the potter, as before', lambda: (round(plan(LIMITS, PROFIT)[0], 6), tuple(round(v, 6) for v in plan(LIMITS, PROFIT)[1])), (96, (12, 12)))
 check('an order nobody can meet', lambda: plan(ORDER, PROFIT), 'nothing allowed')
+_earns = lambda found: found if isinstance(found, str) else round(found[0], 6)
 check('bowls with no limit', lambda: plan(OPEN, PROFIT), 'no end')
-check('vases alone are limited', lambda: (round(plan(OPEN, (0, 5))[0], 6)), 75)
-check('an open shape and a cost to make small', lambda: (round(plan(OPEN, (-1, -2))[0], 6)), 0)
+check('vases with no limit', lambda: plan({'clay': (2, 0, 60), 'bowls': (-1, 0, 0), 'vases': (0, -1, 0)}, PROFIT), 'no end')
+check('vases alone earn, and they are limited', lambda: _earns(plan(OPEN, (0, 5))), 75)
+check('an open shape and a cost to make small', lambda: _earns(plan(OPEN, (-1, -2))), 0)
 check('the limits are as they were', lambda: len(LIMITS), 5)
 ```
 ```done
@@ -1070,6 +1163,8 @@ A **constraint satisfaction** problem has **variables**, each with a **domain** 
 
 Run it: four houses in a row are painted red or blue, no two neighbours alike, and the last one red. Watch it go back, all the way to the first house.
 
+The function `paint` **calls itself**: with one more house painted, it asks for the rest. What comes back is the whole row, or `None` where the rest cannot be painted, and then it tries its own next colour.
+
 ```diagram
 title: The search for four houses: down the first way, nothing fits the last house, so it goes back all the way to a and tries blue
 start(Start) --> a1[a red]:::0
@@ -1113,6 +1208,8 @@ A school has twelve exams and three days, `SLOTS`. Two exams clash where a pupil
 ![The twelve exams, a line between each two that clash; history and music clash with seven others each](figures/clashes.svg)
 
 The exams are the variables, the days their domain, and each clash a constraint. Every day the search checks for an exam is one **try**: the count says how much work it did.
+
+The program calls a day a slot. `given` holds the exams set so far, each with its day: `{'art': 'mon', 'drama': 'tue'}`. `pick` and `order` are functions that choose the next exam and the order of its days. Hand both on when `backtrack` calls itself: the next steps put others in their place.
 
 > **Try it.** Write `fits`, and finish the loop of `backtrack`. How many tries does it take?
 
@@ -1176,6 +1273,20 @@ check('nothing set yet', lambda: fits('music', 'wed', {}))
 check('a timetable with no clash', lambda: _valid(search()[0]))
 check('tries, an exam at a time in their order', lambda: search()[1], 1884)
 check('a timetable that cannot be finished', lambda: backtrack({'history': 'mon', 'music': 'tue', 'art': 'wed'}), None)
+_asked = {'pick': 0, 'order': 0}
+
+
+def _pick(given):
+    _asked['pick'] += 1
+    return first_free(given)
+
+
+def _order(exam, given):
+    _asked['order'] += 1
+    return SLOTS
+
+
+check('the pick and the order it was given are used all the way down', lambda: (search(_pick, _order), min(_asked.values()) > 1)[1])
 ```
 ```done
 1,884 tries to fill in twelve exams. Most of them were spent on early days that could never work, found out only many exams later.
@@ -1325,13 +1436,13 @@ def fewest_left(given):
 ```
 
 ## Leave the others room
-Once the exam is chosen, which day first? Take the day that takes **fewest open days** from the exams near it, those not yet set. It leaves them the most room, so what follows is likelier to fit.
+Once the exam is chosen, which day first? Take the day that takes **fewest open days** from the exams near it, those not yet set. For each day, count how many of them could still have it: the lowest count goes first. It leaves them the most room, so what follows is likelier to fit.
 
 This is the other way round from choosing the exam. The exam should be the one most likely to fail, so that a failure is found soon. The day should be the one least likely to cause one.
 
 Decide first: will the roomiest day save as much as the hardest exam did?
 
-> **Then.** Write `roomiest(exam, given)`.
+> **Then.** Write `roomiest(exam, given)`: all three days in that order, also a day that no longer fits the exam itself. `backtrack` tries that one and passes it by, and it counts as a try.
 
 ```python start roomy.py on
 def roomiest(exam, given):
@@ -1347,6 +1458,7 @@ print('the roomiest slot alone:', search(first_free, roomiest)[1], 'tries')
 ```
 ```python tests
 _valid = lambda found: found is not None and set(found) == set(EXAMS) and all(found[a] != found[b] for a, b in CLASHES)
+check('all three days come back, also one that no longer fits', lambda: len(roomiest('art', {'history': 'mon'})), 3)
 check('nothing near is set', lambda: roomiest('art', {}), ['mon', 'tue', 'wed'])
 check('a day the others cannot have takes nothing', lambda: roomiest('art', {'music': 'tue'}), ['tue', 'mon', 'wed'])
 check('and another', lambda: roomiest('art', {'music': 'wed'}), ['wed', 'mon', 'tue'])
@@ -1439,7 +1551,7 @@ What the orders cost, as you counted them:
 | The fewest days left first | 27 |
 | Both | 24 |
 
-> **Further.** Write `impossible(a, b)` with the two tricks, and `breakers()`. Which new pairs should the school refuse?
+> **Further.** Write `impossible(a, b)` with the two tricks, and `breakers()`, a list of pairs such as `('art', 'music')`. Which new pairs should the school refuse?
 
 ```python start breaks.py on
 def impossible(a, b):
@@ -1460,7 +1572,7 @@ check('art and music', lambda: impossible('art', 'music'))
 check('art and biology are fine', lambda: impossible('art', 'biology'), False)
 check('drama and history', lambda: impossible('drama', 'history'))
 check('NEAR is as it was', lambda: NEAR == _before)
-check('every pair that breaks it', lambda: breakers(), [('art', 'music'), ('biology', 'chemistry'), ('biology', 'french'), ('biology', 'german'), ('chemistry', 'french'), ('chemistry', 'german'), ('drama', 'history'), ('french', 'german')])
+check('every pair that breaks it', lambda: [tuple(pair) for pair in breakers()], [('art', 'music'), ('biology', 'chemistry'), ('biology', 'french'), ('biology', 'german'), ('chemistry', 'french'), ('chemistry', 'german'), ('drama', 'history'), ('french', 'german')])
 check('and after all that, NEAR is as it was', lambda: NEAR == _before)
 ```
 ```done
@@ -1546,12 +1658,93 @@ def breakers():
     pairs = [(a, b) for i, a in enumerate(EXAMS) for b in EXAMS[i + 1:] if b not in NEAR[a]]
     return [pair for pair in pairs if impossible(*pair)]
 ```
+```python answer pairs-as-lists
+EXAMS = ['art', 'biology', 'chemistry', 'drama', 'economics', 'french',
+         'german', 'history', 'italian', 'japanese', 'latin', 'music']
+SLOTS = ['mon', 'tue', 'wed']
+CLASHES = [('art', 'german'), ('art', 'history'), ('art', 'italian'), ('biology', 'history'),
+           ('biology', 'japanese'), ('biology', 'music'), ('chemistry', 'drama'),
+           ('chemistry', 'history'), ('chemistry', 'music'), ('drama', 'music'),
+           ('economics', 'japanese'), ('economics', 'latin'), ('french', 'history'),
+           ('french', 'japanese'), ('french', 'music'), ('german', 'history'),
+           ('german', 'music'), ('history', 'latin'), ('history', 'music'),
+           ('italian', 'japanese'), ('italian', 'music'), ('japanese', 'latin')]
+NEAR = {one: set() for one in EXAMS}
+for a, b in CLASHES:
+    NEAR[a].add(b)
+    NEAR[b].add(a)
+TRIES = [0]
+
+
+def fits(exam, slot, given):
+    return all(given.get(other) != slot for other in NEAR[exam])
+
+
+def first_free(given):
+    return next(one for one in EXAMS if one not in given)
+
+
+def in_order(exam, given):
+    return SLOTS
+
+
+def backtrack(given, pick=first_free, order=in_order):
+    if len(given) == len(EXAMS):
+        return given
+    exam = pick(given)
+    for slot in order(exam, given):
+        TRIES[0] += 1
+        if fits(exam, slot, given):
+            done = backtrack({**given, exam: slot}, pick, order)
+            if done:
+                return done
+    return None
+
+
+def search(pick=first_free, order=in_order):
+    TRIES[0] = 0
+    return backtrack({}, pick, order), TRIES[0]
+
+
+def left(exam, given):
+    return [slot for slot in SLOTS if fits(exam, slot, given)]
+
+
+def fewest_left(given):
+    def rank(exam):
+        return (len(left(exam, given)), -sum(other not in given for other in NEAR[exam]))
+    return min((exam for exam in EXAMS if exam not in given), key=rank)
+
+
+def roomiest(exam, given):
+    def takes(slot):
+        return sum(slot in left(other, given) for other in NEAR[exam] if other not in given)
+    return sorted(SLOTS, key=takes)
+
+
+def impossible(a, b):
+    NEAR[a].add(b)
+    NEAR[b].add(a)
+    found, tries = search(fewest_left, roomiest)
+    NEAR[a].remove(b)
+    NEAR[b].remove(a)
+    return found is None
+
+
+def breakers():
+    out = []
+    for i in range(len(EXAMS)):
+        for j in range(i + 1, len(EXAMS)):
+            if EXAMS[j] not in NEAR[EXAMS[i]] and impossible(EXAMS[i], EXAMS[j]):
+                out.append([EXAMS[i], EXAMS[j]])
+    return out
+```
 
 # A dinner in four hours
 ## Prune before you search
 Before any search, some values can be ruled out. Say `x` and `y` are each a number from 1 to 6, and `x + y` must be 10. Then `x = 2` can never be used: no value of `y` goes with it.
 
-A value with no **partner** across a constraint is dead. To **revise** `x` by `y` is to take every dead value from `x`. An **arc** is such a pair read one way, and **arc consistency** is reached when no revise takes anything any more.
+A value with no **partner** across a constraint is dead. To **revise** `x` by `y` is to take every dead value from `x`. An **arc** is a constraint read one way: `x` by `y` is one arc, and `y` by `x` is another. **Arc consistency** is reached when no revise takes anything any more.
 
 **In practice.** Pruning of this kind is called constraint propagation. Somebody solving a sudoku does it by hand: to strike from a square every digit already in its row, its column and its box is a revise.
 
@@ -1755,6 +1948,17 @@ check('in three hours it cannot', lambda: ac3({task: [1, 2, 3] for task in TASKS
 check('five hours leave a choice', lambda: (lambda d: (ac3(d, DINNER), d['serve'])[1])({task: [1, 2, 3, 4, 5] for task in TASKS}), [4, 5])
 check('serving at 4 of five hours goes back along the chain', lambda: (lambda d: (ac3(d, DINNER), d)[1])({**{task: [1, 2, 3, 4, 5] for task in TASKS}, 'serve': [4]}), {'knead': [1], 'bake': [2], 'roast': [3], 'sauce': [3], 'serve': [4]})
 check('serving at 3 leaves the bread no time', lambda: ac3({**{task: list(HOURS) for task in TASKS}, 'serve': [3]}, DINNER), False)
+_early = {'knead': [1, 2], 'bake': [2, 3, 4, 5], 'roast': [1, 2, 3, 4, 5], 'sauce': [1, 2, 3, 4, 5], 'serve': [4]}
+
+
+def _over(hours):
+    """How many arcs still have an hour to take once ac3 has ended."""
+    left = {task: list(own) for task, own in hours.items()}
+    ac3(left, DINNER)
+    return sum(revise({task: list(own) for task, own in left.items()}, x, y, DINNER) for x, y in arcs(DINNER))
+
+
+check('once it ends, no arc has an hour left to take', lambda: _over(_early), 0)
 ```
 ```done
 Pruning alone found the one plan: knead at 1, bake at 2, roast and sauce at 3, serve at 4. With three hours it saw that nothing would do, without trying a single plan.
@@ -1804,7 +2008,7 @@ Three cooks share two stoves, and no two of them may share one. Every value has 
 
 So pruning goes inside a search. Choose a value, prune with AC-3, go on, and go back where a domain runs empty. This is called **maintaining arc consistency**.
 
-> **Further.** Finish `solve`: for each value, a copy of the domains with that value alone, `ac3` on the copy, and on to the next task if it holds.
+> **Further.** Finish `solve`: for each value, a copy of the domains with that value alone, and `ac3` on the copy. If it holds, `solve` calls itself with the copy, for the next task.
 
 ```python start solve.py on
 TRIES = [0]
@@ -1963,9 +2167,13 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const left = 80;
-        const cell = Math.min((view.width - left - 16) / state.hours, (view.height - 60) / state.tasks.length);
+        const cell = Math.min((view.width - left - 16) / state.hours, (view.height - 60 - foot) / state.tasks.length);
         c.font = '13px sans-serif';
+        c.fillStyle = view.look.ink;
+        c.fillText('hour', 12, 10);
         state.tasks.forEach((task, row) => {
           const y = 12 + row * cell;
           const now = state.now && (state.now[0] === task || state.now[1] === task);
@@ -1992,18 +2200,18 @@ simContract(
               c.stroke();
             }
             c.fillStyle = view.look.ink;
-            if (row === 0) c.fillText(`hour ${hour}`, x + 4, 10);
+            if (row === 0) c.fillText(String(hour), x + 4, 10);
           }
         });
         c.fillStyle = view.look.ink;
         const said = state.dry
           ? `${state.dry} has no hour left: there is no plan.`
           : state.now
-            ? `Revised ${state.now[0]} by ${state.now[1]}: ${state.now[2].length ? `struck ${state.now[2].join(', ')}` : 'nothing to strike'}. ${state.queue.length} arcs wait.`
+            ? `Revised ${state.now[0]} by ${state.now[1]}:\n${state.now[2].length ? `struck ${state.now[2].join(', ')}` : 'nothing to strike'}. ${state.queue.length} arcs wait.`
             : state.queue.length
               ? `${state.queue.length} arcs wait to be revised.`
               : 'The queue is empty: every arc holds.';
-        c.fillText(said, 12, view.height - 12);
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => (state.dry ? `${state.dry} ran dry.` : `${state.queue.length} arcs in the queue.`),
     },
@@ -2014,22 +2222,22 @@ simContract(
 
 # On your own: seats at a wedding
 ## Rules first, then the best
-This part ends without a program to begin from. Everything in it is yours.
+This part ends without a program to begin from.
 
 Ten guests sit at two round tables. `seats` lists them: places 0 to 4 are one table, 5 to 9 the other. Each is a ring, so its first and last place are side by side.
 
 ![Two round tables: places 0 to 4 at one and 5 to 9 at the other, each ring closing from its last place back to its first](figures/tables.svg)
 
-Pairs in `APART` must not share a table: a **rule**. Pairs in `FRIENDS` like to sit side by side: a **score**, to make as large as it can be.
+Pairs in `APART` must not share a table: a **rule**. Pairs in `FRIENDS` like to sit side by side: a **score**, as large as can be.
 
-- `quarrels(seats)`: the `APART` pairs at one table.
-- `friends(seats)`: the `FRIENDS` pairs side by side.
-- `ways()`: how many choices of who sits at Ada's table break no rule.
+- `quarrels(seats)`: how many `APART` pairs share a table.
+- `friends(seats)`: how many `FRIENDS` pairs sit side by side.
+- `ways()`: how many ways to fill Ada's table break no rule at either table.
 - `seat(seed)`: no quarrels, and the most friends side by side.
 
 **In practice.** Nurse rosters are often planned the same way: some rules must hold, such as enough nurses on every shift, and some wishes are only scored, such as a weekend off that was asked for. The two kinds are called hard and soft constraints.
 
-> **Try it.** Write all four, with any search of this part. How many friends can sit side by side?
+> **Try it.** Write all four, with any search: a step can swap two guests. How many friends can sit side by side?
 
 ```python start wedding.py
 # Nothing is given. Write quarrels, friends, ways and seat, and try them out here.

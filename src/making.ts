@@ -7,6 +7,7 @@
 import type { Act, Done } from './ask/helper.ts';
 import { beforeSaid, lessonAt } from './before.ts';
 import { asGiven, exactly, KEPT_IF_ASKED, nextIn, tidied } from './names.ts';
+import { newSaid } from './newlessons.ts';
 import type { Part, Places } from './places.ts';
 import type { Tree } from './tree.ts';
 
@@ -45,7 +46,7 @@ export function projectsSaid(places: Places, treeOf: Making['treeOf']): string {
     tree.children(from).filter((one) => one.kind === 'folder').flatMap((one) => [`${'  '.repeat(deep)}- folder ${one.name} (id ${one.id})${beforeSaid(tree, one, lessonAt(places, treeOf))}`, ...folders(tree, one.id, deep + 1)]);
   const lines = workspace.projects.flatMap((project) => [
     `- ${project.name} (project id ${project.id})`,
-    ...project.parts.flatMap((part) => [`  - ${part.name} (part id ${part.id})${part.id === open.id ? ', open: its tree is below' : ''}`, ...(part.id === open.id ? [] : folders(treeOf(part), null, 2))]),
+    ...project.parts.flatMap((part) => [`  - ${part.name} (part id ${part.id})${part.id === open.id ? ', open: its tree is below' : ''}${newSaid(places, part)}`, ...(part.id === open.id ? [] : folders(treeOf(part), null, 2))]),
   ]);
   return `## The projects of the workspace ${workspace.name}\n\n${lines.join('\n')}`;
 }

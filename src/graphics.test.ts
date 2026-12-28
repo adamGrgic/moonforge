@@ -49,7 +49,7 @@ test('the adapter the page draws with is said as far as the browser says it, and
 });
 
 test('what a lesson for the card runs on is said by whether its compiler is found', () => {
-  assert.equal(compilerSaid({ language: 'CUDA', found: false }), 'No CUDA compiler: CUDA lessons run on the processor.');
+  assert.equal(compilerSaid({ language: 'CUDA', found: false }), 'No CUDA compiler: CUDA lessons run on what stands in for the graphics card.');
   assert.equal(compilerSaid({ language: 'CUDA', found: true }), 'A CUDA compiler is found: CUDA lessons can run on the graphics card.');
 });
 

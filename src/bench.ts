@@ -21,9 +21,9 @@ import { named, namesUsed } from './hall/named.ts';
 import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
-import type { Judged } from './steps.ts';
-import { allRight, carried, judgedOf, ownStart, stepAfter, waitingOf } from './steps.ts';
-import { markRight, RIGHT, rightIn } from './progress.ts';
+import type { Back, Judged } from './steps.ts';
+import { allRight, carried, judgedOf, ownStart, stepAfter, stepBefore, waitingOf } from './steps.ts';
+import { hintsOpened, isHints, markRight, noteHints, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
 import type { Came } from './program.ts';
 import { endingOf, prepared, readOutput } from './program.ts';
@@ -36,6 +36,17 @@ import type { Writing } from './writing.ts';
 import { lineOf, writingsIn } from './writing.ts';
 
 const WHERE = 'moonforge.where';
+/** Whether it is seen by itself, over the file that is worked on: a simulation, or an output that was kept. */
+const isAlone = (one: Component): boolean => one.kind === 'simulation' || one.kind === 'artifact';
+/** The file that was worked on as `WHERE` was last said; null where it says none. */
+function underIn(said: string | null): string | null {
+  try {
+    const { code } = JSON.parse(said ?? '') as { code?: unknown };
+    return typeof code === 'string' ? code : null;
+  } catch {
+    return null;
+  }
+}
 /** Said under a cell whose code was changed while its Check my answer ran: what it found is of other code, and is thrown away. */
 export const CHECK_CHANGED = 'The code was changed while it was checked. Check it again.';
 /** Said under a shader whose check ran while another cell was opened: the picture looked at may not be of its code, and is thrown away. */
@@ -55,6 +66,41 @@ export interface Wrote {
   written: boolean;
   text: string;
 }
+
+/** The lesson a part is, where it is one: the one lesson at its top, as Assembly's first lessons are, whose files stand beside it. */
+const wholeOf = (tree: Tree): Component | null => {
+  const top = tree.children(null).filter((one) => one.kind === 'lesson' && !isOwn(one));
+  return top.length === 1 ? top[0]! : null;
+};
+/** The folder something of a part is in, as it is read as a notebook. */
+function folderOf(tree: Tree, one: Component | null): Folder {
+  if (isOwn(one)) return { folder: null, lesson: one, files: [] };
+  const folder = one ? tree.get(one.in) : null;
+  const all = folder ? tree.children(folder.id) : one && one.in === null && wholeOf(tree) ? tree.children(null) : one ? [one] : [];
+  return { folder, lesson: all.find((each) => each.kind === 'lesson' && !isOwn(each)) ?? null, files: all.filter(isCode) };
+}
+/** The files that are cells of a lesson on its page, whether it is open or not. Of two lessons in one folder they are the first one's. */
+export const filesOf = (tree: Tree, lesson: Component): Folder['files'] => {
+  const folder = folderOf(tree, lesson);
+  return folder.lesson?.id === lesson.id ? folder.files : [];
+};
+/** Whether a file is a cell of a lesson, by the same rule; the files beside it in its folder are if it is. */
+export const isCell = (tree: Tree, file: Component): boolean => folderOf(tree, file).lesson !== null;
+/** The lab a file is itself, where it is one: a step's own, and not that of the lesson it stands in. */
+const labFor = (tree: Tree, file: string): Lab | null => {
+  const one = tree.get(file);
+  return one?.lab ? tree.labOf(one) : null;
+};
+/** Whether a step goes on from the one above, as its course says. */
+const goesOn = (tree: Tree, file: string): boolean => labFor(tree, file)?.on === true;
+/** The steps of a lesson, each a cell with a file of its own that a Check my answer judges, in their order. */
+function judgedIn(tree: Tree, { lesson, files }: Folder): Judged[] {
+  if (!lesson) return [];
+  const pieces = piecesOf(tree.words(lesson.id), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: tree.words(id) })));
+  return judgedOf(pieces, (file) => labFor(tree, file), tree.labOf(lesson));
+}
+/** What a step that goes on begins as: the learner's own code in the one above, as it is now, with its own after it. */
+const begunFrom = (tree: Tree, file: string, above: string): string => carried(tree.words(above), ownStart(labFor(tree, file)?.start ?? '', labFor(tree, above)?.answer));
 
 export class Bench {
   /** The project that is open: all that is shown is something of it. */
@@ -98,11 +144,46 @@ export class Bench {
   onWritten: (id: string, text: string) => void = () => {};
   /** A file run by the person (its ▶ or Ctrl+Enter): what it makes is drawn now, from the code as it is; done once it is drawn. */
   onRun: (id: string) => Promise<void> | void = () => {};
-  /** The shaders written since they were last drawn: their picture is the last one run until they are run again. */
+  /** The shaders written since they were last drawn: their picture is the last one run until they are drawn again. */
   readonly stale = new Set<string>();
+  /** The shader that was drawn last, and the text it was drawn from: its picture stands while a code that cannot be drawn is tried. */
+  private drawn: { id: string; code: string } | null = null;
+  /** The shader that is open was tried from this code, whoever had it tried. Where nothing could be drawn of it, the last picture stays. A
+   *  picture of this shader is old where its text is another than the one drawn, also where it was written since, or could not be drawn. */
+  tried(code: string, problems: readonly CodeProblem[]): void {
+    const id = this.shader?.id;
+    if (id === undefined) return;
+    const isDrawn = !problems.length && code.trim() !== '';
+    if (isDrawn) this.drawn = { id, code };
+    if (this.drawn?.id !== id) return;
+    const now = this.codeOf(id);
+    if (now === this.drawn.code && (isDrawn || now !== code)) this.stale.delete(id);
+    else this.stale.add(id);
+  }
+  /** A shader was written, and is not drawn by that: it is changed where its text is another than the one drawn. True where it is back to
+   *  that one, by Undo or by hand: its picture is of what is written again, and nothing is wrong in it. */
+  shaderWritten(id: string): boolean {
+    if (id !== this.shader?.id) return false;
+    const isBack = this.drawn?.id === id && this.drawn.code === this.codeOf(id);
+    if (isBack !== this.stale.has(id)) return false;
+    if (isBack) {
+      this.stale.delete(id);
+      this.shaderProblems = [];
+    } else this.stale.add(id);
+    this.tell();
+    return isBack;
+  }
   private unheard = () => {};
-  /** Whether the lesson that is open is among those done, which are kept for the whole app: said by whoever reads them (pageindex.ts). */
-  isDone: () => boolean = () => false;
+  private asksDone: () => boolean = () => false;
+  /** Whether the lesson that is open is among those done, which are kept for the whole app: said by whoever reads them (pageindex.ts). It
+   *  is said after a lesson is open, whose steps begin by it then. */
+  get isDone(): () => boolean {
+    return this.asksDone;
+  }
+  set isDone(asks: () => boolean) {
+    this.asksDone = asks;
+    this.beginSteps();
+  }
   /** Where a lesson stands that is not in the part that is open: said by whoever has all the parts (main.tsx). */
   lessonAt: LessonAt = () => null;
 
@@ -158,7 +239,11 @@ export class Bench {
     this.shaderProblems = [];
     // Before there was a tree, the lab that was open was kept, whose code has the same id.
     const was = this.tree.get(kept.read('moonforge.open') ?? kept.read('moonforge.lab'));
+    // What is seen by itself was opened over a file, which is open behind it still.
+    const under = was && isAlone(was) ? this.tree.get(underIn(kept.read(WHERE))) : null;
+    if (isCode(under)) this.code = this.shown[under.kind] = under;
     this.put(was && was.kind !== 'folder' ? was : (this.tree.listed().find(isCode) ?? null));
+    this.beginSteps();
     if (this.follows) this.goWhere(kept.read(WHERE));
     this.tell();
   }
@@ -170,9 +255,10 @@ export class Bench {
     }
     this.tell();
   }
-  /** Where in each run we are, for the other windows: said as the person goes there, and not as a run begins. */
+  /** Where in each run we are, for the other windows, and the file worked on, for the next time: said as the person goes there, and not as
+   *  a run begins. */
   private sayWhere(): void {
-    this.kept.write(WHERE, JSON.stringify({ assembly: [this.assembly?.id, this.at], recipe: [this.recipe?.id, this.kitchen.play.at], seen: this.seen }));
+    this.kept.write(WHERE, JSON.stringify({ assembly: [this.assembly?.id, this.at], recipe: [this.recipe?.id, this.kitchen.play.at], seen: this.seen, code: this.code?.id }));
   }
   private goWhere(said: string | null): void {
     try {
@@ -203,7 +289,7 @@ export class Bench {
     else if (key === 'moonforge.tree' || key === 'moonforge.taken') return this.tree.again();
     else if (key === WHERE) this.goWhere(value);
     else if (key === 'moonforge.open' && this.follows) this.put(this.tree.get(value));
-    else if (!key.startsWith('moonforge.draft.')) return;
+    else if (!key.startsWith('moonforge.draft.') && !isHints(key)) return;
     this.tell();
   }
 
@@ -211,11 +297,14 @@ export class Bench {
   private changed(): void {
     const still = (one: Component | null) => (one ? this.tree.get(one.id) : null);
     const had = this.assembly?.id;
+    const of = this.code?.id;
     for (const kind of CODES) this.shown[kind] = still(this.shown[kind]) ?? this.first(kind);
     this.code = still(this.code) ?? this.tree.get(CODES.map((kind) => this.shown[kind]?.id).find(Boolean) ?? null);
+    // An answer goes with its file: by what is right of one that was moved or deleted, the lesson open now would be marked done.
+    if (this.code?.id !== of) this.shows(null);
     this.simulation = still(this.simulation);
     if (!this.tree.get(this.chosen)) this.chosen = this.code?.id ?? null;
-    this.programs.look(this.source?.id ?? '');
+    this.programs.look(this.source?.id ?? '', this.source?.name);
     if (had !== this.assembly?.id) this.read();
     this.cook();
     this.tell();
@@ -242,7 +331,7 @@ export class Bench {
     this.code ??= this.assembly ?? this.shader ?? this.recipe ?? this.source;
     // A lesson that came since it was last taken is new until it is opened.
     if (!this.follows) this.tree.seen(this.tree.lessonOf(one) ?? this.tree.lessonOf(this.code));
-    this.programs.look(this.source?.id ?? '');
+    this.programs.look(this.source?.id ?? '', this.source?.name);
     if (had !== this.assembly?.id || !this.states.length) this.read();
     this.cook();
   }
@@ -275,25 +364,16 @@ export class Bench {
     return this.tree.listed().filter((one) => one.kind === 'lesson');
   }
   /** The folder of what is open, as it is read as a notebook. */
-  /** The lesson a part is, where it is one: the one lesson at its top, as Assembly's first lessons are, whose files stand beside it. */
-  private get whole(): Component | null {
-    const top = this.tree.children(null).filter((one) => one.kind === 'lesson' && !isOwn(one));
-    return top.length === 1 ? top[0]! : null;
-  }
   get folder(): Folder {
     const chosen = this.tree.get(this.chosen);
-    const one = chosen && (isCode(chosen) || chosen.kind === 'lesson') ? chosen : (this.code ?? this.lessons[0] ?? null);
-    if (isOwn(one)) return { folder: null, lesson: one, files: [] };
-    const folder = one ? this.tree.get(one.in) : null;
-    const all = folder ? this.tree.children(folder.id) : one && one.in === null && this.whole ? this.tree.children(null) : one ? [one] : [];
-    return { folder, lesson: all.find((each) => each.kind === 'lesson' && !isOwn(each)) ?? null, files: all.filter(isCode) };
+    return folderOf(this.tree, chosen && (isCode(chosen) || chosen.kind === 'lesson') ? chosen : (this.code ?? this.lessons[0] ?? null));
   }
   get lesson(): Component | null {
     const chosen = this.tree.get(this.chosen);
     if (chosen?.kind === 'lesson') return chosen;
     for (let at = this.code; at; at = this.tree.get(at.in)) {
       const one = this.tree.beside(at, ['lesson']);
-      if (one && (at.in !== null || one === this.whole)) return one;
+      if (one && (at.in !== null || one === wholeOf(this.tree))) return one;
     }
     return null;
   }
@@ -390,6 +470,8 @@ export class Bench {
     if (!one || one.kind === 'folder') return;
     this.kept.write('moonforge.open', id);
     this.put(one);
+    if (isAlone(one)) this.sayWhere();
+    this.beginSteps();
     this.tell();
   }
 
@@ -543,11 +625,13 @@ export class Bench {
     }
     const settled = this.tree.settle(lesson, take);
     wrote.push(...settled.wrote);
+    // What is not drawn from the bench, a shader's picture, is told, as of any text that was put in.
+    for (const [id] of wrote) this.onWritten(id, this.codeOf(id));
     this.answer = null;
     this.tell();
     return () => {
       settled.back();
-      for (const [id, was, made] of [...wrote].reverse()) if (this.tree.get(id)) this.takeBack(id, was, made);
+      for (const [id, was, made] of [...wrote].reverse()) if (this.tree.get(id) && this.takeBack(id, was, made).written) this.onWritten(id, this.codeOf(id));
       this.answer = null;
       if (this.assembly) this.read();
       if (this.recipe) this.cook();
@@ -604,6 +688,13 @@ export class Bench {
     const came = await this.runFile(source, checked);
     if (came && came.exit === 0) runs.note(source.id, { code });
     return came;
+  }
+  /** Stops the program that is open, or, where that does not run, whichever runs in the page. Why not, in a sentence, where none does: one
+   *  on the computer ends there by itself. */
+  stopProgram(): string | null {
+    const { source, programs } = this;
+    if ((source && programs.stop(source.id)) || programs.stop()) return null;
+    return source && programs.of(source.id).busy ? 'It runs on this computer, where it is stopped after ten seconds: only a program that runs in the page can be stopped before.' : 'No program is running.';
   }
   /** Runs a program's file, whichever is open, with what its lesson works on before it. */
   async runFile({ id, name }: { id: string; name: string }, checked = false): Promise<Came | null> {
@@ -696,34 +787,97 @@ export class Bench {
     if (!answer.right) return;
     markRight(this.kept, code.id);
     const next = stepAfter(this.judged, code.id);
-    if (!next || !this.goesOn(next.file) || this.kept.read(`moonforge.code.${next.file}`) !== null) return;
-    this.tree.write(next.file, carried(this.codeOf(code.id), ownStart(this.labFor(next.file)?.start ?? '', this.labFor(code.id)?.answer)));
+    if (next && goesOn(this.tree, next.file) && this.unwritten(next.file)) this.beginStep(next.file, code.id);
   }
-  private labFor(file: string): Lab | null {
-    const one = this.tree.get(file);
-    return one?.lab ? this.tree.labOf(one) : null;
+  /** Begins a step as the learner's own code in the one above, with its own after it. */
+  private beginStep(file: string, above: string): void {
+    this.tree.write(file, begunFrom(this.tree, file, above));
   }
-  /** Whether a step goes on from the one above, as its course says. */
-  private goesOn(file: string): boolean {
-    return this.labFor(file)?.on === true;
+  /**
+   * What a file of a part is put back to, whichever part is open: `tree` is that part's, and `done` says whether a lesson of it is done. A
+   * step that goes on from the one above is what it begins as, with the learner's code there as it is now. Where nothing there is theirs,
+   * and for any other file, it is what it came with. Null for a step that is folded and waits, which is left as it is.
+   */
+  backOf(id: string, tree: Tree, done: (lesson: Component) => boolean): Back | null {
+    const folder = folderOf(tree, tree.get(id));
+    const above = goesOn(tree, id) ? stepBefore(judgedIn(tree, folder), id)?.file : undefined;
+    const came = { text: tree.came(id), above: false };
+    if (above === undefined) return came;
+    if (!tree.right.has(above) && !done(folder.lesson!)) return null;
+    const theirs = tree.words(above);
+    return theirs.trim() && theirs !== tree.came(above) ? { text: begunFrom(tree, id, above), above: true } : came;
+  }
+  /** Whether nobody wrote in a file: nothing is kept of it, or only what it came with, as a lesson moved to another part has it. Whoever
+   *  changed it, also back to that or to nothing, left what was there before among its runs (`write`). */
+  private unwritten(file: string): boolean {
+    const text = this.kept.read(`moonforge.code.${file}`);
+    return text === null || (text === this.tree.came(file) && !this.runs.of(file).length);
+  }
+  /** Begins the steps of the lesson that is open that go on from the one above and that nobody wrote in, where that one was right before
+   *  they could be begun, as before the step came with an update. In a lesson that is done each begins where something of theirs is above. */
+  private beginSteps(): void {
+    if (this.follows) return;
+    const steps = this.judged;
+    const right = rightIn(this.kept.read(RIGHT));
+    const begun = steps.flatMap(({ file }) => {
+      const above = stepBefore(steps, file)?.file;
+      if (above === undefined || !goesOn(this.tree, file) || !this.unwritten(file)) return [];
+      if (!right.has(above) && (this.unwritten(above) || !this.isDone())) return [];
+      this.beginStep(file, above);
+      return [file];
+    });
+    if (!begun.length) return;
+    if (this.assembly && begun.includes(this.assembly.id)) this.read();
+    if (this.recipe && begun.includes(this.recipe.id)) this.cook();
+    this.tell();
   }
   /** The steps of the lesson that is open that go on from the step above and wait for it to be right: folded on the page, their code
    *  neither shown nor told to the agent. In a lesson that is done none waits, also where a step of it is not answered as it is now. */
   get waiting(): Set<string> {
     if (this.isDone()) return new Set();
-    return waitingOf(this.judged, (file) => this.goesOn(file), rightIn(this.kept.read(RIGHT)));
+    return waitingOf(this.judged, (file) => goesOn(this.tree, file), rightIn(this.kept.read(RIGHT)));
+  }
+
+  /** What the step above printed when it was last run, for a step that goes on from it: its lines are printed again by this one. Null for any
+   *  other file, and where the step above was not run. */
+  printedAbove(file: string): string | null {
+    const { tree } = this;
+    if (!goesOn(tree, file)) return null;
+    const above = stepBefore(judgedIn(tree, folderOf(tree, tree.get(file))), file)?.file;
+    return above === undefined ? null : (this.programs.of(above).read?.words ?? null);
   }
 
   /** The steps of the lesson that is open, each a cell with a file of its own that a Check my answer judges, in their order. */
   get judged(): Judged[] {
-    const { lesson, files } = this.folder;
-    if (!lesson) return [];
-    const pieces = piecesOf(this.codeOf(lesson.id), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: this.codeOf(id) })));
-    const own = (file: string) => {
-      const one = this.tree.get(file);
-      return one?.lab ? this.tree.labOf(one) : null;
+    return judgedIn(this.tree, this.folder);
+  }
+  /** The hints of a step that are open, in their order, and how many it has: the words of the others are given to nobody. None for a file
+   *  that no Check my answer judges, and for a step that is folded and waits for the one above. */
+  hintsOf(file: string): { open: string[]; of: number } {
+    const { tree } = this;
+    const folder = folderOf(tree, tree.get(file));
+    const lab = labFor(tree, file) ?? tree.labOf(folder.lesson);
+    if (!lab?.hints || !judgedIn(tree, folder).some((step) => step.file === file) || this.waiting.has(file)) return { open: [], of: 0 };
+    return { open: lab.hints.slice(0, hintsOpened(this.kept, file)).map((one) => this.inWords(one, folder.lesson)), of: lab.hints.length };
+  }
+  /** Opens the next hint of a step, and keeps it open; null where none is left. `back` closes it again, or says why it does not: where the one
+   *  after it was opened since, both stay. */
+  showHint(file: string): { n: number; of: number; words: string; back: () => string | null } | null {
+    const { open, of } = this.hintsOf(file);
+    if (open.length >= of) return null;
+    const { kept } = this;
+    const n = open.length + 1;
+    noteHints(kept, file, n);
+    this.tell();
+    const back = (): string | null => {
+      const now = hintsOpened(kept, file);
+      if (now > n) return 'The hint after it was opened since, so both stay open.';
+      if (now < n) return null;
+      noteHints(kept, file, n - 1);
+      this.tell();
+      return null;
     };
-    return judgedOf(pieces, own, this.tree.labOf(lesson));
+    return { n, of, words: this.hintsOf(file).open.at(-1)!, back };
   }
   /** Whether every step of the lesson that is open has been answered right, each at some time: then the lesson is done. */
   get lessonRight(): boolean {

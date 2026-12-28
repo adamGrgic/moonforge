@@ -3,7 +3,7 @@ project: paper1 | 1 · Information and the first networks
 
 # Shannon measures information
 ## Bits
-Sixteen papers, roughly by date. Before them you need Python, Neural networks, Language models, some Linear algebra and, for one lesson, CUDA.
+Twenty-two papers, roughly by date. Before them you need Python, Neural networks, Language models, some Linear algebra and, for one lesson, CUDA.
 
 **When and where:** 1948, Bell Telephone Laboratories. **Who:** Claude Shannon.
 
@@ -44,6 +44,7 @@ def chances(text):
 
 def entropy(p):
     """Bits a letter, on average: the sum of -p * log2(p) over the chances in p."""
+    # a letter with chance 0 adds nothing to the sum, and log2(0) is an error
     return 0.0
 
 
@@ -59,7 +60,7 @@ check('a sure thing tells nothing', lambda: abs(entropy({'a': 1.0})), 0.0)
 check('one in four, three in four', lambda: round(entropy({'a': 0.25, 'b': 0.75}), 4), 0.8113)
 check('27 alike', lambda: round(entropy(alike), 3), 4.755)
 check('a letter that never comes adds nothing', lambda: entropy({'a': 0.5, 'b': 0.5, 'c': 0.0}), 1.0)
-check('the shares of a text', lambda: chances('abba a'), {'a': 3 / 6, 'b': 2 / 6, ' ': 1 / 6})
+check('the shares of a text', lambda: {letter: share for letter, share in chances('abba a').items() if share}, {'a': 3 / 6, 'b': 2 / 6, ' ': 1 / 6})
 check('the sentence, below 27 alike', lambda: round(entropy(chances(TEXT)), 2), 4.03)
 ```
 ```done
@@ -118,7 +119,7 @@ check('counted from the sentence itself, it scores the entropy', lambda: bits(TE
 check('counted from more text, it scores more', lambda: bits(TEXT, chances(TEXT + ' ' + OTHER)) > entropy(chances(TEXT)))
 ```
 ```done
-The same sum scores a language model today, on tokens in place of letters: the fewer its bits, the less real text surprises it. What this shows: models scored on one sentence. They were counted from a sentence or two, and none of them is a model of English.
+The same sum scores a language model today, on tokens in place of letters: the fewer its bits, the less real text surprises it. What this shows: models scored on one sentence. All but the first were counted from a sentence or two, and none of them is a model of English.
 ```
 ```python answer
 import math
@@ -197,8 +198,14 @@ for name, data in [('AND', AND), ('OR', OR), ('XOR', XOR)]:
         print(f'@line wrong/{name}', at, missed)
 ```
 ```python tests
-check('one mistake, one move', lambda: learn([((1, 1), 1)], 1)[:2], ([1.0, 1.0], 1.0))
-check('a weight whose input was 0 stays', lambda: learn([((0, 1), 1)], 1)[:2], ([0.0, 1.0], 1.0))
+def moved(data):
+    w, b, wrong = learn(data, 1)
+    return list(w), b
+
+
+check('one mistake, one move', lambda: moved([((1, 1), 1)]), ([1.0, 1.0], 1.0))
+check('a weight whose input was 0 stays', lambda: moved([((0, 1), 1)]), ([0.0, 1.0], 1.0))
+check('it moves after each mistake, before the next example', lambda: moved([((1, 0), 1), ((1, 0), 1)]), ([1.0, 0.0], 1.0))
 check('it comes to say AND', lambda: [fires(*learn(AND)[:2], x) for x, _ in AND], [0, 0, 0, 1])
 check('and OR', lambda: [fires(*learn(OR)[:2], x) for x, _ in OR], [0, 1, 1, 1])
 check('once all are right, nothing moves', lambda: learn(AND)[2][-1], 0)
@@ -366,6 +373,7 @@ def learn(rounds, rate=0.5):
             h, out = forward(x)
             error += (out - want) ** 2 / 2
             last, middle = blame(x, want)
+            # a weight's blame is that of the neuron it feeds, times what came along the weight
             for j in range(N):
                 V[j] -= rate * last * h[j]
                 B[j] -= rate * middle[j]
@@ -383,14 +391,16 @@ for x, want in XOR:
     print(x, 'should be', want, 'and it says', round(forward(x)[1], 2))
 ```
 ```python tests
-check('it has learned XOR', lambda: [int(forward(x)[1] > 0.5) for x, _ in XOR], [0, 1, 1, 0])
-check('and closely', lambda: max(abs(forward(x)[1] - want) for x, want in XOR) < 0.1)
+learned = W, B, V, C
 W, B, V, C = [[0.5, -0.4], [0.3, 0.8], [-0.6, 0.1]], [0.1, -0.2, 0.05], [0.7, -0.5, 0.9], 0.2
 check('the blame at the end, on other weights', lambda: round(blame((1, 0), 1)[0], 6), -0.072186)
 check('the blame in the middle', lambda: [round(one, 6) for one in blame((1, 0), 1)[1]],
       [-0.011561, 0.009001, -0.015073])
 check('and for another corner', lambda: [round(one, 6) for one in blame((1, 1), 0)[1]],
       [0.025557, -0.015156, 0.031564])
+W, B, V, C = learned
+check('it has learned XOR', lambda: [int(forward(x)[1] > 0.5) for x, _ in XOR], [0, 1, 1, 0])
+check('and closely', lambda: max(abs(forward(x)[1] - want) for x, want in XOR) < 0.1)
 ```
 ```done
 Nobody told the middle neurons what to say. The same few lines, on far more layers, train the networks in the rest of this course. What this shows: a network that learned its own weights, in 4000 rounds. Its size, its first weights and the four examples were chosen here.
@@ -447,7 +457,7 @@ learn(4000)
 
 **The problem:** reading handwritten postal codes. A network with a weight for every dot of the picture has too many to learn, and a digit one dot aside looks new to it.
 
-**What changed:** one small **window** of weights slides over the picture, the same weights at every place: a **convolution**. A stroke is found wherever it lies, with a few weights. The map it makes is shrunk, and more windows look at that. All is learned by backpropagation.
+**What changed:** one small **window** of weights, or **kernel**, slides over the picture, the same weights at every place: a **convolution**. A stroke is found wherever it lies, with a few weights. The map it makes is shrunk, and more windows look at that. All is learned by backpropagation.
 
 ```diagram
 across
@@ -521,7 +531,7 @@ rows = [[r] * 5 for r in range(5)]
 check('and both together', lambda: shrink(convolve(rows, [[1, 1], [1, 1]])), [[4.0, 4.0], [12.0, 12.0]])
 ```
 ```done
-The same nine weights found the bar wherever it lay. By 1998 a network of such windows was reading the amounts written on cheques. What this shows: what one window does to a picture. Its weights were written by hand here, and nothing was learned.
+The same nine weights are laid at every place, so a bar is found wherever it lies. By 1998 a network of such windows was reading the amounts written on cheques. What this shows: what one window does to a picture. Its weights were written by hand here, and nothing was learned.
 ```
 ```python answer
 SEVEN = ['........',

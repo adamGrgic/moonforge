@@ -44,15 +44,16 @@ A few words, used the same way all through:
   its courses is a workspace, or in the one its files name with `in:` ([0014](decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)).
   Two packages that give one id two names are refused as they are packed. One that is taken away and put back has its workspace again.
 - **Progress is kept, for every lesson** (`src/progress.ts`). `moonforge.done` holds the lessons done, for the whole app, and one done
-  stays done. `moonforge.right` holds, with each part, the files whose answers were right. A file is taken out of it where an update
-  changed its code. A lesson is done once each of its cells with a check is right. What two windows change at once in either list is put
-  together, so neither loses what the other did.
+  stays done. `moonforge.right` holds, with each part, the files whose answers were right. A step after the first is
+  taken out of it where an update changed its code in more than its comments, and is put in `moonforge.again` beside it until it is right
+  again ([how that is told](languages.md#how-a-lesson-is-held-today)). A lesson is done once each of its cells with a check is right. What
+  two windows change at once in any of these lists is put together, so neither loses what the other did.
 - **A verdict belongs to what it checked** (`said` in `src/bench.ts`). Where the code, what the lesson works on or the check itself was changed
   meanwhile, it is thrown away, and the cell says which.
 - **A check runs inside the learner's own program.** `joined` (`src/program.ts`) puts the lesson's tests after the code. They print `@ok`
   and `@no`, and in a lesson of the factory `@result`, which the app reads in what was printed.
 - **The runner is sent `{ code, language, allow }`** and no files (`src/programs.ts`). The app's server hands those on to its Mythwright.
-  Python and JavaScript both go this way: nothing in the page runs them yet.
+  Python goes this way. JavaScript does not: it runs in the page, in a frame that reaches nothing (`src/runner/`).
 - **A lesson is one page.** Its title is at the top, then its cells. The column beside it follows the cell in focus, and shows what a
   program printed. A cell runs when it is pressed ([0035](decisions/0035-a-cell-runs-when-it-is-run-and-goes-on-from-those-above.md)).
   What a check says stands under its cell, with the way on: the next cell, or the next lesson. The page has no foot.
@@ -212,7 +213,8 @@ but its own version, no address and no code. Nothing in it is run.
 | `areas` | One for each role: `name`, `does`, `shape`, `tint`, a name for each of its `steps`, and what its role asks besides | Every role, and every step of it |
 
 - **An id** is lower case letters, digits and `-`, at most 24, unique in its list. **A name** is plain words in sentence case, with no
-  markup and no braces. **`does`** finishes "The Stamping press …", in at most 80 letters.
+  markup and no braces. **`does`** finishes "The Stamping press …", in at most 80 letters. The hall says it as a sentence of its own under
+  the name, "Presses steel into panels.", since no article fits every name.
 - **A step's name says what the step does, never a device.** A name such as "Camera judge" claims a camera the lesson does not have.
 - **A shape** is one of `press`, `cell`, `booth`, `belt`, `tank`, `drum`, `rack`, `desk`, `gate`, `bay`, `arm`, `room`, `cabinet`, `screen`, `track`.
 - **A tint** is one of the look's eight, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `violet`, `grey`, and never a colour value.
@@ -416,6 +418,8 @@ One value for each lesson, `moonforge.measured.<lesson>`, beside the part's code
 
 **With updates** ([0015](decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)): a new lesson adds one unlit step, and the
 machine goes on. A copy of a part starts unlit, as practice. A lesson moved to another part would be new there, so the package moves none.
+Since 2026-12-27 a lesson that the person moves is still done where they put it, but what its check measured stays in the part it left, and
+the hall lights only what stands in a part that ships it.
 
 ## 5. The hall, and the simulation it plays
 
@@ -439,6 +443,9 @@ project of the person's own is an area of plain benches at the end. The look is 
 
 - **A step of the model is one minute.** A shift is 480 of them, and stops by itself. Its parameters are `orders an hour` (10 to 120, 60 at
   first), `fault rate` (0 to 0.2, 0.1 at first) and `product`.
+- **A measure is called by the factory's own words** (`measureOf`): where an order is a job ticket, the hall says "job tickets waiting", "job tickets
+  misread" and "job tickets an hour". What was set by hand of the last goes on under another factory's word. The ids in `roles.json`, such as
+  `orders misread`, are the same for every factory, and the names below are those.
 - **Measures**: made, orders waiting, orders asked about, tokens read, cars called, held back; and those a step lights: orders misread, cars with a fault,
   faults that left, good ones held back. A measure of the contract is a number. One with no figure is left out of the model, and the hall
   says "Not counted yet" of it, with the step that will count it, or "Not known" where that step is built and there is nothing to know it by.
@@ -473,6 +480,8 @@ playback. It is counted apart. While the hall is hidden it is put off until the 
 - **What the two come to stands over the floor**, each at its end, whatever minute is played: what is made and what waits, always, and every other measure
   the change made another (`cameTo` in `src/hall/says.ts`). The shift on show is worked out to its end for it, once for each change and counted apart. The
   table under the floor has every measure, at the minute played.
+- **Under them one quiet line says which way is better** (`betterSaid`), for the factory, of the measures that stand there and in its own words: more made and
+  fewer waiting. More called is not better by itself. It never says that this shift is the better one, and is left out where there is no last shift.
 - **The first step built** is seen beside a shift of a hall with nothing built.
 - **A shift in which a step waits to be measured again is not kept as the last.** The last whole one stands beside it.
 - **A last shift of another factory is not shown**: its names are not here to say it by.
@@ -498,11 +507,32 @@ floor scrolls sideways in a box of its own, fading at the edge it is cut at, wit
 ([0007](decisions/0007-any-panel-has-a-window-of-its-own.md)). With reduced motion, marks jump and do not glide. Out of sight a shift that played is paused, and stays so until it is played again.
 
 **Continue** stands in the hall's head. It goes to the next lesson not done, in the order of the tree, and marks its step. A press on a
-machine shows its steps, each with its lesson, its result and what it does. A press on a step opens its lesson, done or not. In a window of the hall alone
-no lesson can be opened, and it says so. A press on a station, or on In or Out, says what is done there, and that no lesson builds it.
+machine shows its steps under the floor, each with its lesson, its result and what it does. A press on a step opens its lesson, done or not. In a window of the
+hall alone no lesson can be opened, and it says so.
+
+**What is pressed is said where it is pressed**, in a note beside its box and over the floor: its name and what it does. Of a station, or In or Out, it says that no
+lesson builds it. Of a machine of a lesson it has a button, "Show its steps", that brings them into sight.
+
+- **Where it goes is worked out apart from the drawing** (`noteBy` in `src/hall/note.ts`), from the box, the note's size and what is seen of the floor and of the
+  pane: under the box, else to its right, its left or over it. It never covers the box, and is whole where the pane has room for it. Where the floor has
+  too little, it lies over a little of what is round the floor.
+- **Nothing moves for it.** It has no place of its own in the page, and is outside the box the floor scrolls in, so the fade does not reach it. It follows its
+  box as the floor scrolls, and gives way where it would hide what the keyboard goes to.
+- **It comes only where a person presses a box.** From a lesson the machine is marked and its steps stand under the floor, with no note. A press on a marked
+  box that has no note opens it.
+- **It goes as the shift begins to play**, so that nothing lies over the cars, and the mark and the steps stay. One opened while the shift plays stays until it is
+  put away or the next play begins.
+- **It goes** too as the box is pressed again, which takes the mark away with it, and as another is pressed. Esc puts away the note first and then the mark, and
+  leaves the keyboard on the box.
+- **It is out of sight while its box is**, scrolled out at a side or up or down, and comes back with it. A box partly in sight keeps its note.
+- **It is read out once**, its name first. The steps under the floor are not read out with it. That a box is marked is its `aria-pressed`, and that its note is
+  open its `aria-expanded`.
+
+**Where the keyboard is, is a line** in the kit's `--mg-focus-ink`: round the floor, or round what is seen of one that is cut, and round each of its boxes. The kit's
+`--mg-focus-ring` is transparent in the looks that glow, so no sheet here uses it, and a test holds that.
 
 **Once every lesson there is is done**, the hall's head and the line under the last right answer say that this is all for now, that the other outlines come in
-a later version, and what can still be done. It goes when a new lesson ships.
+a later version, and what can still be done. It goes when a new lesson ships, and is not said while a step waits to be measured again.
 
 **Order 1, on the Order office, is told as what happened in the lesson**, from `first` in the result: "In your lesson, your reader read its colour as White". No
 mark in the hall is that order, since the shift draws every order's reading by chance.

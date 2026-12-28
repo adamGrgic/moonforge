@@ -81,7 +81,7 @@ check('one alone is not', lambda: [neuron(one, *MAJORITY) for one in ([1, 0, 0],
 check('none and all', lambda: [neuron([0, 0, 0], *MAJORITY), neuron([1, 1, 1], *MAJORITY)], [0, 1])
 ```
 ```done
-The bias is the threshold: how many have to agree before it says yes.
+The bias is the threshold with its sign turned: how many have to agree before it says yes.
 ```
 ```python answer
 def neuron(inputs, weights, bias):
@@ -188,9 +188,9 @@ def xor(a, b):
 
 # Why it has to bend
 ## A line of a line is a line
-Layers that only multiply and add can be rolled into one: a line of a line is a line. So between the layers there must be something that **bends**.
+Layers that only multiply and add can be rolled into one: a line of a line is a line. So between the layers there must be something that **bends**. The neuron of 0 or 1 jumps, and is flat on both sides: slope 0. The next part learns by slopes.
 
-The one used most is **ReLU**: what is below 0 becomes 0, and the rest stays. One bend, and it costs next to nothing.
+The plainest one in wide use is **ReLU**: what is below 0 becomes 0, and the rest stays. One bend.
 
 Play it: each step adds one bend, and the bends together follow a curve ever more closely.
 
@@ -241,7 +241,8 @@ simContract(
         for (let k = 1; k < state.bends; k += 1) c.fillRect(X(k / state.bends) - 3, Y(curve(k / state.bends)) - 3, 6, 6);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.bends - 1} bends: a straight piece between each two, joined where it bends.`, 24, view.height - 16);
+        c.fillText(`${state.bends - 1} bends: a straight piece between each two,`, 24, view.height - 30);
+        c.fillText('joined where it bends.', 24, view.height - 12);
       },
       says: (state) => `${state.bends - 1} bends follow the curve.`,
     },
@@ -250,7 +251,7 @@ simContract(
 );
 ```
 
-Add up a few, each bending elsewhere, and you can draw any curve you like. Here are three that make a tent: up from 1, down from 2, level again from 3.
+Add up a few, each bending elsewhere, and you can draw any curve. Here are three that make a tent: up from 1, down from 2, level again from 3.
 
 **In practice.** ReLU, or a smooth cousin of it, sits between the layers of most networks built today. It is chosen because it costs next to nothing and learns well.
 
@@ -386,7 +387,7 @@ How many numbers has a layer? One weight for every pair of input and neuron, and
 
 **In practice.** A model's size is given as this count of parameters, and every one of them has to be kept in memory. That is why the largest models need many graphics cards to hold them.
 
-> **Try it.** Write `layer(W, b, x)` and `size(sizes)`: how many parameters a network has whose layers are so large, such as `[784, 128, 10]`.
+> **Try it.** Write `layer(W, b, x)` and `size(sizes)`: how many parameters a network has whose sizes are given, the inputs first. `[784, 128, 10]` is 784 inputs, a layer of 128 neurons and a layer of 10.
 
 ```python start layer.py
 def layer(W, b, x):
@@ -419,7 +420,7 @@ def size(sizes):
 ```
 
 ## Skip the zeros
-Many weights of a trained network are 0, and a sum need not multiply by them. Count the work, and do less of it.
+Many weights of a trained network can be set to 0 with little harm, and a sum need not multiply by a 0. Count the work, and do less of it.
 
 > **Then.** Write `counted(W, b, x)`: the same answers as `layer`, and how many multiplications it took, skipping every weight that is 0.
 
@@ -542,12 +543,14 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const names = ['cat, 2.0', 'dog, 1.0', 'bird, 0.1'];
         const scores = [2.0, 1.0, 0.1].map((one) => one / state.t);
         const top = Math.max(...scores);
         const raised = scores.map((one) => Math.exp(one - top));
         const total = raised.reduce((a, b) => a + b, 0);
-        const floor = view.height - 60;
+        const floor = view.height - 60 - foot;
         const wide = (view.width - 48) / 3;
         c.font = '13px sans-serif';
         raised.forEach((one, at) => {
@@ -559,7 +562,8 @@ simContract(
           c.fillText(`${names[at]}: ${chance.toFixed(2)}`, 24 + at * wide + 16, floor + 20);
         });
         c.fillStyle = view.look.dim;
-        c.fillText(`Temperature ${state.t.toFixed(2)}: each score is divided by it before softmax.`, 24, view.height - 14);
+        const said = `Temperature ${state.t.toFixed(2)}: softmax\nof each score divided by it.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 24, view.height - 14 - foot + 17 * at));
       },
       says: (state) => `At a temperature of ${state.t.toFixed(2)}.`,
     },

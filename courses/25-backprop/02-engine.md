@@ -8,7 +8,7 @@ Last time `back` was called by hand, the last value first. Call it the other way
 
 So the rule is: **a value hands back only after every value made from it has.**
 
-The engine must find such an order by itself. It walks from the last value. At each value it first walks the values that one was made from, and only then puts it on a list. `backward` sets every grad on the list to 0, so that a second run starts afresh, and then reads the list from its end.
+The engine must find such an order by itself. It walks from the last value. At each value it first walks everything in that value's `made_from`, and only then puts the value itself on a list. `backward` sets every grad on the list to 0, so that a second run starts afresh, and then reads the list from its end.
 
 Play it, and watch the list grow.
 
@@ -60,8 +60,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone a long list goes in two lines, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const columns = state.terms * 2, wide = (view.width - 40) / Math.max(columns, 2);
-        const place = (one) => [20 + wide / 2 + one.x * wide, 30 + one.row * ((view.height - 110) / 3)];
+        const place = (one) => [20 + wide / 2 + one.x * wide, 30 + one.row * ((view.height - 110 - foot) / 3)];
         c.strokeStyle = view.look.line;
         for (const one of state.nodes) for (const each of one.from) {
           const [x1, y1] = place(one), [x2, y2] = place(state.nodes[each]);
@@ -76,8 +78,12 @@ simContract(
           c.fillText(one.name, x - c.measureText(one.name).width / 2, y + 4);
         });
         c.fillStyle = view.look.ink;
-        const names = state.list.map((one) => state.nodes[one].name).join('  ');
-        c.fillText(`The list: ${names || '(empty)'}`, 20, view.height - 34);
+        const lines = ['The list: '];
+        for (const name of state.list.length ? state.list.map((one) => state.nodes[one].name) : ['(empty)']) {
+          if (c.measureText(lines.at(-1) + name).width > view.width - 20) lines.push('');
+          lines[lines.length - 1] += `${name}  `;
+        }
+        lines.forEach((line, at) => c.fillText(line.trimEnd(), 20, view.height - 34 - foot + 17 * at));
         c.fillStyle = view.look.dim;
         c.fillText(`${state.waiting.length} waiting, ${state.list.length} of ${state.nodes.length} listed`, 20, view.height - 12);
       },
@@ -363,7 +369,7 @@ ORDER = ['a', 'b', 'total', 'c', 'f', 'product', 'e']
 
 A sum of a hundred thousand adds, one after the other, is no rare thing: a long text read one word at a time makes one. On it, `order` breaks.
 
-The way out is to keep the waiting values yourself, on a list of your own, a **stack**: what to walk into next, and how far into its `made_from` you have gone.
+The way out is to keep the waiting values on a list of your own, a **stack**: each value, and how far into its `made_from` you have gone. If the one on top has a value left to walk into, that goes on top of it. If not, it comes off, and goes on the list.
 
 > **Then.** Run it and see it break. Then write `order` again with no call to itself, so that the long chain is ordered too.
 
@@ -807,11 +813,17 @@ def _grad(at, n):
     return [made.data, one.grad]
 
 
+# The numbers that went in beside x itself. A 1 to begin from is no copy of it.
+def _beside_x(n):
+    one = Value(2)
+    return [each.data for each in order(power(one, n)) if not each.made_from and each is not one and each.data != 1]
+
+
 check('your guess', lambda: GUESS, 80.0)
 check('2 to the 5th, and the grad of x', lambda: _grad(2, 5), [32, 80])
 check('3 to the 3rd', lambda: _grad(3, 3), [27, 27])
 check('x to the 1st is x, and its grad is 1', lambda: _grad(7, 1), [7, 1])
-check('it is made of x alone, with no copies: three values in all for the 3rd power', lambda: len(order(power(Value(2), 3))), 3)
+check('it is made of x itself: no copy of its number goes in', lambda: _beside_x(3), [])
 ```
 ```done
 Four products, each handing `x` something, added up to 5 times 2 to the 4th. Nobody taught the engine the rule for powers: it came out of `+=`.
@@ -870,16 +882,118 @@ def power(x, n):
         made = made.mul(x)
     return made
 ```
+```python answer begun-from-a-one
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
+
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
+
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
+
+
+def order(last):
+    listed = []
+    seen = set()
+
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
+
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+GUESS = 80
+
+
+def power(x, n):
+    made = Value(1)
+    for _ in range(n):
+        made = made.mul(x)
+    return made
+```
+```python fails copies-of-x
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
+
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
+
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
+
+
+def order(last):
+    listed = []
+    seen = set()
+
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
+
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+GUESS = 80
+
+
+def power(x, n):
+    made = x
+    for _ in range(n - 1):
+        made = made.mul(Value(x.data))
+    return made
+```
 
 # A bend in the line
 ## A step that is not straight
 Add, and multiply by a fixed number, as often as you like: what comes out is still a straight line. Most things worth learning are not straight.
 
-The simplest thing that is not is a **bend**. Below 0 it gives 0. From 0 up it gives the number as it is. Its usual name is ReLU.
+The simplest thing that is not is a **bend**. Below 0 it gives 0. From 0 up it gives the number as it is. Its usual name is ReLU: your `relu` in Neural networks.
 
 ![The bend and its slope: 0 where the line lies flat, 1 where it rises, and a corner at 0](figures/bp2-bend.svg)
 
-Its slope needs no working out. Where the line lies flat, the slope is 0. Where it rises, the result moves as far as the number: the slope is 1. Right at 0 the line has a corner. This engine takes a slope of 1 there; others take 0.
+Where the line lies flat, its slope is 0. Where it rises, the result moves as far as the number: the slope is 1. Right at 0 the line has a corner. This engine takes a slope of 1 there; others take 0.
 
 A new step is only its number, what it was made from, and its slopes. Nothing else changes.
 
@@ -1093,7 +1207,7 @@ check('to the left', lambda: _number(LEFT), 0.0)
 check('both sides', lambda: BOTH, 0.5)
 ```
 ```done
-Three answers, and each is fair: at a corner there is no slope, and an engine has to choose one. It seldom matters, since a number is hardly ever exactly 0. When it is, as the last lab of part 3 shows, the choice decides whether anything learns.
+Three answers, and each is fair: at a corner there is no slope, and an engine has to choose one. It seldom matters, since a number is hardly ever exactly 0. When it is, as the last lesson of part 3 shows, the choice decides whether anything learns.
 ```
 ```python answer
 def bend(x):
@@ -1110,7 +1224,7 @@ BOTH = 0.5
 ## A curve of your own
 The bend is not the only step that is not straight. Another that networks use is `exp`: e, about 2.718, to the power of the number.
 
-It has an odd slope. Move `x` a little, and `exp(x)` moves as far as **itself**: at 0 the slope is 1, at 1 it is about 2.718. Its slope is its own result.
+It has an odd slope: its **own result**. At 1, `exp(x)` is about 2.718, and when `x` moves a little it moves about 2.718 times as far. At 0 it is 1, and it moves just as far as `x`.
 
 | x | exp(x) | Its slope, by trying |
 |---:|---:|---:|
@@ -1273,7 +1387,7 @@ def backward(last):
 
 # The whole engine by yourself
 ## All four, from nothing
-This time you write the engine whole: `bend`, `back`, `order` and `backward`. Only `add` and `mul` are given, and no comment says what goes where. All of it is in the three labs before this one. Handing grads back like this is **backpropagation**.
+This time you write the engine whole: `bend`, `back`, `order` and `backward`. Only `add` and `mul` are given, and no comment says what goes where. All of it is in the three lessons before this one. Handing grads back like this is **backpropagation**.
 
 `backward` starts every grad from 0, so that a second run gives the same. And `order` must tell values apart by which they are, not by the numbers they hold: in `2 * 3 + 1 * 6` two different values hold 6, and both must be on the list.
 
@@ -1288,7 +1402,7 @@ tx --> sum
 sum --> bend(bend):::2
 ```
 
-The picture is of `bend(x * x + -2 * x)`: `x` is used twice, and there is a bend. It draws the result, your engine's grad of `x`, and the grad found by trying.
+The picture is of `bend(x * x + -2 * x)`: `x` is used three times, with a bend. It draws the result, your engine's grad of `x`, and the grad found by trying.
 
 **In practice.** Libraries for deep learning do the same: each operation knows its slopes, and one call walks the record backwards. They work on whole tables of numbers at once rather than one number at a time, which is what makes them fast on a graphics card.
 
@@ -1324,7 +1438,7 @@ def backward(last):
     pass
 
 
-# bend(x * x + -2 * x): x is used twice, and there is a bend.
+# bend(x * x + -2 * x): x is used three times, and there is a bend.
 def bent(x):
     return x.mul(x).add(Value(-2).mul(x)).bend()
 
@@ -1380,6 +1494,16 @@ def _used_twice():
     return len(order(p.add(p).mul(p)))
 
 
+def _shared_after():
+    p = Value(3)
+    for last in [p.mul(p).add(p), p.add(p.mul(p))]:
+        listed = order(last)
+        if len(listed) != 3 or not all(
+                each in listed[:at] for at, one in enumerate(listed) for each in one.made_from):
+            return False
+    return True
+
+
 def _last_grad():
     out = Value(2).mul(Value(3))
     backward(out)
@@ -1424,6 +1548,7 @@ check('bend keeps the value it was made from, and leaves it as it was', _keeps)
 check('back hands on its grad times each slope, and adds it to what is there', _adds, [15, 6])
 check('order lists every value of (2 * -3 + 10) * 5 once, each after what it was made from', _in_order)
 check('order lists a value used in two places once', _used_twice, 3)
+check('in a * a + a and in a + a * a, order lists the product after a', _shared_after)
 check('order tells values apart by which they are: 2 * 3 + 1 * 6 has seven', lambda: len(order(Value(2).mul(Value(3)).add(Value(1).mul(Value(6))))), 7)
 check('backward gives the last value a grad of 1', _last_grad, 1)
 check('in 2 * 3 + 1 * 6 the grads of the four numbers are 3, 2, 6 and 1', _four_grads, [3, 2, 6, 1])
@@ -1433,7 +1558,7 @@ check('a grad left over from before does not count: backward starts each from 0'
 check('the grad of x in bend(x * x + -2 * x) is 4 at 3, 0 at 1 and -4 at -1', lambda: [_bent_grad(at) for at in [3, 1, -1]], [4, 0, -4])
 ```
 ```done
-That is the whole engine, and you wrote it with nothing to copy from. Every library that trains networks has these four things in it, under other names.
+That is the whole engine, and you wrote it with nothing to copy from. Libraries that train networks do these four jobs too, under other names.
 ```
 ```python answer
 class Value:
@@ -1488,7 +1613,7 @@ def backward(last):
         value.back()
 
 
-# bend(x * x + -2 * x): x is used twice, and there is a bend.
+# bend(x * x + -2 * x): x is used three times, and there is a bend.
 def bent(x):
     return x.mul(x).add(Value(-2).mul(x)).bend()
 
@@ -1507,6 +1632,52 @@ for i in range(12):
     print('@line engine/grad-by-trying', at, tried)
     if abs(at) % 1 == 0.25:
         print(f'x {at:g}  gives {out.data:g}  engine {x.grad:g}  tried {tried:g}')
+```
+```python fails a-plain-stack-turned-round
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
+
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
+
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
+
+    def bend(self):
+        below = self.data < 0
+        return Value(0 if below else self.data, [self], 'bend', [0 if below else 1])
+
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
+
+
+def order(last):
+    listed = []
+    seen = {last}
+    stack = [last]
+    while stack:
+        value = stack.pop()
+        listed.append(value)
+        for one in value.made_from:
+            if one not in seen:
+                seen.add(one)
+                stack.append(one)
+    return listed[::-1]
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
 ```
 
 ## Steps made of steps
@@ -1586,16 +1757,28 @@ def _grads(make, *at):
     return [out.data, *[one.grad for one in given]]
 
 
-def _made_by():
-    p, q = Value(1), Value(2)
-    return [p.neg().how, p.sub(q).how, p.square().how]
+# Whether a value was given, or has the slopes that add or mul gives it.
+def _by_add_or_mul(one):
+    if not one.made_from:
+        return True
+    if one.how not in ('+', '*') or len(one.made_from) != 2:
+        return False
+    p, q = one.made_from
+    return [*one.slopes] == ([1, 1] if one.how == '+' else [q.data, p.data])
 
 
-check('-(4) is -4', lambda: Value(4).neg().data, -4)
+# Those of the three that did not go through add and mul all the way.
+def _of_their_own():
+    p, q = Value(3), Value(7)
+    three = {'neg': p.neg(), 'sub': p.sub(q), 'square': p.square()}
+    return [name for name, out in three.items() if not out.made_from or not all(_by_add_or_mul(one) for one in order(out))]
+
+
+check('-(4) is -4, and its grad is -1', lambda: _grads(lambda p: p.neg(), 4), [-4, -1])
 check('6 - 2 is 4, and the grads are 1 and -1', lambda: _grads(lambda p, q: p.sub(q), 6, 2), [4, 1, -1])
 check('3 squared is 9, and its grad is 6', lambda: _grads(lambda p: p.square(), 3), [9, 6])
 check('(5 - 2) squared: the grads of a and b', lambda: _grads(lambda p, q: p.sub(q).square(), 5, 2)[1:], [6, -6])
-check('none of them has slopes of its own: each is made by add or mul', _made_by, ['*', '+', '*'])
+check('those with slopes of their own, and not made by add and mul: none', _of_their_own, [])
 ```
 ```done
 Three new steps and no new slope. Libraries for deep learning are built so: a few hundred steps with slopes of their own, and everything else made of them.
@@ -1620,6 +1803,112 @@ class Value:
 
     def sub(self, other):
         return self.add(other.neg())
+
+    def square(self):
+        return self.mul(self)
+
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
+
+
+def order(last):
+    listed = []
+    seen = set()
+
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
+
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+```
+```python answer other-ways-round
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
+
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
+
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
+
+    def neg(self):
+        return self.add(Value(-2).mul(self))
+
+    def sub(self, other):
+        return other.add(self.neg()).neg()
+
+    def square(self):
+        return self.mul(self)
+
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
+
+
+def order(last):
+    listed = []
+    seen = set()
+
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
+
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+```
+```python fails add-copied-with-slopes-of-its-own
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
+
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
+
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
+
+    def neg(self):
+        return self.mul(Value(-1))
+
+    def sub(self, other):
+        return Value(self.data - other.data, [self, other], '+', [1, -1])
 
     def square(self):
         return self.mul(self)

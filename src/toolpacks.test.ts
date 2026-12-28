@@ -15,7 +15,7 @@ test('with an NVIDIA driver and no compiler, CUDA is offered with what is downlo
   assert.equal(offered.press?.does, 'install');
   assert.equal(
     offered.says,
-    "CUDA's lessons run on the processor here, which stands in for the card. With NVIDIA's CUDA compiler they are built and run on your graphics card. It downloads 82.8 MB from NVIDIA: NVIDIA's CUDA compiler, nvcc, with its runtime and the headers a lesson is built with, version 13.3.1, kept in Moonforge's own folder. Nothing is downloaded until you press.",
+    "CUDA's lessons run in the page here, which stands in for the card. With NVIDIA's CUDA compiler they are built and run on your graphics card. It downloads 82.8 MB from NVIDIA: NVIDIA's CUDA compiler, nvcc, with its runtime and the headers a lesson is built with, version 13.3.1, kept in Moonforge's own folder. Nothing is downloaded until you press.",
   );
   assert.equal(offered.licence?.name, 'NVIDIA CUDA Toolkit End User License Agreement');
   assert.equal(offered.licence?.url, 'https://docs.nvidia.com/cuda/eula/index.html');
@@ -27,7 +27,7 @@ test('with an NVIDIA driver and no compiler, CUDA is offered with what is downlo
 
 test('with no NVIDIA driver the offer says so, and offers nothing to press', () => {
   const offered = offerOf(cuda({ state: 'unavailable', why: shipped.needs.missing }));
-  assert.equal(offered.says, "No NVIDIA driver is on this computer, so CUDA's lessons run on the processor, and there is nothing to install for them here.");
+  assert.equal(offered.says, "No NVIDIA driver is on this computer, so CUDA's lessons run in the page, which stands in for the card, and there is nothing to install for them here.");
   assert.equal(offered.press, null);
   assert.equal(offered.licence, null);
 });
@@ -61,7 +61,8 @@ test('nothing is asked of the server to install until the person accepted, and w
     return Promise.resolve(cuda({ state: now }) as T);
   };
   let accept = false;
-  const packs = new ToolPacks(call, () => Promise.resolve(accept));
+  const said: string[] = [];
+  const packs = new ToolPacks(call, ({ says }) => (said.push(says), Promise.resolve(accept)));
   let changed = 0;
   packs.changed = () => void changed++;
   await packs.load();
@@ -75,5 +76,6 @@ test('nothing is asked of the server to install until the person accepted, and w
   await packs.load();
   assert.equal(changed, 1, 'once it is installed, whether a lesson can be run on the card is asked again');
   assert.equal(await packs.remove('cuda'), true);
+  assert.match(said.at(-1)!, /^Its lessons run as they did before it was installed\. .* is freed/, 'true of a language that runs in the page, and of one that does not');
   assert.equal(changed, 2);
 });

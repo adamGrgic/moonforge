@@ -71,6 +71,7 @@ check('the long one loses a line', lambda: _hundredths(ANSWERS[1]), 67)
 check('the wrong and long one loses two', lambda: _hundredths(ANSWERS[2]), 33)
 check('a short answer that says nothing of scattering loses a line', lambda: _hundredths('Light bounces off the water.'), 67)
 check('it is scatter that is looked for, and no shorter piece of it: scans is not scatters', lambda: _hundredths('Light scans the sky.'), 67)
+check('the line asks for scatter: with no s after it, that will do', lambda: _hundredths('Air makes light scatter.'), 100)
 check('light is still looked for', lambda: _hundredths('The air scatters blue most.'), 67)
 check('a short one that says both has every line, whatever else it says', lambda: _hundredths('Light scatters over the sea.'), 100)
 check('30 words are not too many', lambda: _hundredths(_filled(30)), 100)
@@ -123,7 +124,7 @@ A judge can also be shown two answers and asked which is better. That is how two
 
 But a judge is a model, and models have habits. Shown two answers that are as good as each other, many pick the **first**. Many take the **longer** one for the better one. The stand-in here has both habits.
 
-A habit of place can be caught. Ask twice, the second time with the two changed round. An answer that wins in both places has won. Where the judge only picks whatever stands first, or second, nobody has won: that is a tie.
+A habit of place can be caught. Ask twice, the second time with the two changed round. An answer that wins in both places has won. Where the judge says the same word twice, `first` or `second`, it only picks a place, and nobody has won: that is a tie.
 
 **In practice.** Model judges are known to favour an answer for its place or length. Careful comparisons swap the order.
 
@@ -279,19 +280,19 @@ print('@bars fair', list(won.values()))
 
 # Check the judge against people
 ## Against people
-A judge is a model too, so it is tested as one. Have **people** grade some answers by hand. Let the judge grade the same ones, and compare.
+A judge is a model too, so it is tested as one. Have **people** grade some answers by hand, and the judge the same ones. Compare.
 
-The first number to look at is **agreement**: the share of answers that both called the same. It can fool you. Where most answers are good, a judge that says "good" to everything agrees most of the time.
+Look first at **agreement**: the share of answers that both called the same. It can fool you. Where most answers are good, a judge that says "good" to everything agrees most of the time.
 
 So ask what matters. Of the answers people called **bad**, how many did the judge catch? It is there to find those.
 
 The stand-in judge says "good" when an answer has the known fact in it, and also when it is long: its habit.
 
-**Decide, then run.** What share of the bad ones does it catch? Put it in `GUESS` first.
+**Decide, then run.** What share of the bad ones will your `caught` give? Put it in `GUESS` first.
 
 **In practice.** A judge that accepts every answer agrees with most people’s grades when almost every answer is good. Count separately how many of the bad answers it catches.
 
-> **Try it.** Write `caught(answers)`: of the answers people called bad, the share the judge called bad too.
+> **Try it.** Write `caught(answers)`: of the answers people called bad, the share the judge called bad too. There is always a bad one.
 
 ```python start people.py id=evals2-people-py
 # Decide before you run: of the answers people called bad, the share that the judge caught.
@@ -330,7 +331,8 @@ def caught(answers):
     return 1
 
 
-# How many answers people called one thing and the judge another.
+# For the grid below: how many answers people called one thing and the judge another.
+# It counts in ANSWERS alone, and in no other list.
 def count(people, judged):
     return sum(one['people'] == people and judge(one) == judged for one in ANSWERS)
 
@@ -408,7 +410,8 @@ def caught(answers):
     return sum(judge(one) == 'bad' for one in bad) / len(bad)
 
 
-# How many answers people called one thing and the judge another.
+# For the grid below: how many answers people called one thing and the judge another.
+# It counts in ANSWERS alone, and in no other list.
 def count(people, judged):
     return sum(one['people'] == people and judge(one) == judged for one in ANSWERS)
 
@@ -490,7 +493,8 @@ def caught(answers):
     return sum(judge(one) == 'bad' for one in bad) / len(bad)
 
 
-# How many answers people called one thing and the judge another.
+# For the grid below: how many answers people called one thing and the judge another.
+# It counts in ANSWERS alone, and in no other list.
 def count(people, judged):
     return sum(one['people'] == people and judge(one) == judged for one in ANSWERS)
 
@@ -532,7 +536,7 @@ A list **catches** an answer when the judge says no to any of its lines. Three l
 
 **In practice.** To improve a judge's checklist, try it on answers people have graded. Count good answers it refuses as well as bad ones it accepts.
 
-> **Try it.** Write `caught(lines, answers)`: of the answers people called bad, the share that the list `lines` catches.
+> **Try it.** Write `caught(lines, answers)`: of the answers people called bad, the share that the list `lines` catches. Here too there is always a bad one.
 
 ```python start catches.py id=evals2-catches-py
 # Twelve answers of a model to "Why is the sky blue?". People called each good or bad.

@@ -188,11 +188,11 @@ print(f'Mended: {len(mended(was, now))}, broken: {len(broken(was, now))}.')
 ## Luck or not
 A change **won** 9 questions: they were wrong, and are right. It **lost** 3 that were right. Is it better, or was that luck?
 
-Suppose it made no difference. Then each of those 12 questions fell one way or the other like a **coin**: heads for won. Toss 12 coins, and see whether heads come up 9 times or more: one **round**. Play 10,000 rounds, and count how often they do. If luck does it often, the lead proves nothing. Many call it real when luck does it under 1 time in 20, which is 0.05.
+Suppose it made no difference. Then these 9 + 3 questions (no others count) each fell one way or the other like a **coin**: heads for won. Toss 12 coins, and see whether heads come up 9 times or more: one **round**. Play 10,000 rounds, and count how often they do. If luck does it often, the lead proves nothing. Many call it real when luck does it under 1 time in 20, which is 0.05.
 
 `heads_in(n)` counts the heads in `n` tosses.
 
-**Decide, then run.** How often will luck give 9 to 3? Put it in `GUESS`.
+**Decide, then run.** How often will your `luck` give 9 to 3? Put it in `GUESS`.
 
 **In practice.** In a sign test, each question where the two versions differ counts as a win or a loss. The test asks how surprising the lead would be if either side were equally likely to win.
 
@@ -284,7 +284,7 @@ check('where none is, it never comes', lambda: _told(0.9, 3, 1), 0)
 check('luck(9, 3) plays 10,000 rounds of 12 tosses: the tosses it makes', lambda: (_told(0.1, 9, 3), _tosses)[1], 120000)
 ```
 ```done
-Three to one on 4 questions proves nothing, and on 16 luck does it less than 1 time in 20. The same lead means more the more questions it is counted on. Read the number rightly: it is how often luck alone gives such a lead. It is not the chance that the change is no better. And 1 time in 20 is not never. Try twenty changes that do nothing, and more often than not one of them passes. A prompt changed until these questions pass has learned these questions. So keep some questions aside, and look at them once.
+Three to one on 4 questions proves nothing, and on 16 luck does it less than 1 time in 20. The same lead means more the more questions it is counted on. Read the number rightly: it is how often luck alone gives such a lead. It is not the chance that the change is no better. And 1 time in 20 is not never. Try twenty changes that do nothing, and one of them may well pass. A prompt changed until these questions pass has learned these questions. So keep some questions aside, and look at them once.
 ```
 ```python answer
 GUESS = 0.07
@@ -326,7 +326,7 @@ for times in range(1, 7):
 
 The same lead of three to one, on more questions, worked out exactly: how often a coin alone would give it.
 
-| Questions | Won | Chance that luck does it |
+| Questions that changed | Won | Chance that luck does it |
 |---:|---:|---:|
 | 4 | 3 | 0.3125 |
 | 8 | 6 | 0.1445 |
@@ -447,13 +447,13 @@ print('@bars score', scores, *refused)
 
 # Yes, no or cannot tell
 ## Three answers
-The last lab begins with an empty `verdict`. What it needs, you have written in this part. Only `luck(won, lost)` is given, as you made it in the lab before.
+The last lab begins with an empty `verdict`. What it needs, you have written in this part. Only `luck(won, lost)` is given, as you made it in "Is the difference real?".
 
-A gate that refuses every fall of one question refuses chance. So this one has three answers:
+A fall of one question may be luck, and the last gate refuses it. So this one has three answers:
 
 - `'no'` where a question of `MUST` is wrong after the change.
-- Else count what the change won and what it lost. `'yes'` where luck alone gives a lead of won over lost less than 1 time in 20.
-- `'no'` where luck alone gives a lead of lost over won less than 1 time in 20.
+- Else count the questions won (wrong, now right) and lost (right, now wrong). `'yes'` where luck alone gives a lead of won over lost less than 1 time in 20.
+- Else `'no'` where luck alone gives a lead of lost over won less than 1 time in 20.
 - Else `'cannot tell'`: it takes more questions.
 
 Each call of `luck` begins from the same seed, so the same marks always get the same verdict.
@@ -560,35 +560,41 @@ check('one of MUST that was wrong before and is wrong after, the last of them to
 check('one of MUST that the change put right does not close it', lambda: verdict(_NONE, _ALL), 'yes')
 check('the places are read from MUST: with 9 added to it, a wrong answer there is a no', _with_nine, 'no')
 check('13 to 5, where the chance is hard by the line', lambda: _lead(13, 5), 'yes')
-check('the same marks get the same verdict every time: 13 to 5, eight times over', lambda: list({_lead(13, 5) for _ in range(8)}), ['yes'])
-check('and so the other way round: 5 to 13, eight times over', lambda: list({_lead(5, 13) for _ in range(8)}), ['no'])
+check('and the other way round: 5 to 13', lambda: _lead(5, 13), 'no')
 
 _its = chance
-_tosses = 0
 
 
-def _rounds(won, lost):
-    """Whether the tosses made for one verdict are 50,000 or so many times that. A chance that counts stands in for its own."""
-    global chance, _tosses
-    _tosses = 0
+def _tosses(won, lost):
+    """How many tosses are made for one verdict, and what they add up to. A chance that counts stands in for its own."""
+    global chance
+    made = [0, 0]
 
     def counted():
-        global _tosses
-        _tosses += 1
-        return _its()
+        one = _its()
+        made[0] += 1
+        made[1] += one
+        return one
 
     chance = counted
     try:
         _lead(won, lost)
     finally:
         chance = _its
-    return _tosses > 0 and _tosses % 50000 == 0
+    return made
+
+
+def _rounds(won, lost):
+    """Whether the tosses made for one verdict are 50,000 or so many times that."""
+    many, _ = _tosses(won, lost)
+    return many > 0 and many % 50000 == 0
 
 
 check('luck is asked as it is given, 10,000 rounds of 5 tosses each time: the tosses made for 5 to 0 are 50,000, or twice that', lambda: _rounds(5, 0))
+check('the same marks get the same tosses every time, as luck begins from the same seed: 5 to 0 twice, and 0 to 1 twice', lambda: all(_tosses(*one) == _tosses(*one) for one in [(5, 0), (0, 1)]))
 ```
 ```done
-A whole gate from an empty page. It let one change out and refused two. Of the politer prompt it could not tell: 3 to 2 on twenty questions is no news, and the honest answer to it is more questions. Three things to know of this gate. Its line is drawn for each way apart, 1 time in 20 for a yes and 1 time in 20 for a no, so of changes that do nothing about 1 in 10 still get a verdict. Its rounds only come near the chance. For 13 to 5 they say 0.048 from this seed and 0.051 from another, on either side of the line, which is why every call begins from the same seed. And that chance can be worked out exactly, with no coin at all: for 13 to 5 it is 12,616 in 262,144. A real gate does that.
+A whole gate from an empty page. It let one change out and refused two. Of the politer prompt it could not tell. Three wins against two losses are too few. Where `MUST` is satisfied, the gate tests each way apart. With exact chances, luck alone gives a yes or a no at most 1 time in 10 altogether. With only four questions changed it gives neither, even if all four go one way. The rounds only come near the chance. For 13 to 5 they give 0.048 from one seed and 0.051 from another, on either side of the line. That is why every call begins from the same seed. The chance can also be worked out exactly, with no coin at all. For 13 to 5 it is 12,616 in 262,144.
 ```
 ```python answer
 seed = 7

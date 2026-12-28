@@ -44,8 +44,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const most = Math.max(...state.work);
-        const tall = (view.height - 70) / 8;
+        const tall = (view.height - 70 - foot) / 8;
         c.font = '12px sans-serif';
         for (let g = 0; g < 8; g += 1) {
           const y = 12 + g * tall;
@@ -63,14 +65,15 @@ simContract(
             // A lane that is done while its group still works only waits.
             if (g === state.group && did >= need && state.done > 0) {
               c.fillStyle = view.look.ink;
-              c.fillText('waits', x + 4, y + tall / 2 + 4);
+              c.fillText('waits', w < 31 ? x : x + 4, y + tall / 2 + 4);
             }
           }
         }
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const now = state.group >= 8 ? 'All eight groups are done' : `Group ${state.group} at step ${state.done}`;
-        c.fillText(`${now}: ${state.steps} steps so far, and lanes waited ${state.busy ? Math.round((100 * state.idle) / state.busy) : 0}% of them.`, 12, view.height - 16);
+        const now = state.group >= 8 ? 'All eight done' : `Group ${state.group} at step ${state.done}`;
+        const said = `${now}: ${state.steps} steps,\nlanes waited ${state.busy ? Math.round((100 * state.idle) / state.busy) : 0}% of them.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 16 - foot + 17 * at));
       },
       says: (state) => `${state.steps} steps, lanes idle ${state.busy ? Math.round((100 * state.idle) / state.busy) : 0}% of the time.`,
     },
@@ -407,10 +410,12 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const n = state.queues.length;
         const wide = (view.width - 24) / n;
         const most = Math.ceil(state.threads / n);
-        const floor = view.height - 40;
+        const floor = view.height - 40 - foot;
         const scale = (floor - 20) / Math.max(most, 1);
         state.queues.forEach((one, at) => {
           c.fillStyle = view.look.faint;
@@ -420,7 +425,8 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.counted} of ${state.threads} adds done in ${state.steps} steps; each bar is a counter's queue.`, 12, view.height - 14);
+        const said = `${state.counted} of ${state.threads} adds done in ${state.steps} steps;\neach bar is a queue.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 14 - foot + 17 * at));
       },
       says: (state) => `${state.counted} of ${state.threads} adds done in ${state.steps} steps.`,
     },

@@ -6,27 +6,29 @@ import type { Bench } from './bench.ts';
 import { Pointed } from './panels.tsx';
 import type { Drawing, Frames, Steps } from './program.ts';
 import { languageOf } from './colours.ts';
-import { languageNamed, linesOf, stepsOf } from './program.ts';
+import { RUN_BUTTON, STOP_BUTTON } from './page.ts';
+import { languageNamed, linesOf, seenOf, stepsOf } from './program.ts';
 import type { Ran } from './programs.ts';
+import { went } from './programs.ts';
+import { OwnFirst, useHeld } from './ranview.tsx';
 import type { ToolPacks } from './toolpacks.ts';
 import { PackOffer } from './toolpackview.tsx';
 
-const time = (ms: number): string => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`);
-
-/** How the last run went, in a line. */
-export function went({ came, refused, busy }: Ran): string {
-  if (busy) return 'Running…';
-  if (refused) return refused;
-  if (!came) return 'Not run yet.';
-  if (came.stage === 'build') return 'It could not be built.';
-  if (came.stopped) return `Stopped after ${time(came.ms)}.`;
-  return `${came.exit === 0 ? 'Ran' : 'It broke'} in ${time(came.ms)}${came.built_ms ? `, after ${time(came.built_ms)} of building` : ''}${came.gpu ? `, on ${came.gpu}` : came.stood ? `, ${came.stood}` : ''}.`;
+/** Run, and while the program runs where it can be stopped, Stop in its place: the same button, so that the keyboard stays on it. */
+export function RunOrStop({ bench, id, onRun }: { bench: Bench; id: string; onRun: () => void }) {
+  const isStop = bench.programs.stops(id);
+  return (
+    <button type="button" class="mg-control mg-button" disabled={!isStop && bench.programs.of(id).busy} onClick={isStop ? () => void bench.programs.stop(id) : onRun}>
+      {isStop ? STOP_BUTTON : RUN_BUTTON}
+    </button>
+  );
 }
 const failed = ({ came, refused, busy }: Ran): boolean => !busy && (refused !== null || (came !== null && (came.exit !== 0 || came.stopped !== null || came.stage === 'build')));
 
 export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const { source, pointed, code, stepped } = bench;
+  const held = useHeld(source?.id ?? '', !!source && bench.programs.of(source.id).busy);
   if (!source) return <p class="mf-none">This part has no program. Add a file under Projects, from ⋯.</p>;
   const ran = bench.programs.of(source.id);
   const { name, colours } = languageNamed(source.name);
@@ -34,17 +36,15 @@ export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
     <div class="mf-code" data-mf-lang={languageOf(colours) ?? undefined}>
       <div class="mf-run">
         <div class="mf-go">
-          <button type="button" class="mg-control mg-button" disabled={ran.busy} onClick={() => app.run('program.run')}>
-            Run
-          </button>
-          <p class="mf-says" role="status" data-failed={failed(ran) ? '' : undefined}>
+          <RunOrStop bench={bench} id={source.id} onRun={() => app.run('program.run')} />
+          <p class="mf-says" role="status" {...held} data-failed={failed(ran) ? '' : undefined}>
             {went(ran)}
           </p>
           <span class="mf-lang">{name}</span>
         </div>
         <Pointed bench={bench} in="program" />
       </div>
-      <CodeView key={source.id} look="page" lang={colours} label={source.name} editable text={bench.codeOf(source.id)} onChange={(text) => bench.write(source.id, text)} marks={[...(pointed && code?.id === source.id ? [{ ...pointed, tone: 2 }] : []), ...(stepped ? [{ line: stepped.line, says: stepped.says || 'Done last' }] : [])]} />
+      <CodeView key={source.id} look="page" lang={colours} label={source.name} editable text={bench.codeOf(source.id)} onChange={(text) => bench.write(source.id, text)} problems={bench.programs.wrongIn(source.id, bench.codeOf(source.id))} marks={[...(pointed && code?.id === source.id ? [{ ...pointed, tone: 2 }] : []), ...(stepped ? [{ line: stepped.line, says: stepped.says || 'Done last' }] : [])]} />
     </div>
   );
 }
@@ -126,29 +126,51 @@ function Draw({ one, at }: { one: Drawing; at: number }) {
   );
 }
 
-/** What came of a run: the checks that failed, the pictures and the words. */
-export function Outcome({ app, bench, ran }: { app: MoonGlass; bench: Bench; ran: Ran }) {
+/** The most pictures, and the most checks, of one run that are drawn: a program that prints them without end would hold the page up. */
+const [MOST_DRAWN, MOST_CASES] = [60, 500];
+
+/** What was printed, or as much of its beginning as is drawn at once. */
+function Printed({ text, isWrong = false }: { text: string; isWrong?: boolean }) {
+  const { text: seen, of } = seenOf(text);
+  if (!seen) return null;
+  return (
+    <>
+      <pre class={isWrong ? 'mf-printed is-wrong' : 'mf-printed'}>{seen}</pre>
+      {of !== null && <p class="cp-note">These are the first {seen.length.toLocaleString('en')} letters, of {of.toLocaleString('en')}.</p>}
+    </>
+  );
+}
+
+/** What came of a run of a file: the checks that failed, the pictures and the words. */
+export function Outcome({ app, bench, file, ran }: { app: MoonGlass; bench: Bench; file: string; ran: Ran }) {
   const { came, read } = ran;
   if (!came || !read) return null;
   const steps = stepsOf(read.drawings);
+  const more = [[read.drawings.length - MOST_DRAWN, 'pictures'], [read.cases.length - MOST_CASES, 'checks']].flatMap(([n, what]) => (Number(n) > 0 ? [`${Number(n).toLocaleString('en')} more ${what}`] : []));
   return (
     <>
       {steps > 0 && <TransportBar model={bench.programs.play.transport} app={app} label="The steps" />}
-      {read.drawings.map((one) => (
+      {read.drawings.slice(0, MOST_DRAWN).map((one) => (
         <Draw key={`${one.kind} ${one.name}`} one={one} at={bench.programs.play.at} />
       ))}
       {read.cases.length > 0 && (
         <ul class="mf-cases">
-          {read.cases.map((one, at) => (
+          {read.cases.slice(0, MOST_CASES).map((one, at) => (
             <li key={at} data-ok={String(one.ok)}>
               {one.says}
             </li>
           ))}
         </ul>
       )}
-      {read.words && <pre class="mf-printed">{read.words}</pre>}
-      {came.errors.trim() && <pre class="mf-printed is-wrong">{came.errors.trim()}</pre>}
+      {more.length > 0 && <p class="cp-note">There are {more.join(' and ')}, which are not drawn.</p>}
+      <OwnFirst key={file} text={read.words} above={bench.printedAbove(file)} draw={(text) => <Printed text={text} />} />
+      <Printed text={came.errors.trim()} isWrong />
       {came.cut && <p class="cp-note">It printed more than is kept.</p>}
+      {came.notes?.map((one) => (
+        <p key={one} class="cp-note">
+          {one}
+        </p>
+      ))}
     </>
   );
 }
@@ -157,20 +179,21 @@ export function Outcome({ app, bench, ran }: { app: MoonGlass; bench: Bench; ran
 export function Output({ app, bench, packs, offer = true }: { app: MoonGlass; bench: Bench; packs?: ToolPacks | null; offer?: boolean }) {
   useHeard(bench.listen);
   const { source } = bench;
+  const held = useHeld(source?.id ?? '', !!source && bench.programs.of(source.id).busy);
   if (!source) return <p class="mf-none">This part has no program to run.</p>;
   const ran = bench.programs.of(source.id);
   const old = ran.came !== null && ran.code !== bench.codeOf(source.id);
   const nothing = ran.came?.exit === 0 && ran.read && !ran.read.words && !ran.read.drawings.length && !ran.read.cases.length;
   return (
     <div class="mf-see mf-output" aria-busy={ran.busy}>
-      <p class="mf-says" role="status" data-failed={failed(ran) ? '' : undefined}>
-        {went(ran)}
+      <p class="mf-says" role="status" {...held} data-failed={failed(ran) ? '' : undefined}>
+        {went(ran, true)}
         {old && !ran.busy && !ran.refused && ' The code was changed since.'}
-        {nothing && !ran.busy && ' It printed nothing.'}
+        {nothing && !ran.busy && !ran.refused && ' It printed nothing.'}
       </p>
       {/* On the page a pack is offered at the top of its cell, and Output holds only how it ran and what it printed. */}
       {packs && offer && <PackOffer packs={packs} language={languageNamed(source.name).id} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />}
-      <Outcome app={app} bench={bench} ran={ran} />
+      <Outcome app={app} bench={bench} file={source.id} ran={ran} />
     </div>
   );
 }

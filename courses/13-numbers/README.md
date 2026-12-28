@@ -1,7 +1,7 @@
 # Numbers on a machine: the outline
 
-Thirteen lessons and four labs in four parts, in the order they are done. Part 1 is written, in `01-whole.md`. Parts 2 to 4 are
-outlined here and not written yet.
+Thirteen lessons and four labs in four parts, in the order they are done. Parts 1 and 2 are written, in `01-whole.md` and
+`02-point.md`. Parts 3 and 4 are outlined here and not written yet.
 
 Why it matters for AI: a model's weights are numbers like these, and how each is stored decides how much memory a model takes and
 how far off its arithmetic is, from 32 bits down to 8.
@@ -23,15 +23,23 @@ Where a run should surprise, the lesson asks first: "Decide, then run."
 ## 2 · Numbers with a point
 
 1. **Sign, exponent, fraction.** The 32 bits of a floating-point number (fp32) are three fields. *To do:* write `decode(bits)`,
-   from the pattern to the number.
+   from the pattern to the number. *Then* the very small ones, whose exponent field is all 0s.
 2. **The gaps between numbers.** With each doubling the numbers lie twice as far apart, and 16 777 217 is not among them.
-   *To do:* write `gap(x)`, and find the first whole number fp32 cannot hold.
-3. **Rounding.** 0.1 is not among them either. The nearest is taken, and the small errors add up. *To do:* add 0.1 ten times, and
-   write `close(a, b)`, the right way to ask whether two such numbers are the same.
-4. **Infinity, and what is not a number.** What a sum past the largest gives, what 0 / 0 gives, and how one bad number spreads
-   through a whole batch. *To do:* find the one example that made the loss of a batch not a number.
+   *To do:* write `gap(x)`. *Then* find the first whole number fp32 cannot hold, add 1 to a pattern to reach the next number, and
+   write `bits_of(x)`, from a number that fp32 holds to its pattern.
+3. **Rounding.** 0.1 is not among them either. The nearest is taken, and the small errors add up. *To do:* add 0.1 ten times.
+   *Then* write `close(a, b)`, the right way to ask whether two such numbers are the same, and round a number that lies halfway.
+4. **Infinity, and what is not a number.** What a sum past the largest gives, what `inf - inf` gives, and how one bad number spreads
+   through a whole batch. *To do:* write `kind(bits)`, which tells the two from a number by their pattern. *Then* find the one
+   example that made the loss of a batch not a number, and the step at which it began.
 5. **On your own: the nearest number there is.** The lab of this part. *To do:* from nothing, write `nearest(x)`: the pattern of the
-   fp32 number nearest to `x`, how far off it is, and infinity where `x` is too large.
+   fp32 number nearest to `x`, how far off it is, and infinity where `x` is too large. *Then* how far off, as a share of `x`.
+
+What differs from the first outline: three things the lab needs have a step of their own before it, the next pattern and the way from
+a number to its bits in lesson 2, and the rule for halfway in lesson 3. The lab leaves out `-0.0`, `inf` and `nan`. Lesson 4 begins
+with the two patterns, and its batch comes after them. The checks hold tiny numbers to the last bit, inside a list, since `check` by
+itself takes a number that is off by less than a millionth. The lessons say which numbers have 32 bits and which have Python's own 64.
+Where the bits are to be worked out, in lesson 1, the last step of lesson 2 and the lab, `struct` is refused by a check.
 
 ## 3 · Fewer bits
 

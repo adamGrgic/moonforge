@@ -23,7 +23,7 @@ project: paper4 | 4 · Scale
 
 **In practice.** For a Transformer that uses all its weights on each token, a rough estimate of training work is six times the number of weights times the number of tokens, in floating-point operations. Long sequences can add appreciably to that work.
 
-> **Try it.** Write `fit(sizes, losses)`, a straight line through the logarithms. The seven losses here are made up.
+> **Try it.** Write `fit(sizes, losses)`, the line through the natural logarithms, `math.log`. The drawing uses `log10`.
 
 ```python start law.py
 import math
@@ -92,7 +92,7 @@ alpha, c = fit(SIZES, LOSSES)
 
 **In practice.** A few worked examples in the prompt are still a common way to steer a model without training it: look up **few-shot prompting**. The examples go before the question, written as the answer is wanted.
 
-> **Try it.** Write `answer(prompt)`: keep the skills that explain every example, and use the first that is left on the question. Where none is left, give `NOTHING`.
+> **Try it.** Write `answer(prompt)`: keep the skills that explain every example, and put the question to the first one left. Where none is left, give `NOTHING`.
 
 ```python start prompt.py
 # What this small stand-in can do already: five functions written by hand. Nothing here
@@ -274,7 +274,8 @@ check('sure and right costs little', lambda: round(loss([10.0, 0.0, 0.0], [1, 0,
 check('sure and wrong costs much', lambda: round(loss([10.0, 0.0, 0.0], [0, 0, 0], [1, 0, 0]), 4), 10.0)
 check('a difference of 1000 its way costs nothing', lambda: loss([1000.0, 0.0, 0.0], [1, 0, 0], [0, 0, 0]), 0.0)
 check('and 1000 against it costs 1000', lambda: loss([1000.0, 0.0, 0.0], [0, 0, 0], [1, 0, 0]), 1000.0)
-check('the slopes are what is felt', lambda: agree([0.5, -1.0, 0.2], [1, 0.5, 2], [0.2, 0.9, 1]))
+check('the slopes, where it likes the preferred one more by 1', lambda: [round(one, 4) for one in slopes([0.5, -1.0, 0.2], [1, 0.5, 2], [0.2, 0.9, 1])], [-0.2152, 0.1076, -0.2689])
+check('each slope is how fast the loss grows as its weight does', lambda: agree([0.5, -1.0, 0.2], [1, 0.5, 2], [0.2, 0.9, 1]))
 check('also where it is sure and wrong', lambda: agree([3.0, 3.0, 0.0], [0, 0, 1], [1, 1, 1]))
 check('the slopes at 1000 its way, and against it', lambda: [slopes([1000.0, 0.0, 0.0], [1, 0, 0], [0, 0, 0])[0], slopes([1000.0, 0.0, 0.0], [0, 0, 0], [1, 0, 0])[0]], [0.0, 1.0])
 check('a preferred answer with a mistake of fact in it pulls the weight for truth down', lambda: slopes([0.0, 0.0, 0.0], [1, 0, 1], [0, 1, 1]), [-0.5, 0.5, 0.0])
@@ -426,6 +427,27 @@ def most_in_hand(tile):
     return MOST[0]
 
 
+def added_in_turn(tile):
+    """Whether the row of every value was read before the key one tile further on was."""
+    read = []
+
+    class Row(list):
+        def __init__(self, row, name):
+            super().__init__(row)
+            self.name = name
+
+        def __iter__(self):
+            read.append(self.name)
+            return super().__iter__()
+
+        def __getitem__(self, at):
+            read.append(self.name)
+            return super().__getitem__(at)
+
+    in_tiles(Q[:1], [Row(row, ('key', i)) for i, row in enumerate(K)], [Row(row, ('value', i)) for i, row in enumerate(V)], tile)
+    return all(('value', i) in read[:read.index(('key', i + tile))] for i in range(N - tile))
+
+
 check('a row for every query, each as wide as a value', lambda: [len(row) for row in in_tiles(Q, K, V, 5)], [D] * N)
 check('by hand: two keys that fit alike, one at a time', lambda: in_tiles([[1.0]], [[2.0], [2.0]], [[0.0], [4.0]], 1), [[2.0]])
 check('a later tile with a higher score', lambda: [round(one, 6) for one in in_tiles([[1.0]], [[0.0], [math.log(3)]], [[1.0], [5.0]], 1)[0]], [4.0])
@@ -436,6 +458,7 @@ check('tiles of five, the last one short', lambda: same(5))
 check('one key at a time', lambda: same(1))
 check('never more than three scores in hand', lambda: most_in_hand(3), 3)
 check('nor more than five, nor more than one', lambda: [most_in_hand(5), most_in_hand(1)], [5, 1])
+check('each tile is added in before the next one is scored', lambda: added_in_turn(3) and added_in_turn(1))
 check('scores too large for e to the power of them', lambda: in_tiles([[1.0]], [[1000.0], [1000.0]], [[1.0], [3.0]], 1), [[2.0]])
 check('and a score that falls far below the top', lambda: in_tiles([[1.0]], [[1000.0], [-1000.0]], [[1.0], [3.0]], 1), [[1.0]])
 ```

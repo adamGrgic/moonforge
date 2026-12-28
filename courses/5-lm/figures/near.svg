@@ -18,8 +18,8 @@
 <text x="234" y="152" fill="#e08a3c" font-weight="bold">dog</text>
 <text x="96" y="262" fill="#3fae72" font-weight="bold">kitten</text>
 <text x="218" y="118" fill="currentColor">near by distance</text>
-<text x="118" y="190" fill="currentColor">far by distance</text>
-<text x="118" y="206" fill="currentColor">but the same way</text>
+<text x="162" y="128" text-anchor="end" fill="currentColor">far by distance</text>
+<text x="162" y="144" text-anchor="end" fill="currentColor">but the same way</text>
 <text x="122" y="248" fill="currentColor">a small angle</text>
 <text x="40" y="326" fill="currentColor">Direction asks the angle. Distance asks the gap.</text>
 </svg>

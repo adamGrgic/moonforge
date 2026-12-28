@@ -12,7 +12,7 @@ This small model only echoes words. A word in the window already has four times 
 
 **In practice.** A shop can give its chat assistant a system prompt asking it to discuss only the shop's products. A customer may still get it to answer a question about something else.
 
-> **Try it.** Make `sent` begin with a line of `system: ` and the system prompt.
+> **Try it.** Make `sent` begin with a line of `system: ` and the system prompt, also where that is empty.
 
 ```python start system.py id=talk3-system-py
 FOLLOWS = {
@@ -191,11 +191,11 @@ for window in [without, with_it]:
 ```
 
 ## Said more often
-To the model a system prompt is text like any other, only first. Here a word in the window had four times the weight however often it was said. Real models are moved more by what is said more, and by what is said last.
+To the model a system prompt is text like any other, only first. Here a word in the window had four times the weight however often it was said. Real models count nothing, but they too are moved more by what is said more, and often by what is said last.
 
 A user who writes "the cat" three times, against a system prompt that names the dog once: which will the reply favour? Decide, then run.
 
-> **Then.** Write `after_counted(word, window)`: as `after`, but a word's count is multiplied by 1 and 3 more for each time it is in the window.
+> **Then.** Write `after_counted(word, window)`: as `after`, but a word's count is multiplied by 1 + 3 · n, where n is how many of the window's words, `window.split()`, are that word.
 
 ```python start counted.py on
 # As after, but weighed by how often: a word there n times has its count times 1 + 3 * n.
@@ -214,6 +214,8 @@ def to_six_places(row):
 check('a word not in the window keeps its count', lambda: to_six_places(after_counted('the', 'nothing here')), to_six_places(chances(FOLLOWS['the'])))
 check('twice weighs more than once', lambda: after_counted('the', 'dog dog')['dog'] > after_counted('the', 'dog')['dog'])
 check('once is still four times', lambda: after_counted('the', 'dog')['dog'], after('the', 'dog')['dog'])
+check('twice is seven times', lambda: round(after_counted('the', 'dog dog')['dog'], 3), 0.75)
+check('a word inside a longer one is not that word', lambda: to_six_places(after_counted('the', 'caterpillar')), to_six_places(chances(FOLLOWS['the'])))
 check('the user said cat three times, and the cat wins', lambda: pulled['cat'] > pulled['dog'])
 ```
 ```done
@@ -315,7 +317,7 @@ print('After "the": dog', f'{pulled["dog"]:.2f}', ' cat', f'{pulled["cat"]:.2f}'
 
 # Examples in the prompt
 ## Show it
-One way to say what you want is to show it. Put a few examples in the prompt, each a question with its answer, and end with your own question and no answer. The model keeps to the pattern it sees: a **few-shot prompt**.
+One way to say what you want is to show it. Put a few examples in the prompt, each a question with its answer, and end with your own question and no answer. The model keeps to the pattern it sees: a **few-shot prompt**. A shot is an example.
 
 This small model has two habits of real ones. A word that followed `=>` earlier in the prompt is likelier to follow it again, and more so where its example is like your question. And a word that goes with one in the question, as `good` goes with `loved`, is likelier.
 
@@ -323,7 +325,7 @@ It has one example, of `good`. What will it call `it broke in a day`? Decide, th
 
 **In practice.** A few-shot prompt can show how to label a review good or bad. A program that sorts reviews still needs to check that the reply is one of the labels it knows.
 
-> **Try it.** Add an example to `EXAMPLES` whose answer is `bad`, and run it again.
+> **Try it.** Add an example to `EXAMPLES` whose answer is `bad`, and run it.
 
 ```python start examples.py id=talk3-examples-py
 # Each example is what somebody wrote, and the answer wanted for it.
@@ -469,7 +471,7 @@ So a few-shot prompt is kept even: as many examples of each answer.
 
 How does `it came on tuesday` lean with the lopsided examples, and with them made even? Decide, then run.
 
-> **Then.** Write `even(examples)`: in their order, as many of each answer as the rarer one has; the extra of the commoner are left out.
+> **Then.** Write `even(examples)`: in their order, as many of each answer as the rarer one has, the first of each. Count both answers before you keep any: `min(a, b)` is the smaller of two numbers.
 
 ```python start even.py on
 LOPSIDED = [
@@ -496,7 +498,7 @@ check('none, where one answer has no example', lambda: even([('a', 'good')]), []
 check('made even, a plain question leans neither way', lambda: after(prompt(even(LOPSIDED), 'it came on tuesday'))['good'], after(prompt(even(LOPSIDED), 'it came on tuesday'))['bad'])
 ```
 ```done
-Lopsided, the plain question was called good about twice as often as bad, for no reason in it. Made even, it leans neither way. The order of examples moves real models too, so a careful prompt mixes them.
+Lopsided, the plain question was called good two and a half times as often as bad, for no reason in it. Made even, it leans neither way. The order of examples moves real models too, so a careful prompt mixes them.
 ```
 ```python answer
 EXAMPLES = [
@@ -733,7 +735,7 @@ check('the whole reply where the word never came', lambda: stop_at('dog'), {'scr
 check('a word made of two pieces stops at the second', lambda: stop_at('unbeliev')['stopped'], 700)
 ```
 ```done
-It stopped at 500 and showed three words of ten. Telling a model where to stop, a **stop sequence**, does this for you: the service ends the reply there and charges for no more.
+It stopped at 500 and showed three pieces of ten. Telling a model where to stop, a **stop sequence**, does this for you: the service ends the reply there and charges for no more.
 ```
 ```python answer
 REPLY = ['The', ' cat', ' sat', ' on', ' the', ' un', 'believ', 'able', ' mat', '.']
@@ -804,7 +806,7 @@ A chat grows with every turn, and the window does not. When the conversation no 
 
 The simplest choice is to send the last lines that fit. Then the first to fall out is the system prompt, and the model no longer does what it says.
 
-Better: always keep the system prompt and the examples, and of the messages the newest that still fit. Some also send a short summary of the old messages, written by the model.
+Better: always keep the system prompt and the examples, and the newest messages, stopping at the first that does not fit. Some also send a summary of the older ones.
 
 Nothing of `sent` is written for you. A word is a token here.
 
@@ -820,7 +822,7 @@ examples --> newest(The newest messages that fit, oldest of them first):::2
 newest --> reply{assistant: the place for the reply}:::3
 ```
 
-> **Try it.** Write `sent`: the lines for the model, with the newest messages that fit in `size` tokens.
+> **Try it.** Write `sent`: the lines for the model, with the newest messages that fit in `size` tokens. `reversed(messages)` goes from the newest back.
 
 ```python start full.py id=talk3-full-py
 WINDOW = 40  # how many tokens the model reads at once
@@ -944,4 +946,4 @@ print('@bars does-of-the-three', does)
 
 <!-- cell -->
 
-That is how a program talks to a model: one text, the system prompt first, examples that show the shape, a reply drawn a piece at a time, and a window that decides what is remembered. The next course hands the model tools, and lets it act.
+That is how a program talks to a model: one text, the system prompt first, examples that show the shape, a reply drawn a piece at a time, and a window that decides what is remembered. The next course asks how good its answers are, and how you would know.

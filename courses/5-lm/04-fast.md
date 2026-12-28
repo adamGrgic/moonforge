@@ -3,7 +3,7 @@ project: lm4 | 4 · Running one fast
 
 # Will it fit?
 ## Bytes for each number
-A model has to lie in the memory of the graphics card. How much is that? The number of parameters times the bytes of each:
+A model has to lie in the memory of the graphics card. How much is that? The number of parameters times the bytes of each, and 8 bits are a **byte**:
 
 - 4 bytes: full precision,
 - 2 bytes: half, as most are trained,
@@ -33,6 +33,7 @@ for billions in (3, 8, 14, 70):
 check('7 at 16 bits', lambda: round(needs(7, 16), 2), 16.8)
 check('7 at 4 bits', lambda: round(needs(7, 4), 2), 4.2)
 check('on 12 GB', lambda: [fits(b, 12) for b in (3, 8, 14, 70)], [16, 8, 4, None])
+check('7 on 15 GB: at 16 bits only without the fifth, so 8', lambda: fits(7, 15), 8)
 ```
 ```done
 The first question in every talk about running models. Now you can answer it in your head.
@@ -45,6 +46,17 @@ def needs(billions, bits):
 def fits(billions, room):
     for bits in (16, 8, 4):
         if needs(billions, bits) <= room:
+            return bits
+    return None
+```
+```python fails fits-without-the-fifth
+def needs(billions, bits):
+    return billions * bits / 8 * 1.2
+
+
+def fits(billions, room):
+    for bits in (16, 8, 4):
+        if billions * bits / 8 <= room:
             return bits
     return None
 ```
@@ -80,6 +92,7 @@ check('the large one at 16 bits', lambda: cards(70, 16, 80), 3)
 check('squeezed, on small cards', lambda: cards(70, 4, 24), 2)
 check('a very large one', lambda: cards(405, 8, 80), 7)
 check('a part of a card is a whole card', lambda: cards(3, 16, 7), 2)
+check('12 GB on a card of 12: just full, and one is enough', lambda: cards(10, 8, 12), 1)
 ```
 ```done
 Three large cards, or two small ones once it is squeezed. Bits saved are cards saved, which is why squeezing is the first thing people try.
@@ -102,12 +115,20 @@ def fits(billions, room):
 def cards(billions, bits, room):
     return math.ceil(needs(billions, bits) / room)
 ```
+```python fails always-one-more
+def needs(billions, bits):
+    return billions * bits / 8 * 1.2
+
+
+def cards(billions, bits, room):
+    return int(needs(billions, bits) / room) + 1
+```
 
 # Squeeze the numbers
 ## Whole numbers and a scale
-A weight need not be exact. Find the largest in a row, and call it 127. Then every weight becomes a whole number from -127 to 127, and one `scale` for the row turns it back. Four bytes have become one.
+A weight need not be exact. Find the largest in a row, its sign left aside, and call it 127. Then every weight becomes a whole number from -127 to 127, and one `scale` for the row turns it back. Four bytes have become one.
 
-Each is off by at most half a step. And the row has only to be near enough for its **sum** to come out well.
+A **step**, from one whole number to the next, is one `scale`. Each weight is off by at most half a step. And the row has only to be near enough for its **sum** to come out well.
 
 One huge weight spoils it, since the steps get coarse for all the others. So it is done in small groups.
 
@@ -115,7 +136,7 @@ One huge weight spoils it, since the steps get coarse for all the others. So it 
 
 **In practice.** Open models are often shared already squeezed, at 8 or 4 bits, so that they fit on smaller cards. Working in small groups, each with its own scale, is how the common formats keep the error small.
 
-> **Try it.** Write `squeeze(row, bits)`, giving the whole numbers and the scale, and `back`. With 4 bits the largest is 7.
+> **Try it.** Write `squeeze(row, bits)`, giving the whole numbers and the scale; `back` is already written. With 4 bits the largest is 7. For a row of 0s, give a scale of 1.
 
 ```python start squeeze.py
 import random
@@ -141,6 +162,10 @@ for bits in range(2, 9):
 ```python tests
 check('three numbers', lambda: squeeze([1.27, -0.5, 0.0])[0], [127, -50, 0])
 check('in 4 bits', lambda: squeeze([7.0, -3.2, 1.4], 4), ([7, -3, 1], 1.0))
+def _turned(row, bits):
+    whole, scale = squeeze(row, bits)
+    return whole, round(scale, 6)
+check('the largest may be below 0, and each step is worth one scale', lambda: _turned([-1.4, 0.6], 4), ([-7, 3], 0.2))
 def worst(bits):
     whole, scale = squeeze(row, bits)
     return max(abs(a - b) for a, b in zip(row, back(whole, scale))) <= scale / 2 + 1e-9 and all(isinstance(one, int) for one in whole)
@@ -164,6 +189,42 @@ def squeeze(row, bits=8):
 
 def back(whole, scale):
     return [one * scale for one in whole]
+
+
+row = [random.gauss(0, 1) for _ in range(256)]
+```
+```python fails the-largest-as-it-stands
+import random
+
+random.seed(1)
+
+
+def squeeze(row, bits=8):
+    most = 2 ** (bits - 1) - 1
+    scale = max(row) / most or 1.0
+    return [round(one / scale) for one in row], scale
+
+
+def back(whole, scale):
+    return [one * scale for one in whole]
+
+
+row = [random.gauss(0, 1) for _ in range(256)]
+```
+```python fails the-scale-turned-over
+import random
+
+random.seed(1)
+
+
+def squeeze(row, bits=8):
+    most = 2 ** (bits - 1) - 1
+    scale = most / (max(abs(one) for one in row) or 1.0)
+    return [round(one * scale) for one in row], scale
+
+
+def back(whole, scale):
+    return [one / scale for one in whole]
 
 
 row = [random.gauss(0, 1) for _ in range(256)]
@@ -260,7 +321,7 @@ check('the row at 8 bits', lambda: round(sum_off(row, 8), 1), 16.3)
 check('far less than every one at its worst', lambda: sum_off(row, 4) < 64)
 ```
 ```done
-About 16, the root of 256: the errors go up and down and mostly cancel. That is why the sums of a squeezed model stay good, though no weight is exact.
+Far from 256, here about 16: the errors go up and down and mostly cancel, and what is left grows only with the root of their number. That is why the sums of a squeezed model stay good, though no weight is exact.
 ```
 ```python answer
 import random
@@ -331,7 +392,8 @@ simContract(
         c.font = '14px sans-serif';
         c.fillStyle = view.look.ink;
         const said = state.kept ? 'kept: only the new word is worked out' : 'not kept: every word is worked out again';
-        c.fillText(`${state.words} words written, ${state.worked} worked out (${said})`, 20, view.height - 20);
+        c.fillText(`${state.words} words written, ${state.worked} worked out`, 20, view.height - 30);
+        c.fillText(`(${said})`, 20, view.height - 12);
       },
       says: (state) => `${state.words} words written, ${state.worked} worked out.`,
     },
@@ -342,7 +404,7 @@ simContract(
 
 **In practice.** Chat models keep such a cache while they write. With long texts, or many people at once, it can take more memory than the model.
 
-> **Try it.** Write `steps(n, kept)`, how many words are worked through to write n, and `room(words, layers, width)` in MB at 2 bytes a number.
+> **Try it.** Write `steps(n, kept)`, how many words are worked through to write n: with nothing kept, 1 for the first, 2 for the second, and so on. Then `room(words, layers, width)` in MB, a million bytes each, at 2 bytes a number.
 
 ```python start kept.py
 def steps(n, kept):
@@ -380,6 +442,8 @@ def room(words, layers, width):
 Here is how writing looks without a cache. For each new word, every word so far is worked out again: its key and its value. Then the newest one reads them.
 
 `project` stands for that costly work, and counts each call. Writing 6 words, how many calls is that? Decide, then run.
+
+The text has `the` twice. In a real model a word's key and value depend on its place and on what came before it, so the second `the` is worked out too.
 
 > **Then.** Write `kept(words)`: the same as `again`, working out each word once, and keeping its key and value.
 
@@ -422,7 +486,7 @@ def counted(way, words):
     out = way(words)
     return out, len(WORK)
 check('the same as again', lambda: kept(WORDS), again(WORDS))
-check('each word once', lambda: counted(kept, WORDS)[1], 6)
+check('each word once, the second "the" too', lambda: counted(kept, WORDS)[1], 6)
 check('a longer text', lambda: counted(kept, WORDS * 5), (again(WORDS * 5), 30))
 check('nothing', lambda: counted(kept, []), ([], 0))
 ```
@@ -499,7 +563,7 @@ How many tokens a second can a card write? Two things may hold it up:
 - **Computing**: how many sums it can do.
 - **Carrying**: how fast numbers come from its memory.
 
-For one person at a time, each token needs the whole model carried once. A model of 8 GB on a card that carries 500 GB a second: **at most 62 tokens a second**, however many sums it could do.
+For one person at a time, each token needs the whole model carried once. A model of 8 GB on a card that carries 500 GB a second: **at most 62.5 tokens a second**, however many sums it could do.
 
 For many at once, the model is carried once for **all of them**, and a round gives each person one token. That is batching. Now the sums begin to count.
 
@@ -565,7 +629,7 @@ What the card of the first step writes, all people together:
 
 Now take a card that carries twice as fast, and computes no faster. Does the corner move to more people, or to fewer? Write what you think in `MOVES` first.
 
-> **Then.** Write `corner(model, carries, sums, does)`: how many people it takes before computing holds it up, and say in `MOVES` which way the faster card moves it.
+> **Then.** Write `corner(model, carries, sums, does)`: with how many people computing takes just as long as carrying, and say in `MOVES` which way the faster card moves it.
 
 ```python start corner.py on
 # 'more' or 'fewer': where the corner goes on a card that carries twice as fast.
@@ -614,9 +678,9 @@ MOVES = 'fewer'
 ## Speculative decoding
 Reading four words takes a large model hardly longer than one, since it is carried only once. But it writes one at a time.
 
-So let a **small** model guess four words ahead. The large one reads them all at once, and keeps those it would have written too, up to the first wrong one. That one it corrects. The text is just what the large one alone would have written. This is **speculative decoding**.
+So let a **small** model guess four words ahead. The large one reads them all at once, and keeps those it would have written too, up to the first wrong one. That one it corrects. Where it takes the likeliest word each time, the text is just what the large one alone would have written. This is **speculative decoding**.
 
-If each guess is right with chance p, a round gives `1 + p + p² + p³ + p⁴` words on the whole.
+If each guess is right with chance p, the first two are both right with chance p · p, or `p²`, and so on. A round gives `1 + p + p² + p³ + p⁴` words on the whole.
 
 ```sim
 // Guess ahead, then check: each step is one round. The small model guesses k words, the large one keeps them up to the first wrong one,
@@ -652,19 +716,22 @@ simContract(
       draw(c, state, view) {
         const size = Math.min(34, (view.width - 60) / 10);
         c.font = '13px sans-serif';
-        state.rounds.forEach((round, row) => {
-          const y = 16 + row * (size * 0.8);
+        // The last eight rounds, each as low as leaves the words under them free.
+        const high = Math.min(size * 0.8, (view.height - 78) / 8);
+        state.rounds.slice(-8).forEach((round, row) => {
+          const y = 12 + row * high;
           round.forEach((one, at) => {
             c.fillStyle = one === 'kept' ? view.look.tints.green : one === 'wrong' ? view.look.tints.red : view.look.accent;
             c.globalAlpha = one === 'wrong' ? 0.45 : 0.85;
-            c.fillRect(20 + at * size, y, size - 4, size * 0.8 - 4);
+            c.fillRect(20 + at * size, y, size - 4, high - 4);
           });
           c.globalAlpha = 1;
         });
         c.fillStyle = view.look.ink;
         const mean = state.count ? (state.total / state.count).toFixed(2) : '0';
-        c.fillText('green: a guess kept   red: the first wrong one, thrown away   bright: its own word', 20, view.height - 34);
-        c.fillText(`${state.count} rounds, ${mean} words a round`, 20, view.height - 14);
+        c.fillText('green: a guess kept   bright: its own word', 20, view.height - 48);
+        c.fillText('red: the first wrong one, thrown away', 20, view.height - 30);
+        c.fillText(`${state.count} rounds, ${mean} words a round`, 20, view.height - 12);
       },
       says: (state) => `${state.count} rounds.`,
     },
@@ -699,7 +766,7 @@ check('p = 0.5', lambda: gain(0.5, 4), 1.9375)
 check('always right', lambda: gain(1.0, 4), 5.0)
 ```
 ```done
-Faster, and not one word different. Such things are rare, and worth looking for.
+Faster, and where it takes the likeliest word each time, not one word different. Such things are rare, and worth looking for.
 ```
 ```python answer
 def accept(guessed, wanted):

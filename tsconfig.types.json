@@ -11,5 +11,5 @@
       "preact/*": ["../moonglass/node_modules/preact/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "runners/**/*.ts"]
 }

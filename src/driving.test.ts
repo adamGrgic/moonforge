@@ -7,6 +7,8 @@ import type { Outcome } from './ask/helper.ts';
 import { Bench, CHECK_CHANGED } from './bench.ts';
 import type { Simulated } from './driving.ts';
 import { drivesOn, simulationSaid } from './driving.ts';
+import type { Came } from './program.ts';
+import { STOPPED } from './program.ts';
 
 const bench = () => {
   const held = new Map<string, string>();
@@ -125,6 +127,22 @@ test('the cell in focus is run as Run and Ctrl+Enter run it, a program with its 
   assert.deepEqual(done, ['run', 'open output']);
 });
 
+test('a program that runs in the page is stopped as Stop does it; with none there it says so, and one on the computer ends by itself', async () => {
+  const { on, act } = driving();
+  assert.equal(act('stop'), 'No program is running.');
+  const until = (_: string, stop: AbortSignal) => new Promise<Came>((done) => stop.addEventListener('abort', () => done({ stage: 'run', output: 'so far', errors: '', exit: null, ms: 1, stopped: STOPPED })));
+  on.programs.here = { javascript: until };
+  on.programs.runner = { ready: () => Promise.resolve(true), ask: () => Promise.resolve(true), send: () => new Promise(() => {}) };
+  on.open(on.tree.add('program', 'round.js', null, { text: 'while (true) {}' }).id);
+  const going = on.runProgram();
+  assert.equal(act('stop'), undefined);
+  assert.deepEqual([(await going)?.stopped, (await going)?.output], [STOPPED, 'so far']);
+  on.open(on.tree.add('program', 'round.py', null, { text: 'while True: pass' }).id);
+  void on.runProgram();
+  await new Promise((done) => setImmediate(done));
+  assert.match(String(act('stop')), /^It runs on this computer, where it is stopped after ten seconds/);
+});
+
 test('a shader has no sliders to move: the agent changes how it draws by writing its code', () => {
   assert.ok(!driving().acts.some((one) => one.name === 'slide'));
 });
@@ -178,6 +196,14 @@ test('a page cannot be stepped back or given a seed, and one of the contract tha
   const refused = contracted([], ['step(state) changed the state it was given at step 0: it is to make a new one.']);
   assert.match(String(driving(refused).act('sim', { do: 'play' })), /^It does not play: step\(state\) changed the state/);
   assert.match(simulationSaid(refused), /It does not keep to the contract, and does not play: step\(state\) changed .* Write it again to the contract, and attach it again\./);
+});
+
+test('the agent is told which simulation it is that plays, and where it is not in sight', () => {
+  const now = { name: 'Bouncing ball', id: 'x1' };
+  assert.match(simulationSaid(simulation([]), { ...now, seen: true }), /^## The simulation that plays: Bouncing ball \(id x1\)\n/);
+  assert.match(simulationSaid(contracted([]), { ...now, seen: false }), /^## The simulation that plays, which they do not see now: Bouncing ball \(id x1\)\n/);
+  assert.match(simulationSaid(contracted([], ['No.']), { ...now, seen: true }), /^## The simulation that is open: Bouncing ball \(id x1\)\n/);
+  assert.equal(simulationSaid(null, { ...now, seen: true }), '', 'nothing of it plays yet, and what is in front names it');
 });
 
 test('with no simulation open, the agent is told so', () => {

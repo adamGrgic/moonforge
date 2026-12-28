@@ -8,7 +8,7 @@ It has an abstract, a table and three lines of appendix, all in the program. Thi
 
 Read it as you have learned to: the claim first, then what it was measured beside, then how many runs and how many tasks are behind it. Write what you need above your notes, as in any lesson before.
 
-> **Try it.** Fill in your notes: `honest`, the gap for Harbor you would write down, over every task it was tried on and beside the best of the others; and `holds`, the sentence, 2 or 3, that the figures support.
+> **Try it.** Fill in your notes: `honest`, one number: the mean gap for Harbor, over every task it was tried on and beside the best of the others; and `holds`, the sentence, 2 or 3, that the figures support.
 
 ```python start second.py id=reading4-second-py
 # A second made-up paper. No real paper is quoted, and every number is made up.
@@ -51,15 +51,16 @@ for method, scores in TABLE.items():
 print()
 
 # Your notes on the paper. Write what you need above them.
-honest = 0  # the gap for Harbor, over every task tried, beside the best of the others
+honest = 0  # the mean gap for Harbor, over every task tried, beside the best of the others
 holds = 0  # the sentence, 2 or 3, that the figures support
 
 print('My gap for Harbor:', honest)
 print('The figures support sentence', holds)
 ```
 ```python tests
-check('the gap: wanted as a number, so with no quotes round it' if isinstance(honest, str) else 'the gap over every task tried, beside the best of the others', lambda: isinstance(honest, (int, float)) and abs(honest - -0.1) < 0.005)
-check('the sentence the figures support', lambda: holds == 3)
+# -0.1 is with the gap on Engines as the appendix gives it, and -0.128 with that of the means of the five runs there.
+check('the gap: wanted as a number, so with no quotes round it' if isinstance(honest, str) else 'the mean gap over every task tried, beside the best of the others, and below 0 where Harbor is behind', lambda: isinstance(honest, (int, float)) and -0.145 < honest < -0.095)
+check('the sentence: wanted as a number, so with no quotes round it' if isinstance(holds, str) else 'the sentence the figures support', lambda: holds == 3)
 ```
 ```done
 Over the five tasks it was tried on, Harbor is 0.1 behind the best of the others. The 5.8 was the gap beside Basic, the weakest row: beside the best of the others it is 3.1 at most. On Engines Harbor is ahead in all 25 pairs of runs, so that sentence holds.
@@ -114,6 +115,26 @@ holds = 3
 
 print('My gap for Harbor:', honest)
 print('The figures support sentence', holds)
+```
+```python answer by-the-means-of-the-runs
+TRIED = {'Rain': 0.3, 'Engines': 3.1, 'Voices': 0.4, 'Waves': -2.4, 'Bells': -1.9}
+RUNS = {
+    'Moss': [73.1, 72.8, 73.5, 72.6, 73.0],
+    'Harbor': [76.2, 75.4, 75.9, 76.6, 75.7],
+}
+
+
+def mean(numbers):
+    return sum(numbers) / len(numbers)
+
+
+TRIED['Engines'] = mean(RUNS['Harbor']) - mean(RUNS['Moss'])
+honest = mean(list(TRIED.values()))
+holds = 3
+```
+```python fails the-sum-of-the-gaps
+honest = 0.3 + 3.1 + 0.4 - 2.4 - 1.9
+holds = 3
 ```
 
 ## What to ask of a paper

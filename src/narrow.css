@@ -113,6 +113,10 @@
   overflow: auto;
   padding: 8px 12px 16px;
 }
+/* The least a lesson takes beside its output (app.css) is for a page of two: here it is as narrow as the screen. */
+:root[data-mf-narrow] .pg-main {
+  min-width: 0;
+}
 :root[data-mf-narrow] .pg-main > .nb {
   width: 100%;
   padding: 8px 14px 40px;
@@ -165,7 +169,8 @@
   display: flex;
   height: var(--mf-foot);
   padding-bottom: env(safe-area-inset-bottom, 0);
-  background: var(--mg-panel-solid);
+  /* Wholly opaque, it has the sky left out at the window's top (as in app.css, `clip-path`): this can go from moonglass 0.412.0 on. */
+  background: color-mix(in srgb, var(--mg-panel-solid) 98%, transparent);
   border-top: 1px solid var(--mg-line);
 }
 .mf-foot-button {

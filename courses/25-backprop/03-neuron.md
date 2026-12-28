@@ -4,7 +4,7 @@ joins: nn | Neural networks
 
 # A neuron made of values
 ## Weights, a bias and a bend
-A **neuron** is a small sum with numbers of its own. It takes some numbers in, its **inputs**. It multiplies each by a **weight**, adds the products up, adds one more number, its **bias**, and bends what comes out. With two inputs: `bend(w1 * x1 + w2 * x2 + b)`.
+A **neuron** is a small sum with numbers of its own. It takes numbers in, its **inputs**, multiplies each by a **weight**, adds up the products and one more number, its **bias**, and bends what comes out. With two inputs: `bend(w1 * x1 + w2 * x2 + b)`. The first neurons of Neural networks said 1 or 0. This one says 0 or the sum.
 
 ```diagram
 across
@@ -15,7 +15,7 @@ b[Bias b]:::4 --> sum
 sum --> out(bend):::2
 ```
 
-A weight says how much its input counts. The bias moves the whole sum up or down. Learning will change these numbers, and nothing else.
+A weight says how much its input counts. The bias moves the sum up or down. Learning will change these numbers alone.
 
 Made of values, a neuron remembers how its answer came about. Call `backward` on the answer, and every weight has a grad: how many times as far the answer moves as that weight, for a small move.
 
@@ -216,7 +216,7 @@ x2 --> n3
 
 Nothing new is needed for it: a layer is only the neurons, one after the other, and their answers in a list.
 
-> **Then.** Write `layer(neurons, inputs)`, which gives what each neuron of the list says. Which of the three is silent here, and why?
+> **Then.** Write `layer(neurons, inputs)`, which gives what each neuron of the list says. Which of the three is silent here, giving 0, and why?
 
 ```python start layer.py
 # The engine, as parts 1 and 2 made it.
@@ -490,9 +490,9 @@ GUESS = [1.5, -0.5]
 ## One number for how wrong
 To learn, a neuron needs one number that says how wrong it is: its **loss**. At 0 it is exactly right.
 
-An **example** is an input and the answer wanted for it. For one example, take what the neuron gave, take away what was wanted, and multiply that difference by itself. So a miss is never below 0, and a big one counts for far more. For many examples, add the losses up.
+An **example** is an input and the answer wanted for it. For one example, take what the neuron gave, take away what was wanted, and multiply that difference by itself. That is the **miss**: never below 0, and far more for a big difference. For many examples, add the misses up.
 
-| Miss | Loss |
+| Difference | Miss |
 |---:|---:|
 | -3 | 9 |
 | -2 | 4 |
@@ -506,7 +506,7 @@ The loss is made of values too, the last of them. After `backward(loss)`, a weig
 
 Where the loss is lowest the grad is 0. Is it 0 anywhere else? Decide, then run.
 
-**In practice.** Squaring the miss is the usual loss for predicting a number, such as a price. Models that choose among answers, such as the next word, use another loss, called cross-entropy, but are trained the same way.
+**In practice.** Squaring the difference is the usual loss for predicting a number, such as a price. Models that choose among answers, such as the next word, use another loss, called cross-entropy, but are trained the same way.
 
 > **Try it.** Write `miss`, and look along the picture for every grad of 0.
 
@@ -983,7 +983,7 @@ print('you said', GUESS)
 check('the grad over six', lambda: GUESS, -56.0)
 ```
 ```done
-Twice the examples, twice the loss and twice the grad, though the neuron is no more wrong. A rate chosen for three examples would step twice as far over six. That is why the next labs take the mean.
+Twice the examples, twice the loss and twice the grad, though the neuron is no more wrong. A rate chosen for three examples would step twice as far over six. That is why the lesson after the next takes the mean.
 ```
 ```python answer
 GUESS = -56
@@ -1392,7 +1392,7 @@ check('a rate of 0.07', lambda: FATES.get(0.07), 'swings')
 check('a rate of 0.08', lambda: FATES.get(0.08), 'stuck')
 ```
 ```done
-At 0.08 the first step jumps to 3.86, and the next one far below 0. There every sum is below 0, the bend hands back nothing, and it is stuck for good. Too large a rate does not only swing: with a bend, it can kill.
+At 0.08 the first step jumps to 3.86, and the next one to -0.31, below 0. There every sum is below 0, the bend hands back nothing, and it is stuck for good. Too large a rate does not only swing: with a bend, it can kill.
 ```
 ```python answer
 FATES = {0.002: 'creeps', 0.03: 'settles', 0.07: 'swings', 0.08: 'stuck'}
@@ -1712,7 +1712,7 @@ print('the points were made with a weight of 1.5 and a bias of 0.75')
 ## A shape one bend cannot make
 Now the points lie on a V: they go down to 0, and up again. One neuron has one bend, and can follow only one arm of it.
 
-Which will it choose? The left arm, the right arm, or something else? Its weight and bias start at 0.2 each, and it trains as before.
+Which will it choose? The left arm, the right arm, or something else? Its weight and bias start at 0.2 each, and it trains as before, but for 2000 rounds.
 
 > **Then.** Before you run it, write in `ENDS` what you think the neuron's line ends as: `'the left arm'`, `'the right arm'` or `'a flat line'`.
 
@@ -1832,7 +1832,7 @@ Two neurons can. One bends upward to the right, the other upward to the left, an
 
 The engine does not care that there are two. It goes backward from the one loss, and every number of both neurons gets its grad.
 
-> **Then.** Write `model(numbers, x)`, the two neurons added, and `loss_of`, the mean of their misses. Then train all four numbers on the V.
+> **Then.** Write `model(numbers, x)`, the two neurons added, and `loss_of`, the mean of its misses. The loop that then trains all four numbers on the V is written.
 
 ```python start two.py
 # The engine, as parts 1 and 2 made it.
@@ -2051,9 +2051,9 @@ The eight flats of Machine learning are back: a size and a price each. There the
 | 0.95 | 3.10 |
 | 1.10 | 3.55 |
 
-The engine is given. The rest does nothing yet, and no comment says how: `neuron`, `miss`, `loss_of`, `step` and `train`. All of it is in the four labs before this one.
+The engine is given. The rest does nothing yet, and no comment says how: `neuron`, `miss`, `loss_of`, `step` and `train`. All of it is in the four lessons before this one.
 
-`loss_of` gives the mean of the misses, as in the last lab. `train` gives back the loss of every round.
+`loss_of` gives the mean of the misses, as in the last lesson. `train` gives back the loss of every round, as it was before that round's step.
 
 It runs 1000 rounds at a rate of 0.3, from a weight and a bias of 0, as Machine learning did. That found `price = 2.976 · size + 0.268`.
 
@@ -2330,7 +2330,7 @@ print(f'price = {weight.data:.3f} · size + {bias.data:.3f}')
 ## In square metres
 Here are the same flats as people say them: sizes in square metres, prices in thousands. The same 1000 rounds at a rate of 0.3 now fail. Run it and see how.
 
-A smaller rate keeps the weight from flying off. But then the bias, which is far less steep, needs many thousands of rounds. Machine learning had a way out: make the numbers small before learning, and turn the line back afterwards.
+A smaller rate keeps the weight from flying off. But then the bias, which is far less steep, needs many thousands of rounds. Machine learning had a way out: make the numbers small before learning, and turn the line back afterwards. The line you learn then says `price / 100 = w * (size / 100) + b`. Multiply both sides by 100: what becomes of `w`, and what of `b`?
 
 > **Then.** Write `fitted(flats)`: it trains on sizes and prices in hundreds, and gives back `w` and `b` of the line in square metres and thousands.
 

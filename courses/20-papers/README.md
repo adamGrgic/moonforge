@@ -41,7 +41,7 @@ what was written by hand, what was simulated and what was fitted to made-up numb
 | 15 | Learning what people prefer | The reward model's loss and its slopes | The reward model's three weights | The people are simulated; the stages before and after are not here | Reinforcement learning, part 1 |
 | 16 | Attention in tiles | Softmax a tile at a time, with a running top and sum | Nothing | The numbers carried are an estimate for a simplified tiled arrangement that keeps a block of queries in fast memory, and nothing runs on a card | Computer architecture and memory; Linear algebra, part 5 |
 
-Lesson 7 is written in CUDA. Where no CUDA compiler is installed the processor stands in for the card, the output says so, and the
+Lesson 7 is written in CUDA. Where no CUDA compiler is installed the page stands in for the card, the output says so, and the
 two times then say nothing about a card. It has not yet been built with a real CUDA compiler.
 
 Lesson 16 rests on the course Computer architecture and memory, which comes with the courses on the ground under AI and GPUs.

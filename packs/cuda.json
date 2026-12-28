@@ -6,7 +6,7 @@
   "languages": [
     "cuda"
   ],
-  "says": "CUDA's lessons run on the processor here, which stands in for the card. With NVIDIA's CUDA compiler they are built and run on your graphics card.",
+  "says": "CUDA's lessons run in the page here, which stands in for the card. With NVIDIA's CUDA compiler they are built and run on your graphics card.",
   "what": "NVIDIA's CUDA compiler, nvcc, with its runtime and the headers a lesson is built with",
   "from": "NVIDIA",
   "version": "13.3.1",
@@ -18,7 +18,7 @@
       "/usr/lib/wsl/lib/libcuda.so.1",
       "/dev/nvidiactl"
     ],
-    "missing": "No NVIDIA driver is on this computer, so CUDA's lessons run on the processor, and there is nothing to install for them here."
+    "missing": "No NVIDIA driver is on this computer, so CUDA's lessons run in the page, which stands in for the card, and there is nothing to install for them here."
   },
   "licence": {
     "name": "NVIDIA CUDA Toolkit End User License Agreement",

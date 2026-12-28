@@ -3,7 +3,7 @@
 // beside it under its own id.
 
 import type { Shared } from './shared.ts';
-import { draftOf, linesOf } from './shared.ts';
+import { draftOf, hearers, linesOf } from './shared.ts';
 import type { Earlier } from './earlier.ts';
 import { digestOf, shippedAs, stepShippedAs, together } from './earlier.ts';
 import { Runs } from './runs.ts';
@@ -19,8 +19,8 @@ import { endingOf, languageNamed, LANGUAGES } from './program.ts';
 import { titleOf } from './names.ts';
 import { checkable, lessonOf as cellOf } from './steps.ts';
 import type { Differs, From, Ships, Taken as Took, Theirs, Turning } from './updates.ts';
-import { asEarlier, differs, homeOf, laidOut, lessonOf, merge, putAfter, readTaken, settle, standing, TALK, tookOf, treeOf, turn, upToDate, weighing, withoutUntouched } from './updates.ts';
-import { unmarkRight } from './progress.ts';
+import { asEarlier, differs, homeOf, laidOut, lessonOf, merge, piecesOf as piecesAs, putAfter, readTaken, settle, standing, TALK, tookOf, treeOf, turn, upToDate, weighing, withoutUntouched } from './updates.ts';
+import { againOf, askAgain, carryMarks, RIGHT, rightIn } from './progress.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
 /** What is written and run. */
@@ -55,14 +55,30 @@ export interface Carried {
   from?: ReadonlyMap<string, From>;
 }
 
-/** What is taken out, whole, so that it can be put back as it was. */
-export interface Taken {
-  was: readonly Component[];
+/** Where one stood: which it is, and the folder it was in. */
+export type Stood = Pick<Component, 'id' | 'in'>;
+/** What `putBack` needs of what was taken out. */
+export interface Out {
+  /** A folder before what is in it. */
+  gone: readonly Component[];
+  /** What stood beside each of them, in its order, with them among it: it says where each stood, and nothing else. */
+  order: readonly Stood[];
+  /** What was taken of the lessons that ship, as these went. */
+  took: Pick<Took, 'order' | 'lessons'> | null;
+}
+/** What was taken out, and where each of it stood, so that it can be put back into the tree as that is by then. */
+export interface Taken extends Out {
+  /** All there was, in its order, with what had been taken out before and was not back. */
+  order: readonly Component[];
+  took: Took | null;
 }
 
 const KEY = 'moonforge.tree';
 /** What was taken of the lessons that ship, kept beside the tree (updates.ts). */
 const TAKEN = 'moonforge.taken';
+/** Said in a part's own store once something was said in its conversation, which is kept elsewhere. */
+const TALKED = 'moonforge.talked';
+export const noteTalk = (kept: Shared): void => void (kept.read(TALKED) ?? kept.write(TALKED, '1'));
 const KINDS: readonly Kind[] = ['folder', 'lesson', ...CODES, 'simulation', 'artifact', 'conversation'];
 /** A lesson that is a thing of its own, and not the lesson of the folder it stands in. */
 export const isOwn = (one: Component | null | undefined): boolean => one?.kind === 'lesson' && (one.book === true || one.alone === true);
@@ -101,6 +117,9 @@ const turnedNow = (): ReadonlyMap<string, string> => {
 let TURNED = turnedNow();
 /** The lab with an id, of a lesson or of a step of one, in whichever part it ships; null where none has it. */
 export const labNamed = (id: string): Lab | null => NAMED.get(id) ?? null;
+/** Whether the digests name a lesson, or the one whose place it took: it shipped before what each person was given was written down
+ *  (docs/decisions/0041). */
+export const isKnownOf = ({ id, ever, earlier }: Pick<Lab, 'id' | 'ever' | 'earlier'>): boolean => ever !== undefined || earlier !== undefined || OWN_EARLIER[id] !== undefined;
 /** The lesson that ships, in whichever part, in the place of the one with this id; null where that one ships, or none took its place. */
 export const turnedInto = (lesson: string | undefined): string | null => (lesson === undefined ? null : (TURNED.get(lesson) ?? null));
 /** Whether the courses that ship are known: where they could not be read, nothing is taken as no longer shipped. */
@@ -145,12 +164,16 @@ const begins = (of: Begins): Component[] => [...laidOut(shipsOf(SETS[of] ?? [], 
 /** The ids of all that a part begins with as it ships now: whatever else is in it, somebody made or brought. */
 export const shippedIds = (of: Begins): ReadonlySet<string> => new Set(begins(of).map((one) => one.id));
 
+/** Whether something that was read is a component. An id is at most 64 long: a step's is its lesson's, at most 38, with `--s-` and its file's
+ *  name (`--` and its number, in a lesson that comes with the app itself), and an example's with `--e-` and its file's name. */
+export const isComponent = (one: unknown): one is Component => {
+  const { id, kind, name } = (one ?? {}) as Partial<Component>;
+  return typeof id === 'string' && /^[a-z0-9-]{1,64}$/.test(id) && KINDS.includes(kind!) && typeof name === 'string';
+};
 /** The tree as it was kept; null where none was, or none that can be read. */
 function stored(text: string | null): Component[] | null {
   try {
-    // An id is at most 64 long: a step's is its lesson's, at most 38, with `--s-` and its file's name (`--` and its number, in a lesson
-    // that comes with the app itself), and an example's with `--e-` and its file's name.
-    const all = (JSON.parse(text ?? '') as Component[]).filter((one) => /^[a-z0-9-]{1,64}$/.test(one.id) && KINDS.includes(one.kind) && typeof one.name === 'string');
+    const all = (JSON.parse(text ?? '') as unknown[]).filter(isComponent);
     const folders = new Set(all.filter((one) => one.kind === 'folder').map((one) => one.id));
     // One whose folder is not there is at the top, and not lost.
     if (all.some((one) => one.kind === 'conversation')) return all.map((one) => (one.in !== null && !folders.has(one.in) ? { ...one, in: null } : one));
@@ -180,6 +203,32 @@ export interface Old {
 export interface Settled {
   wrote: [string, string, string][];
   back: () => void;
+}
+
+/** What is out of the trees of one store and may be put back, the last one last. What goes after it is told where it stood too, so that
+ *  several come back into their old order in whichever order they are put back. */
+const OUT = new WeakMap<Shared, readonly Taken[]>();
+/** Told of lessons that are out of a part as a newer version passes them over, with what was taken of each until then: the part keeps the
+ *  newer record alone, and whoever may put the lesson back needs the older one, by which an update to it is merged (deleted.ts). */
+export const passedOver = hearers<[kept: Shared, part: string, took: NonNullable<Out['took']>]>();
+/** The part each of these was taken out of. */
+const OUT_OF = new WeakMap<Taken, string | undefined>();
+/** One that was taken out put among what there is now: in its old folder, or at the top where that is gone; after what stood before it
+ *  there, else before what stood after it, else last. */
+function placed(all: readonly Component[], one: Component, order: readonly Stood[]): Component[] {
+  const into = all.some((each) => each.id === one.in && each.kind === 'folder') ? one.in : null;
+  const at = (id: string | undefined) => all.findIndex((each) => each.id === id);
+  const beside = (each: Stood) => each.in === one.in && all[at(each.id)]?.in === into;
+  const stood = order.findIndex((each) => each.id === one.id);
+  const before = order.slice(0, stood);
+  const prev = before.findLast(beside);
+  const next = prev ? undefined : order.slice(stood + 1).find(beside);
+  // Anywhere from the one it comes after to the next one there is its place in the folder: of those, the nearest to where it was in all.
+  const from = (prev ? at(prev.id) : all.slice(0, next ? at(next.id) : all.length).findLastIndex((each) => each.in === into)) + 1;
+  const to = all.findIndex((each, n) => n >= from && each.in === into);
+  const near = at(before.findLast((each) => at(each.id) >= 0)?.id) + 1;
+  const place = Math.min(Math.max(near, from), to < 0 ? all.length : to);
+  return [...all.slice(0, place), { ...one, in: into }, ...all.slice(place)];
 }
 
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
@@ -229,10 +278,16 @@ export class Tree {
     const had = stored(this.kept.read(KEY));
     const { tree, taken: next, writes, unjudged = [] } = merge(taken, ships, this.layer(had ?? treeOf(taken)), this.of, this.own);
     for (const [id, text] of writes) this.write(id, text);
-    // A step whose code changed as it shipped is to be answered again: what was right of it was right of what it was.
-    unmarkRight(this.kept, ...unjudged);
+    // A step whose code changed as it shipped is to be answered again: what was right of it was right of what it was. One that was never
+    // right has no mark to lose, and nothing is said of it.
+    const { right } = this;
+    askAgain(this.kept, ...unjudged.filter((one) => right.has(one)));
     this.taken = next;
-    if (JSON.stringify(next) !== JSON.stringify(taken)) this.kept.write(TAKEN, JSON.stringify(next));
+    if (JSON.stringify(next) !== JSON.stringify(taken)) {
+      const out = taken.order.filter((lesson) => !this.hasLesson(lesson) && JSON.stringify(next.lessons[lesson]) !== JSON.stringify(taken.lessons[lesson]));
+      if (out.length && this.kept.part !== undefined) passedOver.tell(this.kept.whole ?? this.kept, this.kept.part, { order: taken.order, lessons: Object.fromEntries(out.map((lesson) => [lesson, taken.lessons[lesson]!])) });
+      this.kept.write(TAKEN, JSON.stringify(next));
+    }
     this.now = tree;
     if (JSON.stringify(tree) !== JSON.stringify(had ?? begins(this.of))) this.kept.write(KEY, JSON.stringify(tree));
   }
@@ -269,7 +324,7 @@ export class Tree {
     for (const { one, ever, theirs, look } of this.weighed(ships)) {
       const before = lessons[one.id]?.from ?? from(one.id);
       delete lessons[one.id];
-      if (!theirs.length) lessons[one.id] = { ...look.asTaken(one.id, ever), ...(before ? { from: before } : {}) };
+      if (!theirs.length) lessons[one.id] = { ...look.asTaken(one.id, ever, again.has(one.id)), ...(before ? { from: before } : {}) };
     }
     const order = [...had.order.filter((one) => lessons[one]), ...ships.map((one) => one.id).filter((one) => lessons[one] && !had.order.includes(one))];
     if (!order.length && !this.taken) return null;
@@ -373,6 +428,46 @@ export class Tree {
   hasLesson = (lesson: string): boolean => this.piecesOf(lesson).length > 0;
   /** Whether a lesson was taken in this part, also where it was taken out since. */
   hasTaken = (lesson: string): boolean => !!this.taken?.lessons[lesson];
+  /** Where a lesson stands in this part: the folder it is in (null: the top), and the place right after it there. Null where it does not. */
+  placeAfter(lesson: string): { into: string | null; at: number } | null {
+    const pieces = this.piecesOf(lesson);
+    const first = pieces.find((one) => one.kind === 'folder') ?? pieces[0];
+    return first ? { into: first.in, at: this.children(first.in).findLastIndex((one) => pieces.includes(one)) + 1 } : null;
+  }
+  /** Puts a lesson that ships in this part, where it is somebody's own, by their press: in a folder (null: the top) at a place among what
+   *  is there, under the name given. It is marked new, and followed from then on (docs/decisions/0041). Answers its folder; null where it
+   *  does not ship or stands here already. */
+  putLesson(lesson: string, name: string, into: string | null, index: number): Component | null {
+    const ships = this.own ? shipsNow(lesson) : null;
+    if (!ships || this.hasLesson(lesson)) return null;
+    const { id, was: _, group: __, ...took } = ships;
+    const [folder, ...inside] = piecesAs({ ...took, id, title: this.free(name, into) });
+    const had = this.taken ?? { order: [], lessons: {}, fresh: [] };
+    const but = (all: readonly string[]) => all.filter((one) => one !== id);
+    this.taken = { ...had, order: [...but(had.order), id], lessons: { ...had.lessons, [id]: { ...took, title: name } }, fresh: [...but(had.fresh), id] };
+    this.kept.write(TAKEN, JSON.stringify(this.taken));
+    const before = this.children(into)[index];
+    const at = before ? this.now.indexOf(before) : this.now.length;
+    this.become([...this.now.slice(0, at), { ...folder!, in: into }, ...inside, ...this.now.slice(at)]);
+    return this.get(folder!.id);
+  }
+  /** Puts the folder a course's lessons ship in in this part, empty, with the id it ships with: at a place in a folder (null: the top). */
+  putGroup(id: string, name: string, into: string | null, index: number): void {
+    const before = this.children(into)[index];
+    const at = before ? this.now.indexOf(before) : this.now.length;
+    this.become([...this.now.slice(0, at), { id, kind: 'folder', name: this.free(name, into), in: into }, ...this.now.slice(at)]);
+  }
+  /** Takes out what `putLesson` put in, as that is undone: nothing says after it that the lesson was ever here. */
+  unputLesson(lesson: string): void {
+    const gone = new Set(this.piecesOf(lesson).flatMap((one) => [one.id, ...this.listed(one.id).map((each) => each.id)]));
+    if (this.taken?.lessons[lesson]) {
+      const { [lesson]: _, ...lessons } = this.taken.lessons;
+      const but = (all: readonly string[]) => all.filter((one) => one !== lesson);
+      this.taken = { ...this.taken, order: but(this.taken.order), lessons, fresh: but(this.taken.fresh) };
+      this.kept.write(TAKEN, JSON.stringify(this.taken));
+    }
+    this.become(this.now.filter((one) => !gone.has(one.id)));
+  }
   /** What giving a lesson of a part that ships up to another part comes to, where nothing in it is theirs: its components, whether it
    *  still waits to hear if the one before it was done, and how to take it out here, once it stands there; it is not given here again.
    *  Null where something in it is theirs, and it stays. */
@@ -609,6 +704,28 @@ export class Tree {
     this.marked = null;
   }
 
+  /** Writes what was changed in a text of a part that is not open. As where it is open (`Bench.write`), what a file had before its first
+   *  change is noted as a run, which says that it was changed, also where it is put back since. */
+  change(id: string, text: string): void {
+    const runs = new Runs(this.kept);
+    const was = this.words(id);
+    if (isCode(this.get(id)) && !runs.of(id).length && text !== was) runs.note(id, { code: was });
+    this.write(id, text);
+  }
+  /** The files of this part whose answers were right. */
+  get right(): ReadonlySet<string> {
+    return rightIn(this.kept.read(RIGHT));
+  }
+  /** Those that were right until their code changed as it shipped, and are to be answered again. */
+  get toAnswerAgain(): ReadonlySet<string> {
+    return againOf(this.kept);
+  }
+  /** What was done of these components goes with them to this part from the one they stood in (progress.ts). `was` and `now` say the line a
+   *  lesson has among those done, there and here. */
+  takeMarks(from: Tree, ids: readonly string[], was: (lesson: string) => string, now: (lesson: string) => string): void {
+    carryMarks(this.kept.whole ?? this.kept, { store: from.kept, line: was }, { store: this.kept, line: now }, ids);
+  }
+
   /** A name nothing beside it has: `program.s`, then `program 2.s`. */
   private free(name: string, beside: string | null): string {
     const taken = new Set(this.children(beside).map((one) => one.name.toLowerCase()));
@@ -703,6 +820,21 @@ export class Tree {
     this.stands(one, moved);
     this.become([...rest.slice(0, at), { ...one, in: into }, ...rest.slice(at)]);
   }
+  /** Moves something back to where it was, as a move is undone: to the top where that folder is gone, or was put in it since; and with a free
+   *  name where another there has its own by now. Whether it is here to be moved. */
+  moveBack(id: string, into: string | null, index: number, moved: boolean): boolean {
+    const one = this.get(id);
+    if (!one) return false;
+    const to = this.folderOf(into, id);
+    if (this.refuses(one.name, to, id)) this.rename(id, this.free(one.name, to));
+    return this.move(id, to, index, moved) === undefined;
+  }
+  /** A folder something goes back into: null, the top, where it is gone, or stands in that thing itself. */
+  private folderOf(into: string | null, id: string): string | null {
+    if (this.get(into)?.kind !== 'folder') return null;
+    for (let at = this.get(into); at; at = this.get(at.in)) if (at.id === id) return null;
+    return into;
+  }
 
   /** One with all that is in it, as it is carried to another part: each component, and the words of each that has words. */
   carried(id: string): Carried | null {
@@ -715,14 +847,17 @@ export class Tree {
   private drafts = (id: string): string => this.kept.read(draftOf(`moonforge.code.${id}`)) ?? '';
   /** What was carried from another part, put in a folder (null: the top) at the end, all that is in it with it: nothing, or why not. In a
    *  part of one's own each lesson that ships goes on being followed, where nothing in it is theirs as it comes. `back` where a move is
-   *  undone: one that was followed here before is followed as it was. */
+   *  undone: one that was followed here before is followed as it was, and it goes to the top where its folder is gone, with a free name
+   *  where another has its own by now. */
   bring({ all, words, drafts, from }: Carried, into: string | null, back = false): string | void {
-    const [one] = all;
-    if (!one) return 'There is nothing to bring.';
+    if (!all[0]) return 'There is nothing to bring.';
+    let [one] = all as [Component];
+    if (back) into = this.folderOf(into, one.id);
     if (into !== null && this.get(into)?.kind !== 'folder') return 'Only a folder holds other things.';
     if (all.some((each) => this.get(each.id))) return 'It is here already.';
     const why = this.refuses(one.name, into, one);
-    if (why) return why;
+    if (why && !back) return why;
+    if (why) one = { ...one, name: this.free(one.name, into) };
     this.stands(one, true);
     for (const [id, text] of words) this.write(id, text);
     for (const [id, said] of drafts) if (said !== this.drafts(id)) this.kept.write(draftOf(`moonforge.code.${id}`), said);
@@ -741,13 +876,67 @@ export class Tree {
   remove(id: string): Taken | string {
     const one = this.get(id);
     if (!one) return 'That is not here any more.';
-    const gone = new Set([id, ...this.listed(id).map((each) => each.id)]);
-    if (this.now.some((each) => gone.has(each.id) && each.kind === 'conversation')) return 'A part has its one conversation, which stays with it.';
-    const was = this.now;
-    this.become(this.now.filter((each) => !gone.has(each.id)));
-    return { was };
+    const gone = [one, ...this.listed(id)];
+    if (gone.some((each) => each.kind === 'conversation')) return 'A part has its one conversation, which stays with it.';
+    const taken: Taken = { gone, order: this.stood(), took: this.taken };
+    OUT.set(this.kept.whole ?? this.kept, [...this.out, taken]);
+    OUT_OF.set(taken, this.kept.part);
+    this.become(this.now.filter((each) => !gone.includes(each)));
+    return taken;
   }
-  putBack({ was }: Taken): void {
-    this.become(was);
+  /** What was taken out of any part of this store and was not put back. */
+  private get out(): readonly Taken[] {
+    return OUT.get(this.kept.whole ?? this.kept) ?? [];
+  }
+  /** Whether anything is here but its conversation, or something was said in that. */
+  get isUsed(): boolean {
+    return this.now.some((one) => one.kind !== 'conversation') || this.kept.read(TALKED) !== null;
+  }
+  /** Whether something was deleted or moved from here and is not back: its own Undo may still put it here. */
+  get isMissing(): boolean {
+    return this.out.some((taken) => OUT_OF.get(taken) === this.kept.part && taken.gone.some((one) => !this.get(one.id)));
+  }
+  /** All there is, in its order, with what is out of this part where it would stand. */
+  private stood(): readonly Component[] {
+    let all = this.now;
+    for (const { gone, order } of [...this.out].reverse()) {
+      // A store does not say which part it is of: what stood with nothing that is here was taken out of another.
+      if (!order.some((one) => one.kind !== 'conversation' && this.get(one.id))) continue;
+      for (const one of gone) if (!all.some((each) => each.id === one.id)) all = placed(all, one, order);
+    }
+    return all;
+  }
+  /** Puts back what was taken out, and changes nothing else: what was made, renamed or moved since stays as it is, and what is here again
+   *  already is left where it is. Where its name was taken since, it comes back with a free one. */
+  putBack(taken: Out): void {
+    const back = taken.gone.filter((one) => !this.get(one.id));
+    if (!back.length) return;
+    // It may be put back by what was written down of it, which is another object than the one that was handed out.
+    OUT.set(this.kept.whole ?? this.kept, this.out.filter((one) => OUT_OF.get(one) !== this.kept.part || one.gone[0]!.id !== taken.gone[0]!.id));
+    this.tookAgain(taken.took, new Set(back.flatMap(({ lab }) => (lab === undefined || this.hasLesson(cellOf(lab)) ? [] : [cellOf(lab)]))));
+    for (const one of back) {
+      const all = placed(this.now, one, taken.order);
+      const into = all.find((each) => each.id === one.id)!.in;
+      // In a folder that comes back with it, no name was taken since.
+      const name = !back.some((each) => each.id === into) && this.refuses(one.name, into, one) ? this.free(one.name, into) : one.name;
+      this.now = all.map((each) => (each.id === one.id ? { ...each, name } : each));
+    }
+    // Of a lesson that ships no longer nothing else has the texts they never wrote.
+    for (const { id, kind } of back) if (kind !== 'folder' && this.isGone(this.get(id)) && this.kept.read(`moonforge.code.${id}`) === null) this.write(id, this.words(id));
+    this.become(this.now);
+  }
+  /** What was taken of these lessons as it was when they went, where they were passed over while they were out (`merge`): an update that
+   *  waited to be settled waits still. One that ships no longer would go again by itself: they put it back, so it is kept, as one they
+   *  changed is. */
+  private tookAgain(had: Out['took'], lessons: ReadonlySet<string>): void {
+    const was = this.taken;
+    const ships = this.own ? null : this.ships();
+    for (const id of lessons) {
+      const took = had?.lessons[id];
+      if (!had || !took || JSON.stringify(took) === JSON.stringify(this.taken?.lessons[id])) continue;
+      const now = this.taken ?? { order: [], lessons: {}, fresh: [] };
+      this.taken = { ...now, order: putAfter(now.order, id, had.order), lessons: { ...now.lessons, [id]: ships && !ships.some((one) => one.id === id) ? { ...took, gone: true } : took } };
+    }
+    if (this.taken !== was) this.kept.write(TAKEN, JSON.stringify(this.taken));
   }
 }

@@ -184,7 +184,7 @@ simContract(
         const left = 40;
         const right = view.width - 16;
         const top = 24;
-        const bottom = view.height - 40;
+        const bottom = view.height - 54;
         const most = Math.max(4, state.prize / 2);
         const y = (v) => bottom - (Math.min(v, most) / most) * (bottom - top);
         c.strokeStyle = view.look.faint;
@@ -218,7 +218,8 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const average = state.played ? state.won / state.played : 0;
-        c.fillText(`${state.played} games, ${average.toFixed(2)} coins a game; expected ${(state.prize / 6).toFixed(2)}, the ticket costs 2`, 12, view.height - 14);
+        c.fillText(`${state.played} games, ${average.toFixed(2)} coins a game;`, 12, view.height - 30);
+        c.fillText(`expected ${(state.prize / 6).toFixed(2)}, the ticket costs 2`, 12, view.height - 12);
       },
       says: (state) => `${state.played} games played, ${(state.played ? state.won / state.played : 0).toFixed(2)} coins a game on average.`,
     },
@@ -310,7 +311,7 @@ Two jobs pay 100 coins a day on average. One pays 100 every day. The other pays 
 2. square it, so that above and below both count,
 3. take the expected value of those squares.
 
-Its root is the **standard deviation**, which is in coins again, and not in coins squared.
+Its square root is the **standard deviation**, which is in coins again, and not in coins squared.
 
 The noise in a measurement and the spread of a network's first weights are given as standard deviations. So are many error bars, though not all.
 
@@ -396,6 +397,7 @@ TRUST = None
 check('a die', lambda: short_variance({face: 1 / 6 for face in range(1, 7)}), 35 / 12)
 check('the risky job', lambda: short_variance({0: 0.9, 1000: 0.1}), 90000.0)
 check('what is sure', lambda: short_variance({7: 1.0}), 0.0)
+check('two values with one square', lambda: short_variance({-1: 0.5, 1: 0.5}), 1.0)
 check('the way to trust', lambda: TRUST, 'long')
 ```
 ```done
@@ -420,6 +422,28 @@ def deviation(chances):
 
 def short_variance(chances):
     return sum(chance * value * value for value, chance in chances.items()) - expect(chances) ** 2
+
+
+TRUST = 'long'
+```
+```python answer all-in-one-go
+def short_variance(chances):
+    mean = square = 0
+    for value, chance in chances.items():
+        mean += value * chance
+        square += value ** 2 * chance
+    return square - mean ** 2
+
+
+TRUST = 'long'
+```
+```python fails squares-as-keys
+def expect(chances):
+    return sum(value * chance for value, chance in chances.items())
+
+
+def short_variance(chances):
+    return expect({value ** 2: chance for value, chance in chances.items()}) - expect(chances) ** 2
 
 
 TRUST = 'long'
@@ -538,7 +562,7 @@ def fair(a, b):
 ```
 
 ## Three wheels
-A larger stall spins three wheels, or ten. Build the sum of any number of them one wheel at a time: what the wheels so far come to is a distribution, and the next wheel is added to it.
+A larger stall spins three wheels, or ten. Build the sum of any number of them one wheel at a time: what the wheels so far come to is a distribution, and the next wheel is added to it. `total` will not do for that: it takes every slot to be as likely as the others, and these sums are not.
 
 Then spin one wheel three times. What it pays on average triples. Does the give or take triple too?
 
@@ -566,10 +590,10 @@ check('two wheels, as total gives', lambda: total_of([[0, 0, 0, 10], [1, 2]]), t
 check('three coins', lambda: total_of([[0, 1]] * 3), {0: 0.125, 1: 0.375, 2: 0.375, 3: 0.125})
 check('three dice, what to expect', lambda: expect(total_of([_die] * 3)), 10.5)
 check('three dice, a 3', lambda: total_of([_die] * 3)[3], 1 / 216)
-check('the factor', lambda: abs(FACTOR - 3 ** 0.5) < 0.01, True)
+check('the factor, to two places: how many times the give or take of one spin', lambda: FACTOR is not None and abs(FACTOR - 3 ** 0.5) < 0.01)
 ```
 ```done
-The root of 3, about 1.73, and not 3: highs and lows partly cancel. Spin a wheel n times, and the mean grows n times, the deviation only the root of n. The next parts of this course are not written yet.
+The root of 3, about 1.73, and not 3: highs and lows partly cancel. Spin a wheel n times, and the mean grows n times, the deviation only the root of n. Samples, the next part, is not written yet. Probability for ML is, and goes on from here.
 ```
 ```python answer
 def total(a, b):

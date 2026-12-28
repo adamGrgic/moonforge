@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import type { Notices } from './notices.ts';
-import { settledNotice, UNDO_MS, wayBack } from './notices.ts';
+import { noticesBehind, settledNotice, UNDO_MS, wayBack } from './notices.ts';
 
 type Shown = { text: string; ms: number; action: { label: string; run: () => void } };
 
@@ -32,6 +32,29 @@ test('the notice of a settled update is there until it is closed, and its Undo p
   const again = settledNotice(here, 'Loops is kept as you had it', () => {});
   assert.equal(here.dismiss(again), true, 'closed by the person, it goes');
   assert.equal(here.shown.size, 0);
+});
+
+test('while the list of what was deleted is open every notice stands behind it, and in front again once it is closed, by Close and by Esc', () => {
+  const page: { dataset: DOMStringMap } = { dataset: {} };
+  const front = noticesBehind(page);
+  assert.deepEqual(Object.keys(page.dataset), ['noticesBehind']);
+  front();
+  assert.deepEqual(page.dataset, {});
+  // The kit draws a dialog's shade at 80 and its notices at --mg-toast-z.
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+  assert.match(css, /\n:root\[data-notices-behind\] \{\n {2}--mg-toast-z: 79;\n\}/);
+  // The dialog itself is drawn in a page alone: here, that its two ways out are the one that takes the mark away.
+  const view = readFileSync(new URL('./deletedview.tsx', import.meta.url), 'utf8');
+  assert.match(view, /const front = noticesBehind\(document\.documentElement\);/);
+  assert.match(view, /const close = \(\) => \{\n {4}if \(!isOpen\) return;\n {4}isOpen = false;\n {4}front\(\);/);
+  assert.match(view, /onClose=\{close\}/, 'Esc, as the kit says it');
+  assert.match(view, /onClick=\{close\}>\s*Close/);
+});
+
+test('a Put back that is off looks as every other button that is off, and the line that says why stays clear', () => {
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+  assert.match(css, /\n\.mg-workbench \.mg-button:disabled,\n\.mf-deleted \.mg-button:disabled \{\n {2}opacity: 0\.35;\n\}/);
+  assert.match(css, /\n\.mf-deleted-waits \{\n {2}color: var\(--mg-text\);\n {2}display: block;\n\}/);
 });
 
 test('settling a second update leaves one notice, the newer one, and its Undo is the newer one’s', () => {

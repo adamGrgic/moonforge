@@ -17,13 +17,13 @@ import { dropIn, lineOf } from './dropping.ts';
 import { projectsSaid } from './making.ts';
 import { piecesOf } from './notebook.ts';
 import { goneSaid } from './notices.ts';
-import { cellStands, indexed, sectionsOf } from './page.ts';
+import { cellStands, indexed, sectionLine, sectionsOf } from './page.ts';
 import type { Part } from './places.ts';
 import { keptIn, Places, treeIn } from './places.ts';
-import { DONE, doneIn, markDone, RIGHT, rightIn } from './progress.ts';
+import { DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
 import { projectNodes } from './projectlines.ts';
-import { screenOf } from './seen.ts';
-import { judgedOf } from './steps.ts';
+import { cellsIn, screenOf } from './seen.ts';
+import { ANSWER_AGAIN, judgedOf } from './steps.ts';
 import { TABBED, tabsKept, tabsSaid } from './tabbed.ts';
 import { lessonNamed, offerOnce, tidyNames } from './tidy.ts';
 import type { Code, Component, Tree } from './tree.ts';
@@ -130,14 +130,14 @@ test('a done lesson that they moved stays where they put it, moved before the up
 test('a done lesson dragged out of the fold is put where it is dropped, and nothing is dropped into the fold', () => {
   const { kept, places } = turned('b6', { all: 4, did: ['a', 'b'] });
   const own = treeOf(kept, 'b6');
-  const drop = (id: string, parent: string, index: number) => dropIn(places, () => own, [id], parent, index, done(kept));
+  const drop = (id: string, parent: string, index: number) => dropIn(places, () => own, [id], parent, index, projectNodes(places, treesOf(kept), { done: done(kept), open: () => false }));
   // After the first two Python lines that are seen: those in the fold are not counted.
   assert.equal(typeof drop(lineOf('b6', 'f-b6-b'), lineOf('b6'), 2), 'object');
   assert.deepEqual(ids(drawn(kept, places, lineOf('b6'))), [...f('b6', 'a-py', 'b-py', 'b', 'c-py', 'd-py'), beforeLine('b6', null)]);
   assert.match(String(drop(lineOf('b6', 'f-b6-c-py'), beforeLine('b6', null), 0)), /nothing is put in it/);
   assert.match(String(drop(beforeLine('b6', null), lineOf('b6'), 0)), /only a line that lists old lessons/);
-  // One line and several are moved by one function, which is told the lessons done: without them a place is counted among the folded too.
-  assert.match(readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8'), /dropIn\(places, treeOf, lines, parent, index, doneIn\(kept\.read\(DONE\)\)\)/);
+  // One line and several are moved by one function, which is told the lines as they are drawn: a place is counted among no others.
+  assert.match(readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8'), /dropIn\(places, treeOf, lines, parent, index, drawnLines\.current\)/);
 });
 
 test('the fold is open with the lesson that is open in it, and no other lesson opens it', () => {
@@ -214,7 +214,7 @@ const stands = (kept: Kept, tree: Tree, part: string, lesson: Component) => {
   const judged = new Map(judgedOf(pieces, (file) => (tree.get(file)?.lab ? tree.labOf(tree.get(file)!) : null), tree.labOf(lesson)).map((one) => [one.at, one.file]));
   const before = doneBefore(tree, part, lesson, [...judged.values()], done(kept));
   const right = rightIn(keptIn(kept, part).read(RIGHT));
-  return { how: before?.how ?? null, cells: cellStands(cellsOf(sectionsOf(pieces, tree.isExample), judged, right, before), done(kept).has(lineOf(part, lesson.id)), null) };
+  return { how: before?.how ?? null, cells: cellStands(cellsOf(sectionsOf(pieces, tree.isExample), judged, right, before, tree.toAnswerAgain), done(kept).has(lineOf(part, lesson.id)), null) };
 };
 /** A lesson of so many steps, whose files end in `end`. */
 const stepped = (of: typeof js, part: string, end: string, names: readonly string[]): Said => {
@@ -243,6 +243,47 @@ test('the steps of a lesson whose done mark was carried are done in the index, w
   assert.deepEqual(stands(kept, tree, 'b13', lesson).cells, ['done', 'done', 'before', 'before']);
 });
 
+test('a step whose code changed after it was right is no longer done, also where the lesson before this one was, and the index, the page and the agent say why', () => {
+  const { kept, lesson } = steps('b17', true, ['two']);
+  const part = keptIn(kept, 'b17');
+  const two = 'b17-a-py--s-two';
+  markRight(part, 'b17-a-py', two);
+  // It ships with other code: the lesson stays done, and so does its first step.
+  const newer = stepped(py, 'b17', 'py', ['two']);
+  starts(kept, ships('b17', [{ ...newer, steps: (newer['steps'] as Said[]).map((one) => ({ ...one, start: 'more(4)' })) }]));
+  const now = treeOf(kept, 'b17');
+  assert.deepEqual(stands(kept, now, 'b17', now.get(lesson.id)!).cells, ['done', 'done', 'later', 'again']);
+  assert.ok(done(kept).has(line('b17', 'b17-a-py')));
+  // Its line has a shape and words of its own, unlike one that is done and one never begun.
+  const row = lineOf('b17', lesson.id);
+  const plan = ['done', 'before', 'again', 'now', 'later'] as const;
+  const [drawn] = indexed([{ id: row, name: 'A', kind: 'lesson', children: plan.map((name, at) => ({ id: sectionLine(at, row), name, kind: 'program' })) }], { done: done(kept), now: null, reading: null, cells: () => plan, how: () => 'Done in the JavaScript lesson' });
+  const [whole, carried, again, , later] = drawn!.children!;
+  assert.deepEqual([again!.state, again!.mark, again!.note], ['again', '◐', ANSWER_AGAIN]);
+  for (const other of [whole!, carried!, later!]) assert.ok(other.mark !== again!.mark && other.note !== again!.note && other.state !== again!.state);
+  // The agent is told in the tree and at the cell, and no more once it is right again.
+  const bench = new Bench(part, 'b17', { ships: true });
+  bench.open(two);
+  const screen = () => {
+    const pieces = cellsIn(bench);
+    return screenOf(bench, { open: [], chosen: '', where: '', page: { pieces, ran: pieces.map(() => null), focused: null, stepOf: () => null, marked: null, focus: () => {}, seek: () => {}, point: () => {} } });
+  };
+  assert.match(screen(), new RegExp(`- two\\.py \\(program, id ${two}\\), open\\. ${ANSWER_AGAIN}`));
+  assert.ok(screen().includes(`The page says of this step: ${ANSWER_AGAIN}`));
+  assert.equal(screen().split(ANSWER_AGAIN).length, 3, 'of that step alone');
+  bench.said({ right: true, says: '' });
+  assert.ok(!screen().includes(ANSWER_AGAIN));
+  assert.deepEqual(stands(kept, treeOf(kept, 'b17'), 'b17', lesson).cells, ['done', 'done', 'done', 'done'], 'also as it is read anew');
+});
+
+test('the page and the Lesson panel say over such a step that it is to be answered again, also over one that is folded', () => {
+  const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
+  const page = read('./notebookview.tsx');
+  const [says, folded] = [page.indexOf('{piece.file && <Again bench={bench} file={piece.file} />}'), page.indexOf('Finish the step above first')];
+  assert.ok(says > 0 && says < folded, 'it is drawn before the cell is, folded or not');
+  assert.ok(read('./panels.tsx').includes('{bench.code && <Again bench={bench} file={bench.code.id} />}'));
+});
+
 test('no step is called done that nobody did: not in a lesson that is not done, and not one the old lesson never had', () => {
   const not = steps('b14', false, ['two']);
   assert.deepEqual(stands(not.kept, not.tree, 'b14', not.lesson), { how: null, cells: ['later', 'later', 'later', 'later'] });
@@ -263,7 +304,7 @@ test('the notice of an old lesson says that its check went, and leads to the les
   const { first, took, last } = goneSaid({ title: '4 · What a reply costs', language: 'Python' });
   assert.equal(
     [first, `${took!.before}${took!.title}${took!.after}`, last].join(' '),
-    'This lesson is no longer shipped, and its check went with it. Its Python lesson, “4 · What a reply costs”, took its place. You changed this one, so it is kept here as you left it.',
+    'This lesson is no longer shipped, and its check went with it. Its Python lesson, “4 · What a reply costs”, took its place. You changed this one or put it back, so it is kept here as you left it.',
   );
   assert.equal(took!.title, '“4 · What a reply costs”', 'the quotes go with the title, so that no line ends in one');
   const alone = goneSaid(null);

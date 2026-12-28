@@ -7,7 +7,7 @@ A **tree** is a node with smaller trees under it. That sentence is also how to w
 
 How high is a tree? An empty one is 0 high. Any other is **one more than the higher of its two sides**. That is the whole program.
 
-Do not follow it down in your head. Trust that it is right for the sides, and ask only what this one node has to add.
+So `height` calls itself for each side, which is called **recursion**. Do not follow it down in your head. Trust that it is right for the sides, and ask only what this one node has to add.
 
 ```diagram
 title: The tree of the lesson, each node with its height: one more than the higher of its two sides, and a missing side is 0
@@ -45,7 +45,7 @@ print('height', height(t), 'and', count(t), 'nodes')
 check('an empty tree', lambda: (height(None), count(None)), (0, 0))
 check('one node', lambda: (height(Tree(1)), count(Tree(1))), (1, 1))
 check('five nodes', lambda: (height(t), count(t)), (3, 5))
-check('a long thin one', lambda: height(Tree(1, None, Tree(2, None, Tree(3)))), 3)
+check('a long thin one', lambda: (height(Tree(1, None, Tree(2, None, Tree(3)))), count(Tree(1, None, Tree(2, None, Tree(3))))), (3, 3))
 ```
 ```done
 Two lines each. Most questions about trees have this shape.
@@ -88,6 +88,7 @@ print(longest(t), longest(lopsided))
 check('the lesson\'s tree', lambda: longest(t), 3)
 check('one node, and none', lambda: (longest(Tree(1)), longest(None)), (0, 0))
 check('away from the root', lambda: longest(Tree(1, Tree(2, Tree(3, Tree(4)), Tree(5, None, Tree(6, None, Tree(7)))))), 5)
+check('away from the root, on the right', lambda: longest(Tree(1, None, Tree(2, Tree(3, Tree(4)), Tree(5, None, Tree(6, None, Tree(7)))))), 5)
 check('a chain', lambda: longest(Tree(1, Tree(2, Tree(3)))), 2)
 ```
 ```done
@@ -167,7 +168,7 @@ check('depths', lambda: SAYS['depths'], depths(t))
 check('ends', lambda: SAYS['ends'], ends(t))
 ```
 ```done
-6, the depths of all added up, and [1, 6, 10], the leaves from left to right. What comes down is how deep; what goes up is the answer.
+6, the depths of all added up, and [1, 6, 10], the nodes with no children, from left to right. What comes down is how deep; what goes up is the answer.
 ```
 ```python answer
 class Tree:
@@ -198,7 +199,7 @@ SAYS = {'depths': 6, 'ends': [1, 6, 10]}
 In which order should the nodes be visited? Three ways go down one side whole before the other:
 
 - **before**: the node, left, right. To copy a tree.
-- **between**: left, the node, right. In a search tree this comes out sorted.
+- **between**: left, the node, right. In a search tree, the next lesson, this comes out sorted.
 - **after**: left, right, the node. To add up or delete from below.
 
 A fourth goes **level by level**, as you read a page. It needs a queue: take one out, put its children in.
@@ -288,6 +289,7 @@ print(between(t), levels(t))
 ```
 ```python tests
 check('between', lambda: between(t), [1, 3, 6, 8, 10, 14])
+check('between, in a tree that is not in order', lambda: between(Tree(1, Tree(3), Tree(2))), [3, 1, 2])
 check('level by level', lambda: levels(t), [8, 3, 10, 1, 6, 14])
 check('an empty tree', lambda: (between(None), levels(None)), ([], []))
 ```
@@ -381,7 +383,7 @@ for value in range(5000):
 ```
 
 ## One tree from two walks
-One walk alone does not say what the tree was. Two walks do, if one of them is **between**.
+One walk alone does not say what the tree was. Two walks do, if one of them is **between** and no value comes twice.
 
 The first value of **before** is the root. Find it in **between**: what lies left of it there is the left side, and what lies right is the right side. Do the same for each side.
 
@@ -428,9 +430,9 @@ LEVELS = [5, 2, 8, 1, 4, 9, 3]
 ## Smaller left, larger right
 In a **search tree** everything to the left of a node is smaller, and everything to the right is larger. So finding is binary search, one step down each time.
 
-Unlike a sorted list, putting one in is as cheap as finding its place.
+Unlike a sorted list, putting one in is as cheap as finding its place. Keep what `put` gives back for a side: it is the node's new side.
 
-There is a catch: put in 1, 2, 3, 4, 5 in that order, and it becomes a chain. The chart compares the height for numbers in order with the height for shuffled ones.
+There is a catch: put in 1, 2, 3, 4, 5 in that order, and it becomes a chain. The chart in Output compares the height for numbers in order with the height for shuffled ones.
 
 Step it: each value is put in where its way down ends. Shuffled, the tree stays low; in order, every value goes right, and it is a chain.
 
@@ -612,6 +614,7 @@ check('between two', lambda: next_larger(made(), 45), 50)
 check('after the root', lambda: next_larger(made(), 50), 60)
 check('below them all', lambda: next_larger(made(), 10), 20)
 check('after the largest', lambda: next_larger(made(), 80), None)
+check('0 is a value too', lambda: next_larger(put(put(put(None, 5), 0), -5), -5), 0)
 ```
 ```done
 One way down, so it costs the height. A sorted list does the same with a halving; a tree does it and still takes new values cheaply.
@@ -732,7 +735,7 @@ Every node has to lie between limits that come from **all** nodes above it. Goin
 
 **In practice.** A damaged tree does not complain: a search goes the wrong way, and misses what is there. So the database SQLite can examine its own trees, also for keys out of order. The command is called `integrity_check`.
 
-> **Try it.** Write `sound(tree, low, high)`: whether every value lies between the limits, without touching them. The limits begin without end.
+> **Try it.** Write `sound(tree, low, high)`: whether every value lies between the limits, without touching them. At the top there are no limits yet, so they begin as minus infinity and infinity.
 
 ```python start sound.py
 class Tree:
@@ -751,7 +754,9 @@ print(sound(good), sound(bad))
 ```python tests
 check('a good one', lambda: sound(good), True)
 check('a 4 right of the 5', lambda: sound(bad), False)
+check('a 7 left of the 5', lambda: sound(Tree(5, Tree(3, None, Tree(7)), Tree(8))), False)
 check('the same twice', lambda: sound(Tree(5, Tree(5))), False)
+check('the same twice, on the right', lambda: sound(Tree(5, None, Tree(5))), False)
 check('an empty one', lambda: sound(None), True)
 ```
 ```done
@@ -778,6 +783,8 @@ There is a second way to tell. Walked **between**, a search tree gives its value
 
 No limits are carried down. What you keep is one number: the last value seen.
 
+It has to outlast the calls, so set `last` in `rising`, and let a function written inside `rising` do the walk. That one may change it after a line `nonlocal last`. A pile of your own does without.
+
 > **Then.** Write `rising(tree)` that way, keeping only the last value seen, and stopping at the first that is not larger.
 
 ```python start rising.py
@@ -799,7 +806,17 @@ check('a good one', lambda: rising(good), True)
 check('a 4 right of the 5', lambda: rising(bad), False)
 check('the same twice', lambda: rising(Tree(5, Tree(5))), False)
 check('a deep wrong one', lambda: rising(Tree(10, Tree(5, None, Tree(7, None, Tree(12))), Tree(15))), False)
+check('numbers below 0', lambda: rising(Tree(-3, Tree(-5), Tree(0))), True)
+check('a -1 right of the 0', lambda: rising(Tree(0, None, Tree(-1))), False)
 check('an empty one', lambda: rising(None), True)
+class Later:
+    left = right = None
+    seen = 0
+    @property
+    def value(self):
+        Later.seen += 1
+        return 99
+check('it stops at the first that is not larger', lambda: rising(Tree(5, Tree(5), Later())) is False and Later.seen == 0)
 ```
 ```done
 Two ways to the same answer: limits from above, or the order of a walk. The second also says where it first goes wrong.
@@ -865,10 +882,13 @@ def swapped(tree):
 print(between(low([1, 6, 3, 4, 5, 2, 7])), swapped(low([1, 6, 3, 4, 5, 2, 7])))
 ```
 ```python tests
-check('far apart', lambda: swapped(low([1, 6, 3, 4, 5, 2, 7])), (2, 6))
-check('neighbours', lambda: swapped(low([1, 2, 4, 3, 5])), (3, 4))
-check('the first and the last', lambda: swapped(low([9, 2, 3, 4, 5, 6, 7, 8, 1])), (1, 9))
-check('two of two', lambda: swapped(low([2, 1])), (1, 2))
+def swapped_as_pair(values):
+    found = swapped(low(values))
+    return tuple(found) if isinstance(found, list) else found
+check('far apart', lambda: swapped_as_pair([1, 6, 3, 4, 5, 2, 7]), (2, 6))
+check('neighbours', lambda: swapped_as_pair([1, 2, 4, 3, 5]), (3, 4))
+check('the first and the last', lambda: swapped_as_pair([9, 2, 3, 4, 5, 6, 7, 8, 1]), (1, 9))
+check('two of two', lambda: swapped_as_pair([2, 1]), (1, 2))
 ```
 ```done
 A fall in a sorted walk is a fingerprint. Swap the two back, and the tree is sound again, with no node moved.
@@ -897,6 +917,27 @@ def swapped(tree):
         return None
     return (values[falls[-1] + 1], values[falls[0]])
 ```
+```python answer a-list
+class Tree:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
+def low(values):
+    if not values:
+        return None
+    m = len(values) // 2
+    return Tree(values[m], low(values[:m]), low(values[m + 1:]))
+
+
+def between(tree):
+    return between(tree.left) + [tree.value] + between(tree.right) if tree else []
+
+
+def swapped(tree):
+    values = between(tree)
+    return [one for one, right in sorted(zip(values, sorted(values))) if one != right]
+```
 
 # A heap
 ## The smallest on top
@@ -921,15 +962,17 @@ for i in range(len(heap)):
 ```
 
 ## What a heap promises
-Every parent is smaller than its children, and nothing more is promised: 6, at the bottom, is smaller than 7 and 8 a level above it.
+No parent is larger than its children, and nothing more is promised: 6, at the bottom, is smaller than 7 and 8 a level above it.
 
 <!-- cell -->
 
 ## Up, and down
-- **Put**: at the end, then up while it is smaller than its parent.
+- **Put**: at the end, then up while it is smaller than its parent. The top, at place 0, has no parent.
 - **Take**: the first. The last one comes in its place, then sinks while a child is smaller.
 
 Both take O(log n).
+
+In `take`, `min` is handed a function as its `key`, and goes by what that gives. So it finds the place that holds the smallest number, and not the smallest place.
 
 Step it: each new number goes in at the end, and swaps up past every parent that is larger. The smallest so far always comes to the top.
 
@@ -960,10 +1003,12 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone a long list takes one more line, and the tree leaves room for it.
+        const under = view.width < 400 ? 113 : 98;
         const spot = (i) => {
           const level = Math.floor(Math.log2(i + 1));
           const across = i + 1 - 2 ** level;
-          return [((across + 0.5) * view.width) / 2 ** level, 30 + level * ((view.height - 80) / 4)];
+          return [((across + 0.5) * view.width) / 2 ** level, 30 + level * ((view.height - under) / 4)];
         };
         c.strokeStyle = view.look.dim;
         for (let i = 1; i < state.heap.length; i += 1) {
@@ -986,7 +1031,13 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.heap.length} in the heap, ${state.swaps} swaps up; the list is ${state.heap.join(' ')}`, 12, view.height - 14);
+        const lines = [`${state.heap.length} in the heap, ${state.swaps} swaps up; the list is`, ''];
+        for (const value of state.heap) {
+          const longer = `${lines.at(-1)} ${value}`.trim();
+          if (c.measureText(longer).width > view.width - 24) lines.push(String(value));
+          else lines[lines.length - 1] = longer;
+        }
+        lines.forEach((line, at) => c.fillText(line, 12, view.height - 10 - 15 * (lines.length - 1 - at)));
       },
       says: (state) => `${state.heap.length} in the heap; the top is ${state.heap[0] ?? 'nothing'}.`,
     },
@@ -1070,11 +1121,35 @@ def take(heap):
             at = least
     return top
 ```
+```python answer the-picture-left-in
+def put(heap, value):
+    heap.append(value)
+    at = len(heap) - 1
+    while at > 0 and heap[at] < heap[(at - 1) // 2]:
+        up = (at - 1) // 2
+        heap[at], heap[up] = heap[up], heap[at]
+        at = up
+    print('@bars heap', heap, at)
+
+
+def take(heap):
+    top, last = heap[0], heap.pop()
+    if heap:
+        heap[0], at = last, 0
+        while True:
+            children = [i for i in (2 * at + 1, 2 * at + 2) if i < len(heap)]
+            least = min([at] + children, key=lambda i: heap[i])
+            if least == at:
+                break
+            heap[at], heap[least] = heap[least], heap[at]
+            at = least
+    return top
+```
 
 ## A whole list at once
 To make a heap of a list you already have, you could `put` each one: n log n. There is a quicker way.
 
-Leave the list where it is. The second half are leaves, and a leaf is a heap of one. Walk back from the last parent, `n // 2 - 1`, to the root, and let each one **sink**.
+Leave the list where it is. The second half have no children: they are **leaves**, and a leaf is a heap of one. Walk back from the last parent, `n // 2 - 1`, to the root, and let each one **sink**.
 
 Most nodes are near the bottom, and have little room to sink. Added up, that is fewer swaps than there are nodes: O(n).
 
@@ -1107,6 +1182,7 @@ def made(a):
     swaps = heapify(a)
     return is_heap(a), swaps
 check('nine the wrong way round', lambda: made([9, 8, 7, 6, 5, 4, 3, 2, 1])[0], True)
+check('how many swaps that made', lambda: made([9, 8, 7, 6, 5, 4, 3, 2, 1])[1], 7)
 check('none, and one', lambda: (made([])[0], made([4])[0]), (True, True))
 import random
 check('a thousand at random', lambda: made([random.randrange(100) for _ in range(1000)])[0], True)
@@ -1194,6 +1270,8 @@ It sounds the wrong way round: a heap of the smallest, for the largest. But the 
 
 For n numbers that is O(n log 10), and room for ten.
 
+Python's heap is a plain list, and `heapq` works on it. `heapq.heappush(heap, one)` puts `one` in. `heapq.heapreplace(heap, one)` takes the top off, and puts `one` in.
+
 ```diagram
 title: The best k of a stream, kept in a heap of k with the smallest of them on top
 next[The next number]:::0 --> few{Fewer than k kept?}:::1
@@ -1223,7 +1301,16 @@ print(best([5, 1, 9, 3, 7, 8, 2], 3))
 ```python tests
 check('three of seven', lambda: best([5, 1, 9, 3, 7, 8, 2], 3), [9, 8, 7])
 check('fewer than asked for', lambda: best([2, 1], 5), [2, 1])
-check('of a million that nobody keeps', lambda: best((i * 7919 % 1000003 for i in range(200000)), 2), sorted((i * 7919 % 1000003 for i in range(200000)), reverse=True)[:2])
+check('the same number twice', lambda: best([5, 1, 5, 3], 2), [5, 5])
+def best_keeps_few():
+    import tracemalloc
+    tracemalloc.start()
+    best((i * 7919 % 1000003 for i in range(200000)), 2)
+    most = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    return most < 500_000
+check('it does not keep them all', best_keeps_few)
+check('of 200,000 that nobody keeps', lambda: best((i * 7919 % 1000003 for i in range(200000)), 2), sorted((i * 7919 % 1000003 for i in range(200000)), reverse=True)[:2])
 ```
 ```done
 Searching for the nearest words or pictures ends this way too: keep the best k, and forget the rest.
@@ -1245,7 +1332,7 @@ def best(stream, k):
 ## The nearest, the wrong way round
 Now the k points nearest to (0, 0), the smallest distances. The same idea turns round: keep k, with the **largest of the k on top**, since that is the one to go.
 
-Python's heap has only the smallest on top. This program forgot that, and gives the wrong points. Run it, and see which it keeps.
+The heap you have used has the smallest on top. This program forgot that, and gives the wrong points. Run it, and see which it keeps.
 
 The usual cure is a minus sign: put in `-distance`, and the smallest of those is the largest distance.
 
@@ -1353,7 +1440,7 @@ A **trie** has a letter on each step down. Words that begin alike share their wa
 
 How long finding takes goes by the length of the word, and not by how many there are.
 
-Here each node is a dictionary of letters, and the key `''` marks that a word ends.
+Here each node is a dictionary of letters, and the key `''` marks that a word ends. In `put`, `trie.setdefault(letter, {})` gives the node under that letter. Where there is none yet, it first puts an empty one there.
 
 ```diagram
 title: A trie of al, algebra, algorithm, apple and bat: words that begin alike share their way down; a round node is where a word ends, and a run of single letters is drawn as one link
@@ -1368,7 +1455,7 @@ top -- bat --> bat(bat):::3
 
 **In practice.** With a few links added, a trie finds thousands of words in a text in a single pass. This is the Aho-Corasick algorithm. Virus scanners can use it to look for the marks of many known viruses at once.
 
-> **Try it.** `put` is written. Write `begins(trie, start)`: all words that begin so, in order.
+> **Try it.** `put` is written. Write `begins(trie, start)`: all words that begin so, in the order of the alphabet.
 
 ```python start trie.py
 def put(trie, word):
@@ -1394,11 +1481,17 @@ print(begins(words, 'al'))
 ```python tests
 check('al', lambda: begins(words, 'al'), ['al', 'algebra', 'algorithm'])
 check('a whole word', lambda: begins(words, 'bat'), ['bat'])
+def begins_out_of_order():
+    trie = {}
+    for word in ['bat', 'algebra', 'al', 'algae']:
+        put(trie, word)
+    return begins(trie, 'al')
+check('put in out of order', begins_out_of_order, ['al', 'algae', 'algebra'])
 check('nothing begins so', lambda: begins(words, 'x'), [])
 check('all of them', lambda: begins(words, ''), ['al', 'algebra', 'algorithm', 'apple', 'bat'])
 ```
 ```done
-The way from an address to a network cable is found in a trie too, bit by bit, in every router.
+The way from an address to a network cable is found in a trie too, bit by bit, in many routers.
 ```
 ```python answer
 def put(trie, word):
@@ -1433,7 +1526,7 @@ for word in ['algebra', 'algorithm', 'apple', 'al', 'bat']:
 ## How many begin so?
 To say how many words begin with `a`, `begins` gathers all of them. For a list of names that a box suggests as you type, that is too slow.
 
-Trade room for time. Let each node keep a **count** of the words that pass through it, under the key `'#'`. `put` adds one at every node on its way. Then the answer is one walk down, and a look at the count. The check counts every look at a node.
+Trade room for time. Let each node keep a **count** of the words that pass through it, under the key `'#'`. `put` adds one at every node on its way, the top one too. Then the answer is one walk down, and a look at the count. The check counts every look at a node.
 
 > **Then.** Change `put` to keep the counts, let `begins` pass over them, and write `count_begins(trie, start)`. The words put in are all different.
 
@@ -1570,6 +1663,7 @@ print(shared(['flower', 'flow', 'flight']))
 check('flower, flow, flight', lambda: shared(['flower', 'flow', 'flight']), 'fl')
 check('nothing shared', lambda: shared(['dog', 'racecar']), '')
 check('one word is all of it', lambda: shared(['al', 'algebra', 'algorithm']), 'al')
+check('and that one comes last', lambda: shared(['algebra', 'al']), 'al')
 check('one word', lambda: shared(['moon']), 'moon')
 check('no words', lambda: shared([]), '')
 ```

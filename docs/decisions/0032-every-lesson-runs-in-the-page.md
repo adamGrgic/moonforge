@@ -87,11 +87,14 @@ does not have, run in the copy the build carries".
 ## Consequences
 
 - The download grows by Python: 6 to 13 MB by the card's estimate, not measured. The Mythwright carried is 223 MB.
+  *Added 2026-12-26:* it was measured since. Python is 13.4 MB on disk, and 5.4 to 6.4 MB compressed ([the trial](../trials/python.md)).
 - Python in the page is slower, and its first run waits. By how much is measured first, and lessons near the limit are changed.
 - The translator is ours to keep. A new C or CUDA lesson stays within what it knows, or teaches it more.
 - The page alone, as one file, runs what it runs today. A folder of the page runs every lesson from any web server, and a link opens a lab.
 - On Windows the agent waits until Mythwright holds a wall there. The lessons do not.
 - No licence named here was read yet. Each is read from its source and quoted, with its version, before what it covers is joined.
+  *Added 2026-12-26:* Python's were read since, Pyodide's and those of what is built into it. They are in `runners/python/licences/`, and
+  quoted in [the design](../one-download.md#licences).
 - Nothing a person made is changed. A JavaScript lesson they had changed is kept, marked, and still runs.
 
 ## Where it lives
@@ -99,3 +102,6 @@ does not have, run in the copy the build carries".
 Nothing of it is built. It is to live in `runners/`, `runner.html`, `src/programs.ts`, `src/program.ts`, `src/level.ts`, `server/src/`,
 `scripts/courses.mjs`, `checked-with.toml` and the package `moonforge-cuda`. `README.md`, `AGENTS.md`, `docs/plan.md`, `docs/errors.md` and
 `THIRD-PARTY-NOTICES.md` follow with the piece that makes each true.
+
+*Added 2026-12-26:* the start of Python is built since, in `runners/python`. The check in Node uses it (`scripts/courses.mjs check --page`), and
+there is no frame yet.

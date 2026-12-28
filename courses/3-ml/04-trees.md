@@ -19,7 +19,7 @@ How mixed is a group? **Gini** says: take two at random, how likely are they of 
 
 **In practice.** Gini is a common default measure of mixing in tools for growing trees. Another, called entropy, is often offered beside it, and the two usually choose much the same questions.
 
-> **Try it.** Write `gini(kinds)`: 1 less the sum of each kind's share, squared.
+> **Try it.** Write `gini(kinds)`: 1 less the sum of each kind's share, squared. A group of nobody counts as 0.
 
 ```python start gini.py
 from collections import Counter
@@ -117,7 +117,7 @@ GROUPS = ['aaab', 'aabb', 'aaaa', 'abcd', 'aaaaab', 'aabbcc']
 
 # The best question
 ## Try every border
-Try every column, and every value in it as the border. After each, how mixed are the two sides? A side counts by how many are in it.
+Try every column, and every value in it as the border. After each, how mixed are the two sides? Each side counts by its share of the rows, and the two are added up.
 
 The best question is the one that leaves the least mixing.
 
@@ -149,6 +149,7 @@ print(best(rows, ['small', 'small', 'small', 'large', 'large', 'large']))
 check('petals', lambda: best([[7, 1.4], [5, 1.5], [6, 1.3], [5, 4.5], [7, 4.1], [6, 5.0]], list('sssLLL')), (1, 1.5))
 check('nothing to ask where all are alike', lambda: best([[1], [2]], ['a', 'a']), None)
 check('one column', lambda: best([[1], [2], [3], [4]], list('abbb')), (0, 1))
+check('each side counts by how many are in it', lambda: best([[i] for i in range(1, 9)], list('aababbbb')), (0, 4))
 ```
 ```done
 It takes the best question now, and never looks ahead. Greedy, and good enough.
@@ -272,6 +273,8 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const left = 30;
         const wide = view.width - 60;
         const top = Math.max(...state.dots.map((one) => one.x));
@@ -294,7 +297,7 @@ simContract(
           c.setLineDash([4, 4]);
           c.beginPath();
           c.moveTo(border(state.best.at), 30);
-          c.lineTo(border(state.best.at), view.height - 40);
+          c.lineTo(border(state.best.at), view.height - 40 - foot);
           c.stroke();
           c.setLineDash([]);
         }
@@ -302,13 +305,14 @@ simContract(
         c.lineWidth = 2;
         c.beginPath();
         c.moveTo(border(state.at), 30);
-        c.lineTo(border(state.at), view.height - 40);
+        c.lineTo(border(state.at), view.height - 40 - foot);
         c.stroke();
         c.lineWidth = 1;
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const now = mixing(state.dots, state.at);
-        c.fillText(`${state.at} left, ${state.dots.length - state.at} right: weighed Gini ${now.toFixed(3)}. Dashed: the best so far.`, 12, view.height - 12);
+        const said = `${state.at} left, ${state.dots.length - state.at} right: weighed Gini ${now.toFixed(3)}.\nDashed: best so far.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `The border has ${state.at} dots on its left.`,
     },
@@ -348,7 +352,7 @@ check('each border', lambda: [round(PAPER[b], 2) for b in (1, 2, 3, 4)], [round(
 check('the best', lambda: BEST, 4)
 ```
 ```done
-0.4, 0.47, 0.47 and 0.3: the fourth border is best, and it is worth asking, as 0.3 is below 0.48. Two of the four borders would have made it worse than not asking.
+0.4, 0.47, 0.47 and 0.3: the fourth border is best, and it is worth asking, as 0.3 is below 0.48. The other three help less, and two of them hardly at all: 0.47 against 0.48. No border can make it worse than not asking.
 ```
 ```python answer
 PAPER = {1: 0.4, 2: 0.47, 3: 0.47, 4: 0.3}
@@ -357,7 +361,7 @@ BEST = 4
 
 # Grow the tree
 ## The same problem again
-Ask the best question. Now there are two smaller groups. Each is **the same problem again**, so call yourself for both. Stop when a group is all alike, or the tree is deep enough.
+Ask the best question. Now there are two smaller groups. Each is **the same problem again**, so `grow` calls itself for both, and the two calls give back the tree's left and right. `deep` is how many questions deep it may still go: hand on one less each time. Stop, and give the most common kind, when a group is all alike, `deep` is 0, or `best` gives None.
 
 Here the kinds are two moons that hold each other, which no straight line can part. The grid shows what the tree says everywhere.
 
@@ -416,6 +420,7 @@ def right(deep):
     return sum(ask(tree, row) == k for row, k in zip(rows, kinds)) / len(rows)
 check('with no questions it says what is most common', lambda: grow([[0, 0], [1, 1], [2, 2]], [0, 1, 1], 0), 1)
 check('one question', lambda: grow([[0, 0], [1, 1]], [0, 1], 3), (0, 0, 0, 1))
+check('one deep, and no deeper', lambda: grow([[0, 0], [1, 0], [2, 0], [3, 0]], [0, 1, 1, 0], 1), (0, 0, 0, 1))
 check('five deep, over 93 in a hundred', lambda: right(5) > 0.93)
 check('it ends by itself', lambda: right(50), 1.0)
 ```
@@ -476,6 +481,8 @@ Each rule is the questions on the way down, joined by `and`, then what it says. 
 - `x0 <= 1 -> a`
 - `x0 > 1 and x1 <= 2 -> b`
 - `x0 > 1 and x1 > 2 -> c`
+
+`asked` holds the questions on the way down so far. At the top there are none, `()`, and each call for a side hands on one more.
 
 > **Then.** Write `rules(tree)`, a list of such lines, left before right, each border to two places with `round`. A tree that is a single end says `always -> ` and its kind.
 
@@ -673,7 +680,7 @@ function best(rows) {
 
 `ends(tree)` counts the ends of a tree.
 
-> **Then.** Give `grow` a fourth number, `least`: a group of fewer rows than that is an end, and asks nothing. With `least = 20`, how many ends are left, and how much is still right?
+> **Then.** Give `grow` a fourth number, `least`, which is 1 where none is given: a group of fewer rows than that is an end, and asks nothing. With `least = 20`, how many ends are left, and how much is still right?
 
 ```python start least.py on
 def ends(tree):
@@ -755,7 +762,7 @@ def ends(tree):
 
 # The wisdom of a crowd
 ## Many different mistakes
-Ask 800 people how heavy an ox is. Each is off, but the mean of all was once found to be within a pound. Their mistakes cancel out, **if they are different mistakes**.
+Ask 800 people how heavy an ox is. Each is off, but the mean was once within a pound. Their mistakes cancel out, **if they are different mistakes**.
 
 Trees that all learn from the same rows make the same mistakes. So give each tree rows drawn at random, with some twice and some not at all, and let it look at only some of the columns. Then let them vote. That is a **random forest**.
 
@@ -798,7 +805,9 @@ simContract(
       kind: '2d',
       draw(c, state, view) {
         const per = Math.ceil(Math.sqrt(state.voters));
-        const size = Math.min(22, (view.height - 70) / per);
+        // The words stand beside the voters, or under them where many voters leave no room: on a phone.
+        const beside = view.width - 50 - per * Math.min(22, (view.height - 70) / per) >= 162;
+        const size = Math.min(22, (view.height - (beside ? 70 : 104)) / per);
         state.last.forEach((right, i) => {
           c.fillStyle = right ? view.look.tints.green : view.look.tints.red;
           c.beginPath();
@@ -808,12 +817,16 @@ simContract(
         const yes = state.last.filter(Boolean).length;
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const x = 50 + per * size;
-        c.fillText(state.asked ? `Last question: ${yes} of ${state.voters} right, so the majority is ${yes * 2 > state.voters ? 'right' : 'wrong'}.` : 'Play it to ask.', x, 40);
+        const [x, y] = beside ? [50 + per * size, 34] : [12, view.height - 64];
+        const [x2, y2] = beside ? [x, 98] : [150, view.height - 64];
+        const vote = yes * 2 > state.voters ? 'right' : 'wrong';
+        const said = state.asked ? ['Last question:', `${yes} of ${state.voters} right,`, ...(beside ? [`so the majority is ${vote}.`] : ['so the majority', `is ${vote}.`])] : ['Play it to ask.'];
+        said.forEach((line, at) => c.fillText(line, x, y + 18 * at));
         if (state.asked) {
-          c.fillText(`After ${state.asked} questions:`, x, 70);
-          c.fillText(`the majority right ${Math.round((100 * state.crowd) / state.asked)} times in a hundred,`, x, 90);
-          c.fillText(`the first voter alone ${Math.round((100 * state.alone) / state.asked)}.`, x, 110);
+          c.fillText(`After ${state.asked} questions:`, x2, y2);
+          c.fillText('the majority right', x2, y2 + 18);
+          c.fillText(`${Math.round((100 * state.crowd) / state.asked)} times in a hundred,`, x2, y2 + 36);
+          c.fillText(`the first voter alone ${Math.round((100 * state.alone) / state.asked)}.`, x2, y2 + 54);
         }
       },
       says: (state) => `${state.asked} questions asked.`,
@@ -823,11 +836,11 @@ simContract(
 );
 ```
 
-- The chart: each voter is right 60 times in a hundred. How often is the majority?
+- In the chart, each voter is right with chance 0.6.
 
 **In practice.** Random forests need little tuning. They are a common first try on tables.
 
-> **Try it.** Write `majority(n, p)`: n voters, an odd number, each right with chance p. How often is more than half right? `math.comb(n, k)` counts the ways in which k of n are.
+> **Try it.** Write `majority(n, p)`: n voters, an odd number, each right with chance p. How often is more than half right? `math.comb(n, k)` counts the ways in which k of n are, and each has the chance `p**k * (1-p)**(n-k)`.
 
 ```python start crowd.py
 import math
@@ -963,21 +976,21 @@ rows = list(range(10000))
 ## Each learns what the last got wrong
 In a forest all trees learn at once. In **boosting** they learn in turn, and each learns only **what the ones before got wrong**.
 
-Begin with the mean. Look at what is left over at each point. Let a tiny tree with one question learn that. Add a tenth of it to the model, and look again.
+Begin with the mean. Look at what is left over at each point. Let a tiny tree with one question learn that. Add a share of it to the model, here three tenths, and look again.
 
 ```diagram
 across
 title: Boosting: each tiny tree learns what is left over, and a share of it is added
 model(The model so far):::3 --> left[What is left over at each point]:::0
 left --> stump[A tiny tree learns it]:::2
-stump -- a tenth of it --> model
+stump -- a share of it --> model
 ```
 
 After a hundred tiny trees there is a fine curve. On tables of data, this still beats neural networks more often than not.
 
 **In practice.** Boosted trees are a usual choice for tables of data, such as payments, loans or sales, and often win contests on them. What is left is the slope of the loss turned round: this too is gradient descent.
 
-> **Try it.** `stump` is there: the best single question. Write the two lines that go round: what is left, and adding a share of the new stump.
+> **Try it.** `stump` is there: the best single question. It gives back a function, so `tree(x)` is what the stump says at `x`. Write the two lines that go round: what is left, and adding a share of the new stump.
 
 ```python start boost.py
 import math

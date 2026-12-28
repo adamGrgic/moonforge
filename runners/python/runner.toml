@@ -1,13 +1,15 @@
-# Python in the page: what it is, and the files it is started from by python.mjs. The files are in no repository. Whoever builds Moonforge
-# brings them by their own word, and each is held to its size and SHA-256 here (docs/one-download.md, "Python").
+# Python in the page: what it is, and the files it is started from by python.mjs, which goes into the build with them. The files are in no
+# repository. Whoever builds Moonforge brings them by their own word, and each is held to its size and SHA-256 here (docs/one-download.md,
+# "Python").
 # Another version is new files, new sums, and the line BUILT in python.mjs.
 
 name = "Pyodide"
 version = "314.0.8"
 language = "Python 3.14.2"
 endings = ["py"]
+starts = "python.mjs"
 source = "https://github.com/pyodide/pyodide"
-licence = "Its text has not been read yet, nor those of Python and of the libraries built into it. It is read and quoted before any of this is given out."
+licence = "MPL-2.0, in licences/pyodide.txt. Python and the libraries built into it have their own: licences/README.md says which text is whose. All of them go with these files wherever they are given out."
 
 [[files]]
 name = "pyodide.mjs"

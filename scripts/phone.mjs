@@ -1,7 +1,8 @@
 // A check in a browser of the page on a phone (narrow.tsx, narrow.css), upright and on its side: one column with no sideways scroll;
 // the index a drawer from the band's button, closed again by choosing a lesson in it; the foot's Lesson, Output and Ask each showing its
 // own view; a picture, an Assembly lab and a program's step that is typed in, run and checked; the gear's menu inside the screen; and
-// every press at least a finger wide.
+// every press at least a finger wide. At 390 by 844, dark and light, the tabs and the top of the title are read dot by dot: nothing
+// lies over them that is not there with the foot hidden.
 //
 //   node scripts/phone.mjs LINK    LINK as `./moonforge open` prints it (with MOONFORGE_COPY for a copy of its own)
 //
@@ -183,6 +184,62 @@ try {
   await rest(900);
   say(await page.evaluate(() => !document.documentElement.hasAttribute('data-mf-narrow') && !document.querySelector('.mf-foot')), 'a window as wide as a desktop’s has no foot');
   say(!!(await box('.pg-left')) && !!(await box('.pg-side')), 'and has the index and the column beside the lesson in their places');
+
+  // The top 56 px, over which a browser with no graphics card laid a white strip while the foot was wholly opaque: held to the same dots
+  // with the foot hidden, where the sky is whole. The pictures are of the whole window, since one of the strip alone does not show it.
+  // The sky is made to stand still by reduced motion. What is let pass is for its grain and what little it goes on as it is drawn anew:
+  // 6 of 255 in a colour, and one dot in fifty. By the sky's own colours a white strip changes nearly every dot, in the light look by
+  // some 20 and in the dark by far more.
+  const [WIDE, TALL, STRIP, OFF] = [390, 844, 56, 6];
+  const dots = WIDE * STRIP;
+  const reader = await browser.newPage();
+  /** How many dots of a strip of the window, from `top` down, are not alike in two pictures of it. */
+  const unlike = (one, other, top) => reader.evaluate(async ({ pictures, top, wide, tall, off }) => {
+    const [a, b] = await Promise.all(pictures.map(async (picture) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${picture}`;
+      await image.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: wide, height: tall });
+      const drawn = canvas.getContext('2d');
+      drawn.drawImage(image, 0, -top);
+      return drawn.getImageData(0, 0, wide, tall).data;
+    }));
+    let count = 0;
+    for (let at = 0; at < a.length; at += 4) if ([0, 1, 2].some((colour) => Math.abs(a[at + colour] - b[at + colour]) > off)) count += 1;
+    return count;
+  }, { pictures: [one, other].map((each) => each.toString('base64')), top, wide: WIDE, tall: STRIP, off: OFF });
+  for (const look of ['dark', 'light']) {
+    // A link works once, so the sign-in it gave the first window is given to this one: without it the page has no lesson.
+    const phone = await browser.newContext({ viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouch: true, colorScheme: look, reducedMotion: 'reduce', storageState: await context.storageState() });
+    const still = await phone.newPage();
+    await still.goto(link);
+    await still.waitForSelector('.mf-foot');
+    await still.waitForTimeout(2500);
+    say(await still.evaluate(() => [...document.querySelectorAll('.nb-page h2')].some((one) => one.checkVisibility())), `a lesson is open in the window the top is read in, ${look}`);
+    // The window is made a little shorter and put back before each picture, so that all of it is drawn anew: a page that stands still is
+    // otherwise drawn again only where it changed, and a strip from before could stay in the picture it is held to.
+    const picture = async (foot, name) => {
+      await still.evaluate((seen) => void (document.querySelector('.mf-foot').style.visibility = seen), foot);
+      await still.setViewportSize({ width: WIDE, height: TALL - 4 });
+      await still.waitForTimeout(300);
+      await still.setViewportSize({ width: WIDE, height: TALL });
+      await still.waitForTimeout(700);
+      return still.screenshot(shots ? { path: `${shots}/${name}-${look}.png` } : {});
+    };
+    say((await still.evaluate(() => document.documentElement.hasAttribute('data-light'))) === (look === 'light'), `the page is in the ${look} look where the phone is`);
+    // Until two in a row are alike, so that what is still coming in as the page opens is not taken for the strip.
+    let before = await picture('', '10-top');
+    let shown = await picture('', '10-top');
+    let moved = await unlike(before, shown, 0);
+    for (let k = 0; k < 6 && moved > 0; k++) ([before, shown] = [shown, await picture('', '10-top')], (moved = await unlike(before, shown, 0)));
+    const hidden = await picture('hidden', '11-top-no-foot');
+    const gone = await unlike(shown, hidden, TALL - STRIP);
+    say(gone > 0, `the foot is out of the picture the top is held to, ${look} (${gone} dots of its place changed)`);
+    const off = await unlike(shown, hidden, 0);
+    say(off <= dots / 50, `nothing lies over the tabs and the top of the title at ${WIDE}, ${look}: ${off} of the top ${dots} dots are not as they are with the foot hidden (${Math.floor(dots / 50)} let pass; ${moved} changed by themselves)`);
+    await phone.close();
+  }
+  await reader.close();
 } finally {
   await browser.close();
 }

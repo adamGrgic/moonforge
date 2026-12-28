@@ -27,22 +27,22 @@ renamed once; one you named yourself is left as it is.
 
 Each lesson is a lab, and you need to have written small programs before: most are in Python.
 
-**Every lesson is a program you run.** There are 484 in the courses, in 106 parts, and 470 of them check whether what you wrote
-is right. Most go on past their first exercise, in 610 further steps, and 33 open with a worked example. Where each runs:
+**Every lesson is a program you run.** There are 494 in the courses, in 108 parts, and 480 of them check whether what you wrote
+is right. Most go on past their first exercise, in 627 further steps, and 33 open with a worked example. Where each runs:
 
 | Lessons | In | Where it runs |
 |---|---|---|
 | 20 | WGSL | in the page, on your own graphics card, through WebGPU |
 | 6 | shaders (GLSL) | in the page, drawn with WebGL2 |
-| 433 | Python | in the Mythwright Moonforge carries, behind a wall, with no network |
-| 1 | C | the same |
-| 7 | LLVM's language | the same, step by step, by a small interpreter of Moonforge's in Python |
-| 17 | CUDA | the same: on your NVIDIA card once CUDA is installed, and on the processor until then |
+| 443 | Python | in the Mythwright Moonforge carries, behind a wall, with no network; or in the page, [where the build was given Python's files](#python-in-the-page) |
+| 1 | C | in the Mythwright Moonforge carries, behind that wall |
+| 7 | LLVM's language | where Python runs, in the page or behind that wall, step by step, by a small interpreter of Moonforge's in Python |
+| 17 | CUDA | in the page, which stands in for a graphics card, with nothing installed; on your NVIDIA card once CUDA is installed |
 
 Beside the courses, the app's own 17 lessons run in the page: Assembly's two labs on a simulated processor, and GPUs' first four
 parts, in shaders. A shader's steps are checked by what its picture shows at a few points: lit, dark or a colour, at a given time.
 
-**CUDA's lessons** run on the processor where no CUDA compiler is found, and the output says that it stood in for a card. Where an
+**CUDA's lessons** run in the page where no CUDA compiler is found, and the output says that it stood in for a card. Where an
 NVIDIA driver is, a line under a CUDA lesson's cell offers *Install CUDA for your graphics card*, and so does the Graphics panel. One
 press shows NVIDIA's licence, then fetches NVIDIA's compiler from NVIDIA, 82.8 MB, and checks every file. The lessons then run on
 your card, and Remove takes it away again ([decision 0029](docs/decisions/0029-packs-are-fetched-from-their-maker-at-a-press.md)).
@@ -113,7 +113,13 @@ is, and one only you changed stays as you left it. One you both changed keeps yo
 Keep mine and Take theirs. A new lesson is marked new, and one that ships no longer goes, unless you changed it
 ([decision 0015](docs/decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)). A lesson you moved to a part of your own is
 brought up to date there too, as long as nothing in it is yours
-([decision 0040](docs/decisions/0040-a-lesson-is-brought-up-where-the-person-put-it.md)).
+([decision 0040](docs/decisions/0040-a-lesson-is-brought-up-where-the-person-put-it.md)). Where you moved a whole course so, its new lessons
+are offered in one line at the end of that part, and go in only when you press Put them in. After Not now they are in the part's menu,
+under New lessons… ([decision 0041](docs/decisions/0041-a-new-lesson-is-offered-where-the-person-put-its-course.md)).
+
+What you or the agent deleted can be put back later too: **Deleted…** in the Project menu lists the last fifty things, and each goes back
+where it was, with its words. Nothing you made since is changed
+([decision 0042](docs/decisions/0042-the-last-fifty-things-deleted-can-be-put-back.md)).
 
 You can make workspaces of your own and switch between them at the top right. A folder `moonforge-…` beside this one, with a `courses/`
 folder in it, is a package: each of its courses comes as a workspace of its own
@@ -133,9 +139,9 @@ tools and CUDA on your card would be packs of one press each. It is a design, no
 
 | For | You need |
 |---|---|
-| Building it | Linux, or Windows with Linux beside it (WSL). [Node](https://nodejs.org) 24 and [Rust](https://www.rust-lang.org) 1.95 or newer. [moonglass](https://github.com/MythwrightAI/moonglass) in a folder `moonglass` beside this one, with `npm ci` run in it. |
-| The lessons that are programs, which is most of them | **bubblewrap** (`bwrap`), which holds the wall a program runs behind. **Python 3**, for the Python lessons and LLVM's. **Node**, which building needs already, for the JavaScript lessons. **A C and C++ compiler** (`gcc` and `g++`), for C's lessons and CUDA's. And [Mythwright](https://github.com/MythwrightAI/mythwright) on the machine that builds it: the build puts a copy inside Moonforge, and nothing else ever looks for one. |
-| CUDA's lessons on your own graphics card | **An NVIDIA driver.** Then a CUDA lesson offers *Install CUDA for your graphics card*: one press fetches NVIDIA's compiler from NVIDIA, 82.8 MB, once you accept NVIDIA's licence ([decision 0029](docs/decisions/0029-packs-are-fetched-from-their-maker-at-a-press.md)). It needs `curl`, `tar` and `xz`. A `nvcc` of your own on the path is used too. Without either they run on the processor, and say so. |
+| Building it | Linux, or Windows with Linux beside it (WSL). [Node](https://nodejs.org) 24 and [Rust](https://www.rust-lang.org) 1.95 or newer. [moonglass](https://github.com/MythwrightAI/moonglass) 0.390.0 or newer in a folder `moonglass` beside this one, with `npm ci` run in it. |
+| The lessons that are programs, which is most of them | **bubblewrap** (`bwrap`), which holds the wall a program runs behind. **Python 3**, for the Python lessons and LLVM's. **A C and C++ compiler** (`gcc` and `g++`), for C's lessons, and for a CUDA program with C++ in it that the page does not know. And [Mythwright](https://github.com/MythwrightAI/mythwright) on the machine that builds it: the build puts a copy inside Moonforge, and nothing else ever looks for one. |
+| CUDA's lessons on your own graphics card | **An NVIDIA driver.** Then a CUDA lesson offers *Install CUDA for your graphics card*: one press fetches NVIDIA's compiler from NVIDIA, 82.8 MB, once you accept NVIDIA's licence ([decision 0029](docs/decisions/0029-packs-are-fetched-from-their-maker-at-a-press.md)). It needs `curl`, `tar` and `xz`. A `nvcc` of your own on the path is used too. Without either they run in the page, and say so. |
 
 Each of these is the system's own, and Moonforge installs none of them. It downloads nothing by itself either: its server is built
 without the network, so what it is built from is fetched once, by your own word. Then it is built and opened:
@@ -145,6 +151,18 @@ cargo fetch --manifest-path server/Cargo.toml   # once
 ./moonforge open      # builds it, starts it, and prints a link that opens it once
 ./moonforge stop
 ```
+
+<a id="python-in-the-page"></a>**Python in the page.** A build that is given the four files of Pyodide runs Python in the page, in a frame that reaches
+nothing, and nobody is asked first. Fetch them yourself, put them in a folder `python`, and name the folder that one is in, once:
+
+```sh
+MOONFORGE_RUNNERS_FROM=/where/it/is ./moonforge open
+```
+
+[runner.toml](runners/python/runner.toml) says which files, from where, and their sizes and sums, which the build holds them to. It keeps them, so a
+later build needs no folder named. Without them Python runs as in the table above. A program in the page may take 512 MB of memory and ten
+seconds. This is new. It was tried in Chromium 149 on Linux, without a window on the desktop, and in no other browser yet
+([docs/one-download.md](docs/one-download.md#how-python-starts-in-it)).
 
 **The app** is its page and a small server of its own in Rust (`server/`), which keeps what you make and runs without any agent.
 
@@ -179,10 +197,11 @@ The second prints a link that signs that device in once, within ten minutes. A p
 this machine's, make the link here and send it to the phone. `./moonforge reach list` says what is listed, and
 `./moonforge reach remove NAME` takes a name off.
 
-**The page alone** is one file, which opens in a browser by itself, with no server:
+**The page alone** is one file, which opens in a browser by itself, with no server. A second file beside it runs JavaScript programs:
 
 ```sh
 node ../moonglass/scripts/panel.mjs page src --out dist/index.html
+node scripts/runner.mjs dist/runner.html
 ```
 
 **As an app of its own on Windows**, from Linux beside it (WSL), once moonglass's window is built for Windows
@@ -198,9 +217,9 @@ It carries the Mythwright the build carried, so that Windows needs nothing more 
 
 | You have | What runs |
 |---|---|
-| The page alone | The app's own lessons, which are in the page itself: Assembly's two labs on the simulated processor, and GPUs' first four parts, its two lessons that draw and 13 lessons of shaders. No course comes with the page alone. What you write is kept by the browser. |
+| The page alone | The app's own lessons, which are in the page itself: Assembly's two labs on the simulated processor, and GPUs' first four parts, its two lessons that draw and 13 lessons of shaders. No course comes with the page alone. What you write is kept by the browser. A JavaScript program of your own runs too, with `runner.html` beside the page. |
 | The app | All of the above, and every course to read. The other 26 lessons of GPUs run in the page too, on your own graphics card. What you make is kept on your disk. An agent beside you, on an agent program you have. |
-| The app, and what still needs installing | The 458 lessons that are programs: 433 in Python, and the rest in C, CUDA and LLVM's language. Each is run behind the wall of the Mythwright Moonforge carries, with no network. A program whose language has no tool here is not run, and says why. |
+| The app, and what still needs installing | The 468 lessons that are programs: 443 in Python, and the rest in C, CUDA and LLVM's language. CUDA's run in the page with nothing installed, and so do Python's and LLVM's where the build was given Python's files. Each of the others is run behind the wall of the Mythwright Moonforge carries, with no network. A program whose language has no tool here is not run, and says why. |
 
 The Mythwright it carries is started only when a program is first run or an agent first asked for, with its data in Moonforge's own
 folder. It ends with Moonforge's server, however that ends
@@ -243,7 +262,7 @@ node scripts/courses.mjs check courses/*                   # courses: every less
 
 Among the others a step says the first 20 things it found and how many more; `--only` with its name says them all.
 
-Last checked with moonglass 0.274.0, and with the Mythwright `checked-with.toml` names.
+Last checked with moonglass 0.390.0, and with the Mythwright `checked-with.toml` names.
 
 ## How it is laid out
 
@@ -255,15 +274,19 @@ A part is a tree: folders, lessons, code, simulations and its conversation. What
 ([decision 0005](docs/decisions/0005-a-project-is-a-tree-and-all-that-is-seen-is-of-it.md)).
 
 **The page.** A lesson is one page. On the left is the index: the project's parts and lessons, with each lesson's cells folded
-under it. A cell turns green once it is done, and the one you are at has a yellow dot. In the middle is the notebook. On the right,
-flush with the page, is what the cell in focus comes to: the run's output, the registers and memory, or the picture, with Full
-screen under it. Ctrl+\\ folds the index away and back.
+under it. A cell turns green once it is done, and the one you are at has a yellow dot. A program that is a cell of no lesson, as one put
+in a part of your own, has a line of its own there, with no dot. So has a simulation the agent made, once you opened it, and an output
+you kept, where its file is not beside it. While one of these is in front, the lesson its tab holds has no yellow dot. In the middle is
+the notebook. On the right, flush with the page, is what the cell in focus comes to: the run's output, the registers and memory, or the
+picture, with Full screen under it. Where the two do not fit side by side, as with Ask open in a small window, it is under the
+notebook, two fifths of the height at most, and scrolls by itself. Ctrl+\\ folds the index away and back.
 
 **Tabs** run along the top, as in a browser. Each holds a lesson of its own, kept with where it was scrolled across a reload, and +
 opens another. At the top right are the workspace, Ask, Open in another window, and the gear, with the menus under it: Project,
 Lesson, Run, View, Widgets and Help. The panels it had before the page are a press away: *Lesson as one page*, in View, turns
 the page off and on. A workspace chosen opens at the lesson last open in it, whatever is in front: in the tab that holds that lesson,
-else in the tab last in front. Coming back finds that tab's lesson there again, where it was scrolled.
+else in the tab last in front. Coming back finds that tab's lesson there again, where it was scrolled. In a workspace with nothing in it
+the tab says *Nothing here yet*, and keeps its lesson to come back to.
 
 **On a phone** the page is one column, upright or on its side. The notebook fills the screen, and the button at the top left
 puts the index out as a drawer; choosing a lesson in it puts it back. A bar along the foot goes between the Lesson, its Output

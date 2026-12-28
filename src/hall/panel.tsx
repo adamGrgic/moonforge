@@ -3,7 +3,7 @@
 // own, with a title, a look and keys that would be Moonforge's.
 
 import type { ComponentChildren, RefObject } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../../moonglass/src/core/app.ts';
 import type { SimMeasures } from '../../../moonglass/src/core/simulation.ts';
 import type { SimStage } from '../../../moonglass/src/core/simstage.ts';
@@ -19,32 +19,14 @@ import type { Box } from './lay.ts';
 import { layHall } from './lay.ts';
 import type { Measuring } from './measuring.ts';
 import { SHIFT } from './model.ts';
+import type { Picked } from './note.ts';
+import { meets, noteFor } from './note.ts';
 import type { Order1, Row } from './says.ts';
-import { areaName, areaSaid, cameTo, charted, comesLater, ENDS, endSaid, LATER, machineSaid, newsOf, order1Said, ownersSaid, rowsOf, shiftSaid, shipsName, signsSaid, stationSaid, stepName, whoseSaid, YOURS_SAID } from './says.ts';
+import { areaName, areaSaid, betterSaid, cameTo, charted, comesLater, ENDS, endSaid, LATER, machineSaid, newsOf, order1Said, ownersSaid, pressedSaid, rowsOf, shiftSaid, shipsName, signsSaid, stationSaid, stepName, whoseSaid, YOURS_SAID } from './says.ts';
 import type { HallPlayer, Made, Shifts } from './shift.ts';
 import { hallStage } from './stage.ts';
 import type { HallLesson, HallNow } from './stand.ts';
 import { nextLesson, toMeasure } from './stand.ts';
-
-/** The machine whose steps are shown, and the step of it that was asked for; or the place on the line that was pressed. */
-export class Picked {
-  role: string | null = null;
-  step: string | null = null;
-  /** A station by its id, or an end of the line. */
-  place: string | null = null;
-  /** Whether the hall was opened for it, and is to have the keyboard once it is drawn. */
-  wanted = false;
-  private readonly heard = new Set<() => void>();
-  listen = (heard: () => void): (() => void) => (this.heard.add(heard), () => void this.heard.delete(heard));
-  pick(role: string | null, step: string | null = null): void {
-    [this.role, this.step, this.place] = [role, step, null];
-    for (const one of this.heard) one();
-  }
-  pickPlace(place: string | null): void {
-    [this.role, this.step, this.place] = [null, null, place];
-    for (const one of this.heard) one();
-  }
-}
 
 export interface HallOn {
   app: MoonGlass;
@@ -63,6 +45,11 @@ export interface HallOn {
   /** Opens the hall in a window of its own; null in one. */
   apart: (() => void) | null;
 }
+
+/** The button over the box that is marked. */
+const PRESSED = '.hall-press[aria-pressed="true"]';
+/** Brings a box of the floor into sight whole, with the least scrolling that does it. */
+const bring = (one: Element) => one.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
 export function HallPanel(on: HallOn) {
   const { chosen, shifts, measuring, picked } = on;
@@ -100,6 +87,17 @@ export function HallPanel(on: HallOn) {
     setAgain(false);
   };
   const within = (event: FocusEvent) => box.current!.contains(event.relatedTarget as Node | null);
+  /** What is about to go may have the keyboard: then the box it is said of has it. */
+  const toBox = (goes: string) => {
+    if (document.activeElement?.closest(goes)) box.current!.querySelector<HTMLElement>(PRESSED)?.focus();
+  };
+  /** Puts away the note, and then the mark, with the steps that are said of it. */
+  const away = () => {
+    toBox('.hall-said, .hall-part.is-steps');
+    return picked.away();
+  };
+  // A note lies over the floor, and what plays there is to be seen.
+  useEffect(() => (player ? picked.follow(player, () => toBox('.hall-said')) : undefined), [player]);
   return (
     <div
       class="hall mg-quiet-scroll"
@@ -108,7 +106,7 @@ export function HallPanel(on: HallOn) {
       onFocusIn={() => player && on.keyed(player)}
       onFocusOut={(event) => !within(event) && on.keyed(null)}
       onKeyDown={(event) => {
-        if (!player || !hallKey(event as unknown as Parameters<typeof hallKey>[0], player)) return;
+        if (!player || !hallKey(event as unknown as Parameters<typeof hallKey>[0], player, away)) return;
         event.preventDefault();
         event.stopPropagation();
       }}
@@ -214,6 +212,17 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
   const seen = player as unknown as SimPlayer;
   /** Where a box of the hall is on the floor, for the button that lies over it. */
   const over = (box: Box) => ({ left: `${box.x * tile!}px`, top: `${box.y * tile!}px`, width: `${box.w * tile!}px`, height: `${box.h * tile!}px` });
+  const steps = useRef<HTMLElement>(null);
+  /** Brings the steps of the machine that was pressed into sight, and gives them the keyboard. */
+  const toSteps = () => {
+    const [pane, part] = [box.current!, steps.current!];
+    part.focus({ preventScroll: true });
+    pane.scrollTop += part.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12;
+  };
+  /** A box the keyboard reached is brought in. Under a mouse the floor stays where it is, or the press would miss. */
+  const reached = ({ target }: FocusEvent) => {
+    if ((target as Element).matches('.hall-press:focus-visible')) bring(target as Element);
+  };
   // What stands on the line and is no lesson's looks like a machine too, and says what it is.
   const places = [{ id: ENDS[0], box: hall.entrance }, ...hall.stations, { id: ENDS[1], box: hall.dock }];
   return (
@@ -271,8 +280,8 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
       {/* Before the first shift that something was built for there is nothing to lay beside it, and order 1 has the room. */}
       {shifts.ended && (last || !unread) && <CameTo rows={cameTo(now, made, shifts.model!, shifts.ended, last)} />}
       {stage && tile !== null && (
-        <Room box={room}>
-          <div class="hall-floor" role="group" aria-label={`The hall. ${KEYS_SAID}`} tabIndex={0} style={{ width: `${hall.wide * tile}px`, height: `${hall.high * tile}px` }}>
+        <Room box={room} over={<Said on={on} now={now} pane={box} floor={room} tile={tile} toSteps={toSteps} />}>
+          <div class="hall-floor" role="group" aria-label={`The hall. ${KEYS_SAID}`} tabIndex={0} style={{ width: `${hall.wide * tile}px`, height: `${hall.high * tile}px` }} onFocusIn={reached}>
             <Stage app={app} player={seen} stage={stage} now={now} made={made} />
             {hall.areas.map(({ id, machine }) => (
               <button
@@ -280,9 +289,10 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
                 type="button"
                 class="hall-press"
                 aria-pressed={picked.role === id}
+                aria-expanded={picked.role === id && picked.noted}
                 aria-label={machineLabel(now, id)}
                 style={over(machine)}
-                onClick={() => picked.pick(picked.role === id ? null : id)}
+                onClick={() => picked.press('role', id)}
               />
             ))}
             {places.map(({ id, box: at }) => (
@@ -291,9 +301,10 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
                 type="button"
                 class="hall-press"
                 aria-pressed={picked.place === id}
+                aria-expanded={picked.place === id && picked.noted}
                 aria-label={stationSaid(now, id)?.name}
                 style={over(at)}
-                onClick={() => picked.pickPlace(picked.place === id ? null : id)}
+                onClick={() => picked.press('place', id)}
               />
             ))}
           </div>
@@ -302,7 +313,7 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
       <div class="hall-transport">
         <TransportBar model={player} app={app} label="The shift" />
       </div>
-      <MinuteSaid player={player} now={now} made={made} />
+      {/* The tips of the bar open right under it, in empty room: the signs, or the sentence of the minute where there are none, stand clear of them. */}
       {signs.length > 0 && (
         <ul class="hall-signs" aria-label="The signs beside a mark">
           {signs.map(({ sign, says }) => (
@@ -315,6 +326,7 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
           ))}
         </ul>
       )}
+      <MinuteSaid player={player} now={now} made={made} />
 
       <div class="hall-under">
         {order1 && !unread && <Desk on={on} now={now} one={order1} />}
@@ -338,7 +350,7 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
             </div>
           ))}
         </Part>
-        <Machine on={on} now={now} />
+        <Machine on={on} now={now} at={steps} />
         <Part title="This shift and the last" wide>
           <Shown shifts={shifts} player={player} now={now} made={made} />
         </Part>
@@ -369,14 +381,88 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
 
 /** The box the floor scrolls in, a part of its own: moonglass finds the edges it is cut at from when the part that asks for it first
  *  appears, and the floor is there only once the size of its tiles is known. The box round it has the keyboard's line, which would fade
- *  with the floor. */
-function Room({ box, children }: { box: RefObject<HTMLDivElement | null>; children: ComponentChildren }) {
+ *  with the floor, and so has what is said over it. */
+function Room({ box, over, children }: { box: RefObject<HTMLDivElement | null>; over: ComponentChildren; children: ComponentChildren }) {
   useCutEdges(box);
   return (
     <div class="hall-view">
       <div class="hall-room" ref={box}>
         {children}
       </div>
+      {over}
+    </div>
+  );
+}
+
+const boxOf = (one: Element): Box => {
+  const { left, top, width, height } = one.getBoundingClientRect();
+  return { x: left, y: top, w: width, h: height };
+};
+/** The same without its scrollbars. */
+const roomOf = (one: Element): Box => ({ ...boxOf(one), w: one.clientWidth, h: one.clientHeight });
+
+/** What the box that was pressed is, beside it: its name and its sentence, and for a machine the way to its steps. It lies over the floor and
+ *  has no place of its own there, so nothing moves for it; when it is open and where it goes are note.ts's to say. It is out of sight while
+ *  its box is. Its words are read out as they change, and nothing else that is said of a press is. */
+function Said({ on, now, pane, floor, tile, toSteps }: { on: HallOn; now: HallNow; pane: { readonly current: HTMLDivElement | null }; floor: RefObject<HTMLDivElement | null>; tile: number; toSteps: () => void }) {
+  const { role, place } = on.picked;
+  const note = useRef<HTMLDivElement>(null);
+  const said = on.picked.noted ? pressedSaid(now, on.picked) : null;
+  useLayoutEffect(() => {
+    const [its, room, around] = [note.current!, floor.current!, pane.current!];
+    const pressed = said && room.querySelector(PRESSED);
+    /** Puts it there, or out of sight, where it can still be reached with the keyboard. */
+    const stand = (at: Box | null, view: Box | null = null) => {
+      its.toggleAttribute('data-out', !!pressed && !at);
+      its.style.transform = at && view ? `translate(${Math.round(at.x - view.x)}px, ${Math.round(at.y - view.y)}px)` : '';
+    };
+    if (!pressed) return stand(null);
+    /** What else in the hall is seen to have the keyboard. */
+    const keyboard = (): Box | null => {
+      const at = document.activeElement;
+      return at && around.contains(at) && !at.contains(pressed) && !its.contains(at) && at.matches(':focus-visible') ? boxOf(at) : null;
+    };
+    const where = () => noteFor(boxOf(pressed), boxOf(its), roomOf(room), roomOf(around), keyboard());
+    const put = () => stand(where(), boxOf(its.parentElement!));
+    // As the pane scrolls the note goes with its box by itself, and is only to go out of sight with it and come back.
+    const passed = () => {
+      if (!where() !== its.hasAttribute('data-out')) put();
+    };
+    // The keyboard may go to something the note lies over, which is then to be seen; or to the note, out of sight as its box is.
+    const came = () => {
+      if (its.hasAttribute('data-out') && its.contains(document.activeElement)) return bring(pressed), put();
+      const at = keyboard();
+      if (at && meets(at, boxOf(its))) put();
+    };
+    put();
+    const watch = new ResizeObserver(put);
+    watch.observe(room);
+    watch.observe(its);
+    room.addEventListener('scroll', put, { passive: true });
+    around.addEventListener('scroll', passed, { passive: true });
+    around.addEventListener('focusin', came);
+    return () => {
+      watch.disconnect();
+      room.removeEventListener('scroll', put);
+      around.removeEventListener('scroll', passed);
+      around.removeEventListener('focusin', came);
+    };
+  }, [role, place, tile, said?.name, said?.says]);
+  return (
+    <div class={said ? 'hall-said is-here' : 'hall-said'} ref={note}>
+      <div role="status">
+        {said && (
+          <>
+            <strong>{said.name}</strong>
+            <p>{said.says}</p>
+          </>
+        )}
+      </div>
+      {said?.steps && (
+        <button type="button" class="mg-control mg-button" onClick={toSteps}>
+          Show its steps
+        </button>
+      )}
     </div>
   );
 }
@@ -435,6 +521,7 @@ function Stage({ app, player, stage, now, made }: { app: MoonGlass; player: SimP
 /** What the last shift and this one come to at their ends, over the floor, whatever minute is played: a table of moonglass's has a row for
  *  each measure, and would put the floor out of sight. */
 function CameTo({ rows }: { rows: Row[] }) {
+  const better = betterSaid(rows);
   return (
     <div class="hall-desk">
       <Part title="At the end of the shift">
@@ -453,28 +540,32 @@ function CameTo({ rows }: { rows: Row[] }) {
             </div>
           ))}
         </dl>
-        {whoseSaid(rows).map((one) => (
-          <p key={one} class="hall-by">
-            {one}
-          </p>
-        ))}
+        <div class="hall-came-by">
+          {better && <p class="hall-by">{better}</p>}
+          <div>
+            {whoseSaid(rows).map((one) => (
+              <p key={one} class="hall-by">
+                {one}
+              </p>
+            ))}
+          </div>
+        </div>
       </Part>
     </div>
   );
 }
 
-/** The steps of the machine that was pressed, each with its lesson, what it came to and what it does; and of a place on the line what is
- *  done there. The sentence is in the same place of the page whichever is pressed, so that it is read out as it changes. */
-function Machine({ on, now }: { on: HallOn; now: HallNow }) {
-  const { step, place } = on.picked;
+/** The steps of the machine that was pressed, each with its lesson, what it came to and what it does. What the machine is, is read out where
+ *  it was pressed, and not here again. */
+function Machine({ on, now, at }: { on: HallOn; now: HallNow; at: RefObject<HTMLElement | null> }) {
+  const { step } = on.picked;
   const role = on.picked.role !== null && now.file.areas[on.picked.role] ? on.picked.role : null;
-  const station = place === null ? null : stationSaid(now, place);
   const all = role === null ? [] : machineSaid(now, role);
+  const title = role !== null ? areaName(now, role) : 'A machine’s steps';
   return (
-    <Part title={role !== null ? areaName(now, role) : (station?.name ?? 'A machine’s steps')}>
-      <p class="hall-says" role="status">
-        {role !== null ? areaSaid(now, role) : (station?.says ?? 'Press a machine in the hall to see its steps, or a station on the line to see what is done there.')}
-      </p>
+    <section class="hall-part is-steps" ref={at} tabIndex={-1} aria-label={title}>
+      <SmallHeading level={3}>{title}</SmallHeading>
+      <p class="hall-says">{role !== null ? areaSaid(now, role) : 'Press a machine in the hall, and its steps are here.'}</p>
       {all.length > 0 && (
         <ol class="hall-steps">
           {all.map((one) => (
@@ -499,7 +590,7 @@ function Machine({ on, now }: { on: HallOn; now: HallNow }) {
         </ol>
       )}
       {all.length > 0 && !on.open && <p class="hall-by">Lessons open in Moonforge’s own window, and not in this one.</p>}
-    </Part>
+    </section>
   );
 }
 

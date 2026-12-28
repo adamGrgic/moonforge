@@ -165,16 +165,21 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const wide = Math.min(80, (view.width - 24) / state.slots.length);
+        // Many slots stand in two rows, and on a phone in three.
+        const across = Math.min(state.slots.length, view.width < 400 ? 6 : 8);
+        const down = Math.min(76, (view.height - 78) / Math.ceil(state.slots.length / across));
+        const wide = Math.min(80, (view.width - 24) / across);
         c.font = '13px sans-serif';
         state.slots.forEach((line, slot) => {
           const now = state.last && state.last.slot === slot;
+          const x = 12 + (slot % across) * wide;
+          const y = 30 + Math.floor(slot / across) * down;
           c.fillStyle = now ? (state.last.hit ? view.look.accent : view.look.tints.orange) : view.look.faint;
-          c.fillRect(12 + slot * wide, 30, wide - 6, 40);
+          c.fillRect(x, y, wide - 6, 40);
           c.fillStyle = view.look.ink;
-          c.fillText(line === null ? 'empty' : `line ${line}`, 16 + slot * wide, 55);
+          c.fillText(line === null ? 'empty' : `line ${line}`, x + (wide < 60 ? 1 : 4), y + 25);
           c.fillStyle = view.look.dim;
-          c.fillText(`slot ${slot}`, 16 + slot * wide, 88);
+          c.fillText(`slot ${slot}`, x + (wide < 60 ? 1 : 4), y + 58);
         });
         c.fillStyle = view.look.ink;
         const said = state.last ? `address ${state.last.address}: line ${state.last.line}, slot ${state.last.slot}, a ${state.last.hit ? 'hit' : 'miss'}` : 'The cache begins empty.';
@@ -300,7 +305,7 @@ def misses2(addresses, sets):
 
 # Rows before columns
 ## One long list
-A table of numbers lies in memory as one long list: its first row, then its second, and on. In a table of `n` columns, the number at row `i`, column `j` is at place `i · n + j`, and each takes 8 bytes.
+A table of numbers lies in memory, from address 0, as one long list: its first row, then its second, and on. In a table of `n` columns, the number at row `i`, column `j` is at place `i · n + j`, and each takes 8 bytes.
 
 ```diagram
 across
@@ -317,7 +322,7 @@ In Data structures and algorithms, a row was quick and a column slow. The cache 
 
 **In practice.** A library such as PyTorch can turn a table on its side without moving a single number. It changes how the places are counted. Copying the result into its new order can pay if it is read many times.
 
-> **Try it.** Write `by_rows(n)` and `by_columns(n)`: the addresses of an `n` by `n` table, in the order each walk fetches them. How many times the misses does the walk down the columns have? Decide, then run.
+> **Try it.** Write `by_rows(n)` and `by_columns(n)`: the addresses of an `n` by `n` table, in the order each walk fetches them. At `n=128`, how many times the misses does the walk down the columns have? Decide, then run.
 
 ```python start walks.py
 LINE = 64
@@ -368,7 +373,7 @@ check('a table that fits the cache', lambda: (_misses(by_rows(16), 64), _misses(
 check('one that does not', lambda: (_misses(by_rows(64), 64), _misses(by_columns(64), 64)), (512, 4096))
 ```
 ```done
-The same sum, and in these tables eight times the misses. How a loop walks through memory can matter more than what it does there.
+The same sum, and in the three larger tables eight times the misses. The two smaller ones fit the cache whole, and there both walks miss equally often. How a loop walks through memory can matter more than what it does there.
 ```
 ```python answer
 LINE = 64
@@ -456,7 +461,7 @@ Down its columns, the table of 64 by 64 missed eight times as often as along its
 - a line is 64 bytes, and its slot is `line % slots`,
 - a number takes 8 bytes, and row `i`, column `j` of an `n` by `n` table is at place `i · n + j`.
 
-Write `cycles(addresses, slots)`: the cycles of a loop fetching these addresses in order, from an empty cache. And `slower(n, slots)`: the cycles of the walk down the columns, by those along the rows.
+Write `cycles(addresses, slots)`: the cycles of a loop fetching these addresses in order, from an empty cache. And `slower(n, slots)`: the cycles of the walk down the columns, divided by those along the rows.
 
 **In practice.** Two pieces of a program can each run quickly alone and slow one another down when run together. If their lines keep taking the same cache slots, each throws out what the other needs. These are called conflict misses.
 
@@ -492,7 +497,7 @@ check('a smaller cache', lambda: slower(32, 16), _slower(32, 16))
 check('a table of 24 by 24', lambda: slower(24, 16), _slower(24, 16))
 ```
 ```done
-Not 8 times but 6.8: a miss is not all that a fetch costs, and the work is the same both ways. And 40 by 40 costs the same both ways, though it does not fit the cache either. Down a column of 64 by 64, the lines fall on only 8 of the 64 slots and push each other out. Down a column of 40 by 40, each line has a slot of its own. Where addresses fall in the cache decides, so count before you say a walk is slow. The next parts of this course are not written yet.
+Not 8 times but 6.8: a miss is not all that a fetch costs, and the work is the same both ways. And 40 by 40 costs the same both ways, though it does not fit the cache either. Down a column of 64 by 64, the lines fall on only 8 of the 64 slots and push each other out. Down a column of 40 by 40, each line has a slot of its own. Where addresses fall in the cache decides, so count before you say a walk is slow.
 ```
 ```python answer
 def cycles(addresses, slots):
@@ -517,7 +522,7 @@ def slower(n, slots):
 ## A few numbers nobody reads
 The walk down 64 by 64 was slow because its column's lines fell on 8 slots. Make each row a little longer than the table, with numbers nobody reads at its end, and the column's lines move apart.
 
-> **Then.** Write `padded(n, pad, slots)`: the cycles of the walk down the columns of an `n` by `n` table kept in rows of `n + pad` numbers, by the cycles of the walk along the rows of the plain table. Which is better for 64 by 64: a pad of 1 or of 8? Decide, then run.
+> **Then.** Write `padded(n, pad, slots)`: the cycles of the walk down the columns of an `n` by `n` table kept in rows of `n + pad` numbers, divided by the cycles of the walk along the rows of the plain table. Which is better for 64 by 64: a pad of 1 or of 8? Decide, then run.
 
 ```python start padded.py on
 def padded(n, pad, slots):
@@ -535,7 +540,7 @@ check('a pad of one', lambda: round(padded(64, 1, 64), 3), 1.247)
 check('a pad of eight', lambda: padded(64, 8, 64), 1.0)
 ```
 ```done
-A pad of 8, a whole line, makes the slow walk cost no more than the quick one: each line of a column falls on a slot of its own. That is an eighth more memory, for a loop more than six times as fast.
+A pad of 8, a whole line, makes the slow walk cost no more than the quick one: each line of a column falls on a slot of its own. That is an eighth more memory, for a loop more than six times as fast. The next parts of this course are not written yet.
 ```
 ```python answer
 def cycles(addresses, slots):

@@ -35,11 +35,13 @@ const WRITTEN = 'input, textarea, select, [contenteditable="true"], [role="slide
 /** What Space presses. */
 const PRESSED = 'button, a[href], summary, [role="button"], [role="tab"], [role="switch"]';
 
-/** Does what a key does, and says whether it did anything: a key that is written, pressed or taken by what has the keyboard is let be. */
-export function hallKey({ key, target, ...press }: Press, player: HallPlayer): boolean {
+/** Does what a key does, and says whether it did anything: a key that is written, pressed or taken by what has the keyboard is let be. Esc
+ *  puts away what is said of the box that was pressed: `away` does it, and says whether anything was. */
+export function hallKey({ key, target, ...press }: Press, player: HallPlayer, away: () => boolean = () => false): boolean {
   const does = Object.hasOwn(KEYS, key) ? KEYS[key] : undefined;
-  if (!does || press.ctrlKey || press.metaKey || press.altKey || press.defaultPrevented || press.isComposing) return false;
+  if ((!does && key !== 'Escape') || press.ctrlKey || press.metaKey || press.altKey || press.defaultPrevented || press.isComposing) return false;
   if (target?.closest?.(WRITTEN) || (key === ' ' && target?.closest?.(PRESSED))) return false;
+  if (!does) return away();
   does(player);
   return true;
 }

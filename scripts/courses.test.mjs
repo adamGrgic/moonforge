@@ -4,12 +4,13 @@ import { packsOf, standsOf } from '../src/course/packs.ts';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { filesNamed } from '../src/notebook.ts';
 import { GIVEN } from '../src/places.ts';
 import { INK, inked } from '../src/visuals.ts';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { broughtOf } from '../src/hall/chosen.ts';
 import { largest, ROLES } from '../src/hall/largest.ts';
-import { namesAstray, namesWrong, ownLessons, ownNamesAstray, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
+import { hintsWrong, namesAstray, namesWrong, ownLessons, ownNamesAstray, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
   const { workspace, part } = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python\nshown\n```\n> **Try it.** Do.\n```python start a_b.py\n# not a title\nx = 1\n```\n```python tests\ncheck("x", x, 2)\n```\n```done\nWell.\n```\n```python answer\nx = 2\n```\n', 'x.md');
@@ -20,6 +21,21 @@ test('a course is read from its Markdown, and a lesson of it keeps the code that
   const [pack] = packsOf([{ ...workspace, parts: [part, { id: 'No Id', name: 'x', lessons: [] }] }]);
   assert.deepEqual(pack?.parts.map((each) => [each.id, each.lessons.length]), [['w1', 1]]);
   assert.deepEqual(packsOf({}), []);
+});
+
+test('with no compiler on the computer the lessons in CUDA are run as the page runs them, all 17, and the check says so', () => {
+  const at = (one) => join(import.meta.dirname, '..', 'courses', one);
+  let answers = 0;
+  for (const [folder, count, ...more] of [['10-cuda', 16], ['20-papers', 1, '--only', 'paper2-product']]) {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', at(folder), at('stands'), ...more], { encoding: 'utf8', env: { PATH: '' } });
+    assert.equal(status, 0, stdout + stderr);
+    assert.match(stdout, new RegExp(`^${count} lessons\\b.*, 0 wrong\\.`, 'm'));
+    assert.doesNotMatch(stdout, /not run/);
+    const [, right, of] = /^With no compiler here, CUDA was run as the page runs it: (\d+) of (\d+) answers right\. The slowest: /m.exec(stdout) ?? [];
+    assert.ok(right && right === of, stdout);
+    answers += Number(right);
+  }
+  assert.ok(answers >= 17, String(answers));
 });
 
 test('a course that is not whole says which file and what is missing', () => {
@@ -258,6 +274,21 @@ test('every lesson that ships is packed with its words, and the app reads every 
     }
 });
 
+test('every step and example that is packed is read by the app, and every file a lesson names is there', () => {
+  const folder = join(import.meta.dirname, '..', 'courses');
+  // The languages a stand teaches the app first, or every lesson in one of them would be left out.
+  standsOf(standsIn([folder]));
+  const packs = packed(partsIn([folder]), GIVEN);
+  const read = new Map(packsOf(packs).flatMap((pack) => pack.parts.flatMap((part) => part.lessons.map((one) => [one.id, one]))));
+  const missing = [];
+  for (const one of packs.flatMap((pack) => pack.parts.flatMap((part) => part.lessons))) {
+    const files = [read.get(one.id), ...(read.get(one.id)?.steps ?? [])].filter(Boolean).map(({ id, file }) => ({ id, file }));
+    for (const step of [one, ...(one.steps ?? []), ...(one.examples ?? [])]) if (!files.some(({ id }) => id === step.id)) missing.push(`${one.id}: ${step.file} is packed and not read`);
+    for (const name of filesNamed(one.lesson)) if (!files.some(({ file }) => file === name)) missing.push(`${one.id}: its words name ${name}, which is not there`);
+  }
+  assert.deepEqual(missing, []);
+});
+
 /** A lesson of three steps: the first, one that goes on from it, and one that begins anew. */
 const STEPPED = `workspace: w | W
 project: w1 | 1 · One
@@ -332,6 +363,115 @@ test('a lesson may have several steps, each its own program with its own checks 
   // A lesson of one step is given as it was, its words alone.
   const [single] = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n> **Try it.** Do.\n```python start a.py\nx = 1\n```\n', 'x.md').part.lessons;
   assert.deepEqual([single.lesson, single.steps], ['Words.\n\n> **Try it.** Do.', []]);
+});
+
+/** STEPPED with these hints after its first program, each a block. */
+const hinting = (...hints) => STEPPED.replace("check('x', lambda: x, 2)\n```\n", (tests) => tests + hints.map((one) => `\`\`\`hint\n${one}\n\`\`\`\n`).join(''));
+
+test('hints stand after the program they are of, are packed with it in their order, and the app reads them with it', () => {
+  const both = hinting('What is it now?', 'How far is two\nfrom **that**?').replace('```done\nFour.', '```hint\nWhat is four of?\n```\n```hint\nIs it on the line above?\n```\n```done\nFour.');
+  const read = partOf(both, 'x.md');
+  const [one] = read.part.lessons;
+  assert.deepEqual([one.hints, one.steps.map((step) => step.hints)], [['What is it now?', 'How far is two\nfrom **that**?'], [['What is four of?', 'Is it on the line above?'], undefined]]);
+  assert.deepEqual([wordsWrong(one), hintsWrong(one)], [[], []]);
+  const [plain] = partOf(STEPPED, 'x.md').part.lessons;
+  assert.deepEqual([one.lesson, one.id], [plain.lesson, plain.id], 'they are not among its words');
+  const [pack] = packed([read]);
+  const given = pack.parts[0].lessons[0];
+  assert.deepEqual([given.hints, given.steps.map((step) => step.hints)], [one.hints, one.steps.map((step) => step.hints)]);
+  const [lab] = packsOf([pack])[0].parts[0].lessons;
+  assert.deepEqual([lab.hints, lab.steps.map((step) => step.hints)], [one.hints, one.steps.map((step) => step.hints)]);
+  // A shader is judged by what its picture shows, and has them as any other step.
+  const shader = { id: 'w1-s', title: '1 · S', lesson: 'Words.', file: 's.glsl', start: 'x', expect: ['at 0 0 lit: It is dark.'], hints: ['One?', 'Two?'] };
+  assert.deepEqual(packsOf([{ id: 'w', name: 'W', parts: [{ id: 'w1', name: 'P', lessons: [shader] }] }])[0].parts[0].lessons[0].hints, ['One?', 'Two?']);
+});
+
+test('a lesson without hints is packed as it was, letter for letter', () => {
+  const read = partOf(STEPPED, 'x.md');
+  const [plain] = packed([read]);
+  assert.equal(
+    JSON.stringify(plain.parts[0].lessons[0]),
+    JSON.stringify({ id: 'w1-a', title: '1 · First', lesson: read.part.lessons[0].lesson, file: 'a.py', start: 'x = 1', tests: "check('x', lambda: x, 2)", steps: [{ id: 'w1-a--s-b', file: 'b.py', start: 'y = x', tests: "check('y', lambda: y, 4)", done: 'Four.', on: true }, { id: 'w1-a--s-c', file: 'c.py', start: "print('nothing yet')", expect: ['it'] }] }),
+  );
+  const [lab] = packsOf([plain])[0].parts[0].lessons;
+  assert.ok(!('hints' in lab) && lab.steps.every((step) => !('hints' in step)));
+});
+
+test('a hint over 40 words, one alone or more than four, and one with a line of an answer are refused, and so is one after an example', () => {
+  const said = (...hints) => hintsWrong(partOf(hinting(...hints), 'x.md').part.lessons[0]);
+  const many = (n) => Array.from({ length: n }, () => 'word').join(' ');
+  assert.deepEqual(said(many(40), many(3)), []);
+  assert.deepEqual(said(many(41), many(3)), ['hint 1 of a.py has 41 words, and at most 40 are read']);
+  assert.deepEqual(said('One?'), ['a.py has one hint alone: write two to four, the first a question that points at the idea']);
+  assert.deepEqual(said('1?', '2?', '3?', '4?', '5?'), ['a.py has 5 hints: write two to four']);
+  assert.deepEqual(said('One?', ''), ['hint 2 of a.py is empty: write what it says, or take it out']);
+  assert.deepEqual(said('One?', 'Write `x = 2` there.'), ['hint 2 of a.py has a line of its answer in it, "x = 2": say what it does, and leave the line to be written']);
+  assert.throws(() => partOf(STEPPED.replace('```python start a.py', '```python example walk.py\nw = 1\n```\n```hint\nWhy?\n```\n```python start a.py'), 'x.md'), /has hint after the example walk\.py: an example is run and not judged, so it has no hint/);
+  assert.throws(() => partOf(STEPPED.replace('The words of the first.', '```hint\nWhy?\n```'), 'x.md'), /has hint before its program/);
+  // One that nobody could open: a program with nothing to check has no Check my answer to stand under.
+  assert.deepEqual(hintsWrong({ file: 'a.py', start: 'x = 1', hints: ['One?', 'Two?'] }), ['a.py has hints and no tests or expect: a hint stands under Check my answer, and it has none']);
+  // Hints of a further step are held to the same, and a long dash is refused in one as in any words.
+  assert.deepEqual(hintsWrong({ file: 'a.py', start: '', steps: [{ file: 'b.py', start: '', tests: 'x', hints: ['One?'] }] }), ['b.py has one hint alone: write two to four, the first a question that points at the idea']);
+  assert.deepEqual(wordsWrong(partOf(hinting('One \u2014 or two?', 'Two?'), 'x.md').part.lessons[0]), ['has a long dash or a tab']);
+});
+
+test('a line of an answer counts in a hint by its names and numbers: a bracket, a return, a remark or a line the learner has already does not', () => {
+  const said = (answer, hint, more = {}) => hintsWrong({ file: 'a.py', start: 'def f(a, b):\n    c = a', tests: 'x', answer, hints: ['One?', hint], ...more }).length;
+  for (const answer of ['return end', 'return', ')', '])', 'else:', 'try:', 'out = []', 'while ready:', 'break', '# add the two', 'def f(a, b):', '    c = a']) assert.equal(said(answer, `Write \`${answer.trim()}\` there, and add the two, while ready.`), 0, answer);
+  for (const [answer, hint] of [
+    ['    total += one', 'What does `total += one` do?'],
+    ['total += one  # so far', 'total+=one'],
+    ['for one in row:', 'Go on for one in row.'],
+    ['return end if done == n else None', 'Give `end if done == n else None`.'],
+    ['a = seen.get(at - k, 0)', '`a` = `seen.get(at - k, 0)`'],
+  ]) assert.equal(said(answer, hint), 1, answer);
+  assert.equal(said('total += one', 'What does `subtotal += one` do?'), 0, 'a name is taken whole');
+  assert.equal(said('x = 1', 'Write y = 2.', { others: [{ name: 'other', code: 'y = 2' }] }), 1, 'and any right answer is held so');
+  assert.equal(said('x = 1', 'Is y = 2 right?', { fails: [{ name: 'wrong', code: 'y = 2' }] }), 0, 'one that must fail is no answer');
+  assert.equal(said('float d = 1.0; // far', 'Is it float d = 1.0?', { file: 'a.glsl' }), 1);
+});
+
+test('the course check refuses what is wrong with a hint, and passes a lesson whose hints are right', () => {
+  const at = mkdtempSync(join(tmpdir(), 'hints-'));
+  const checked = (...hints) => {
+    writeFileSync(join(at, '01-a.md'), hinting(...hints));
+    const { status, stdout } = spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', at], { encoding: 'utf8' });
+    return [status, stdout.split('\n').filter((line) => line.startsWith('wrong: '))];
+  };
+  try {
+    assert.deepEqual(checked('What is it now?', 'How far is two from that?'), [0, []]);
+    assert.deepEqual(checked('What is it now?'), [1, ['wrong: w1-a: a.py has one hint alone: write two to four, the first a question that points at the idea']]);
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+});
+
+test('the course check keeps the first 65,536 bytes of what a program prints, as the computer does, and refuses an answer whose checks are cut', () => {
+  const at = mkdtempSync(join(tmpdir(), 'loud-'));
+  // Beside the words there are 26 bytes: the two marks and the check, each with the end of its line, and that of the words.
+  const answer = (name, letters) => `\`\`\`python answer${name}\ndef f():\n    print("é" * ${letters})\n    return 1\n\`\`\`\n`;
+  try {
+    writeFileSync(join(at, '01-a.md'), `workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n> **Try it.** Do.\n\n\`\`\`python start a.py\ndef f():\n    pass\n\`\`\`\n\`\`\`python tests\ncheck("one", f, 1)\n\`\`\`\n${answer('', 1)}${answer(' all-that-is-kept', (65_536 - 26) / 2)}${answer(' one-letter-more', (65_536 - 26) / 2 + 1)}${answer(' far-more', 400_000)}`);
+    const { status, stdout } = spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', at], { encoding: 'utf8' });
+    const says = 'is not right: It printed more than is kept, so not every check could be looked at. Print less, and check it again.';
+    assert.deepEqual(stdout.split('\n').filter((line) => line.startsWith('wrong: ')), ['far-more', 'one-letter-more'].map((name) => `wrong: w1-a: its answer "${name}" ${says}`));
+    assert.equal(status, 1);
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+});
+
+test('every challenge that ships has hints for each program that is judged, the first of them a question', () => {
+  for (const [course, count] of [['81-dsa-challenges', 5], ['82-lm-challenges', 4]]) {
+    const lessons = partsIn([join(import.meta.dirname, '..', 'courses', course)]).flatMap(({ part }) => part.lessons);
+    const judged = lessons.flatMap((one) => [one, ...one.steps]).filter((one) => one.tests || one.expect);
+    assert.equal(judged.length, count);
+    for (const one of judged) {
+      assert.ok(one.hints?.length >= 2, `${one.file} has hints`);
+      assert.match(one.hints[0], /\?$/, `the first hint of ${one.file} asks`);
+    }
+    for (const one of lessons) assert.deepEqual(hintsWrong(one), []);
+  }
 });
 
 test('a step whose file is renamed keeps the id its old name gave it, by id=', () => {

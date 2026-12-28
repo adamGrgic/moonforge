@@ -3,7 +3,7 @@ project: cheap1 | 1 · Smaller numbers
 joins: running | Running models
 
 # Round to eight bits
-A model is a long list of numbers, its **weights**. You pay for the memory that holds them.
+To answer, a model works with a long list of numbers, its **weights**. You pay for the memory that holds them.
 
 A weight is usually kept in 32 or 16 **bits**. A bit is a switch, on or off; 32 hold a number to about seven digits.
 
@@ -15,13 +15,13 @@ Eight bits make 256 patterns. Mark 256 **levels**, evenly spaced from the smalle
 | 8 | 256 | 0.25 |
 | 4 | 16 | 0.125 |
 
-To use a weight, turn its number back into where that level lies. It comes back close, not exact.
+To use a weight, turn its number back into where that level lies: close, not exact.
 
-The program does this to sixteen weights and draws both rows.
+The program does this to sixteen weights.
 
 **In practice.** Some models are shared with their weights already rounded to four or eight bits. One way to do this is to choose the levels separately for each small group of weights. A large weight then stretches the levels of its own group alone.
 
-> **Try it.** Write `worst(before, after)`: the largest distance between a weight and what came back for it.
+> **Try it.** Write `worst(before, after)`: the largest distance between a weight and what came back for it. `zip` pairs them up.
 
 ```python start round.py id=cheap1-round-py
 # The same "chance" numbers on every run: each is worked out from the one before it.
@@ -78,7 +78,7 @@ check('nothing moved', lambda: worst([4, 5], [4, 5]), 0.0)
 check('of the sixteen, at most half a gap', lambda: _within_half_a_gap(worst(weights, back)))
 ```
 ```done
-At most half the gap between two levels, since each weight went to the nearest. The two rows of bars look the same, and one packs into 128 bits where the other took 512, plus the two numbers that place the levels. The lists here only show the sums: a real model packs each level's number into its 8 bits.
+At most half the gap between two levels, since each weight went to the nearest. The two rows of bars look the same, and one packs into 128 bits where the other took 512, plus the two numbers that place the levels. The lists here are not packed: a real model packs each level's number into its 8 bits.
 ```
 ```python answer
 seed = 7
@@ -117,7 +117,7 @@ print(f'the worst one moved {worst(weights, back):.5f}')
 ## One far weight
 One weight far from the others stretches the levels for all of them. Here the first of the sixteen is made 8, and the gap between levels grows with it, for every weight.
 
-Give each group of a few weights levels of its own, from its own smallest to its own largest. A far weight then stretches only its own group's levels. Each group keeps two numbers more, a small price for four or more weights.
+Give each group of a few weights levels of its own, from its own smallest to its own largest. A far weight then stretches only its own group's levels. Each group keeps two numbers more. At 32 bits each they take twice the room of four weights at 8 bits, so real groups are larger, often 32 to 128 weights.
 
 > **Then.** Write `round_in_groups(numbers, size)`: each run of `size` numbers rounded to 256 levels of its own, and turned back, as the whole row was above.
 
@@ -237,15 +237,15 @@ print(f'the same, levels for each four: {worst(spiked, round_in_groups(spiked, 4
 ```
 
 # What is lost
-Rounding can move a weight. What counts is whether the model then answers differently.
+Rounding can move a weight. What counts is whether the model answers differently.
 
 A toy model has two rows of sixteen weights, one for **yes** and one for **no**. A question is sixteen numbers. A row multiplies each weight by its number and adds them up: that is its **score**. The row with the higher score is the answer.
 
 With `bits` bits there are `2 ** bits` levels (`**` is "to the power of"): 256 for 8 bits, 4 for 2. Fewer bits, less memory, coarser levels.
 
-The program asks 200 questions of the exact model and of the rounded one, and counts where they disagree.
+The program asks the exact model and the rounded one 200 questions, and counts where they disagree.
 
-Decide first at how many bits an answer changes. Then write it and run.
+Decide first: going down from 8 bits, where does the first answer change? Then write it and run.
 
 **In practice.** To test a rounded model, ask it and the original model the same questions. Count how many answers each gets right. An answer that changes need not be a worse one.
 
@@ -330,7 +330,7 @@ check('one weight alone stays', lambda: _near(rounded([5], 8)), [5])
 check('the row it was given is left as it was', lambda: _after([0, 0.4, 1], 1), [0, 0.4, 1])
 ```
 ```done
-Eight bits changed none of the 200 answers, four changed 5, and one changed 27: somewhere between lies the bargain. A changed answer is not always a worse one. This counts where the rounded model disagrees with the exact one, and whether either is right is another test, on questions whose answers are known. A toy says which way it goes, and not how far.
+Eight bits changed none of the 200 answers, four changed 5, and one changed 27: a good choice lies between. A changed answer is not always a worse one. This counts where the rounded model disagrees with the exact one, and whether either is right is another test, on questions whose answers are known. A toy says which way it goes, and not how far.
 ```
 ```python answer
 seed = 9
@@ -385,9 +385,9 @@ for bits in range(8, 0, -1):
 ## Close calls
 Which answers change? A question is answered by the larger of two scores. Where they lie far apart, rounding moves them both a little and the larger stays larger. Where they lie close, a little is enough.
 
-The **margin** of a question is how far apart its two scores lie.
+The **margin** of a question is how far apart its two scores lie in the exact model, before any rounding.
 
-> **Then.** Write `margin(question)`. The program then prints, at 3 bits, the largest margin among the answers that changed, beside the median margin of all 200. Decide first how they compare.
+> **Then.** Write `margin(question)`. The program then prints, at 3 bits, the largest margin among the answers that changed. Beside it stands the **median** margin of all 200: the one in the middle, when they stand in order of size. Decide first how the two compare.
 
 ```python start margin.py on
 def margin(question):
@@ -415,6 +415,7 @@ def _close_calls():
 
 check('the first question', lambda: margin(questions[0]), abs(score(yes, questions[0]) - score(no, questions[0])))
 check('never below zero', lambda: all(margin(question) >= 0 for question in questions), True)
+check('scores of 1 and -1 lie 2 apart, and not 0: how many of the 200 questions have a wrong margin', lambda: sum(abs(margin(one) - abs(score(yes, one) - score(no, one))) > 1e-9 for one in questions), 0)
 check('those that changed were close calls', _close_calls)
 ```
 ```done
@@ -488,7 +489,7 @@ To run a model yourself you rent a **graphics card**, a part that does many mult
 
 Eight bits are a **byte**. A **GB**, a gigabyte, is a thousand million bytes. So a thousand million weights at 8 bits each take 1 GB, and at 32 bits, 4 GB.
 
-A model is named by its weights: "7B" has seven thousand million.
+A model is named by its weights: "7B" has seven billion (thousand million).
 
 The program lists three models at 32, 16, 8 and 4 bits. Each gets the smallest card that holds its weights and a fifth more: our allowance for the room a model works in.
 
@@ -561,11 +562,13 @@ print('@bars GB-for-7B-at-32-16-8-and-4-bits', sizes)
 ```
 
 ## The room it works in
-The fifth more for the room a model works in was a guess. Much of that room is the **cache** of the next part: for each token so far, each layer keeps two rows, a key and a value, as wide as the model.
+The fifth more for the room a model works in was a guess. Much of that room is the **cache** of the next part: what the model keeps of every token so far, so as not to work it out again.
 
-So the cache takes `2 · layers · width · tokens` numbers. A model of 7B has about 32 layers 4096 wide.
+A model works on a token in steps, one after another, called its **layers**. Each layer keeps two rows of numbers for each token, called its key and its value. A row is `width` numbers long.
 
-> **Then.** Write `cache_gb(layers, width, tokens, bits)`. How long a conversation fills 8 GB of cache at 16 bits, for the 7B model? Decide, then run.
+So the cache takes `2 · layers · width · tokens` numbers. A model of 7B has about 32 layers, and rows of 4096.
+
+> **Then.** Write `cache_gb(layers, width, tokens, bits)`: the GB those numbers take. The program tries four lengths of conversation, from 1,000 tokens to 128,000. Between which two does the 7B model's cache pass 8 GB, at 16 bits? Decide, then run.
 
 ```python start cache.py on
 def cache_gb(layers, width, tokens, bits):
@@ -576,12 +579,12 @@ for tokens in [1000, 8000, 32000, 128000]:
     print(f'7B, {tokens} tokens: {cache_gb(32, 4096, tokens, 16):.2f} GB of cache')
 ```
 ```python tests
-check('one token, one layer', lambda: cache_gb(1, 1000, 1, 8), 2e-6)
+check('a million tokens, one layer, rows of 1000 at 8 bits', lambda: cache_gb(1, 1000, 1000000, 8), 2.0)
 check('7B, 8000 tokens at 16 bits', lambda: cache_gb(32, 4096, 8000, 16), (2 * 32 * 4096 * 8000 * 2) / 1e9)
 check('8 bits keep half', lambda: cache_gb(32, 4096, 8000, 8) * 2, cache_gb(32, 4096, 8000, 16))
 ```
 ```done
-About 15 000 tokens fill 8 GB. At 128 000 tokens the cache alone is 67 GB, nine times the weights at 8 bits: for long conversations the cache, not the model, decides the card.
+About 15 000 tokens fill 8 GB. At 128 000 tokens the cache alone is 67 GB, nine times the weights at 8 bits: for long conversations the cache, not the model, decides the card. Many newer models keep shorter rows, and their cache is smaller.
 ```
 ```python answer
 def gigabytes(billions, bits):
@@ -622,10 +625,10 @@ Nothing is written for you here, and it takes all of this part.
 The toy model of "What is lost" stands for a large one. You want the smallest card that runs it, and it must still answer well.
 
 - **Well** means: rounded to so many bits, at most `limit` of its 200 answers change.
-- Take the fewest bits, from 1 to 8, that answer well.
-- At those bits, so many thousand million weights take so many GB. Take the smallest card that holds them and a fifth more, or 0 where none does.
+- Take the fewest bits, from 1 to 8, that answer well. Eight always do: they change none.
+- A model of `billions` thousand million weights takes some GB at those bits. Take the smallest card that holds them and a fifth more, or 0 where none does.
 
-Decide first: at 4 bits a 70B model fits a card of 48 GB. May it, where at most 3 answers may change? Then write it and run.
+Decide first: at 4 bits a 70B model fits a card of 48 GB. Does it still answer well there, where `limit` is 3? Then write it and run.
 
 **In practice.** A smaller model file is useful only if the model still answers well enough. Try several ways of rounding the weights on the same questions before choosing which to keep.
 
@@ -768,7 +771,7 @@ for billions in [7, 13, 70]:
 ```
 
 ## More than one card
-200B at 5 bits is 125 GB, and no one card holds it. Its weights can be split over several cards of 80 GB, each holding a part, as Training at scale does.
+200B at 5 bits is 125 GB, and no one card holds it. Its weights can be split over several cards of 80 GB, each holding a part, as a later course, Training at scale, shows.
 
 > **Then.** Write `fewest_cards(billions, limit)`: the fewest cards of 80 GB that hold the model, at the bits `cheapest` chooses, and a fifth more.
 
@@ -792,7 +795,7 @@ check('107B: 66.875 GB and a fifth more is 80.25, just over one card', lambda: f
 check('320B: 200 GB and a fifth more is 240, three cards exactly', lambda: fewest_cards(320, 3), 3)
 ```
 ```done
-Two cards for 200B, and four for 400B. Each card then holds a part of every layer, and the cards must pass numbers to each other at every token: the links between them start to matter as much as the cards.
+Two cards for 200B, and four for 400B. Each card then holds a part of the model, and the cards must pass numbers to each other at every token: the links between them start to matter as much as the cards.
 ```
 ```python answer
 seed = 9

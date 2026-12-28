@@ -10,5 +10,6 @@
 <polygon points="159.0,264.2 157.0,254.1 149.4,260.6" fill="currentColor"/>
 <text x="165.0" y="268.2" fill="currentColor">w</text>
 <text x="30" y="30" fill="currentColor">w points square away from the road.</text>
-<text x="30" y="48" fill="currentColor">Dividing by its length makes the score a distance.</text>
+<text x="30" y="48" fill="currentColor">Dividing by its length makes</text>
+<text x="30" y="65" fill="currentColor">the score a distance.</text>
 </svg>

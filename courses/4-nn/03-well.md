@@ -5,9 +5,9 @@ project: nn3 | 3 · Making it learn well
 ## Random, but how large?
 If all weights begin alike, all neurons of a layer do the same, get the same blame, and stay the same for ever. So they begin at random. But **how large**?
 
-Send numbers through 30 layers. Weights a little too small, and everything fades to nothing. A little too large, and it grows without end. Either way no blame comes back.
+Send numbers through 30 layers. Weights a little too small, and everything fades to nothing. A little too large, and it grows without end. Either way the blame that comes back is of no use.
 
-Play it below, and turn the gain: a little under 1, and the bars sink; a little over, and they climb off the top.
+Play it below, and turn the **gain**, a number that every weight is multiplied by: a little under 1, and the bars sink; a little over, and they climb off the top.
 
 ```sim
 // A signal passed through layers of ReLU, one layer each step: the bars are its size after each layer, drawn on a scale of powers of ten.
@@ -54,7 +54,9 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const floor = view.height - 36;
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const floor = view.height - 36 - foot;
         const tall = floor - 16;
         const wide = (view.width - 24) / 31;
         const at = (size) => floor - ((Math.max(-3, Math.min(3, Math.log10(Math.max(size, 1e-9)))) + 3) / 6) * tall;
@@ -70,7 +72,8 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`After ${state.layer} layers the size is ${state.sizes.at(-1).toPrecision(3)}. The line is a size of 1.`, 12, view.height - 12);
+        const said = `After ${state.layer} layers: size ${state.sizes.at(-1).toPrecision(3)}.\nThe line is a size of 1.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `After ${state.layer} layers the size is ${state.sizes.at(-1).toPrecision(3)}.`,
     },
@@ -140,7 +143,7 @@ def through(spread, layers=30):
 ```
 
 ## Why not all alike?
-Here is the network of XOR again, with two hidden neurons, begun with every weight at 0.5. Both hidden neurons see the same inputs with the same weights, so they say the same, and are blamed the same.
+Here is the network of XOR again, with two **hidden** neurons, as those in the middle are called, begun with every weight at 0.5. Both hidden neurons see the same inputs with the same weights, so they say the same, and are blamed the same.
 
 Before you run it, decide: after 2,000 rounds of learning, are the two hidden neurons still alike? Write it in `SAME`.
 
@@ -263,11 +266,11 @@ See the table as a chart: what is left after each layer, at three slopes.
 
 This **vanishing gradient** held up deep learning for twenty years.
 
-ReLU has a slope of 1 where it is on. Whatever comes through, comes through whole.
+ReLU has a slope of 1 where it is on. The bend takes nothing from what comes through; the weights still multiply it.
 
 **In practice.** This is why the sigmoid is rarely used between the layers of a deep network today, and ReLU and its cousins are. The sigmoid is still used at the very end, where a yes or no is wanted as a chance.
 
-> **Try it.** Write `left(slope, layers)`: how much blame is left. Then: how many layers can tanh stand, at an average slope of 0.6, before less than a thousandth is left?
+> **Try it.** Write `left(slope, layers)`: how much blame is left. Then: after how many layers of tanh, at an average slope of 0.6, is less than a thousandth left? Write that in `TANH`.
 
 ```python start fades.py
 def left(slope, layers):
@@ -424,7 +427,7 @@ To give back its input, each stack needs a different `w`. Find both by thinking,
 
 Networks begin with small weights, near 0. Which stack is then nearer to passing its input on?
 
-> **Then.** Set `PLAIN_W` and `RESIDUAL_W`. Write `off(stack, w)`, how far a stack's answer is from its input, the most over `XS`. Then say which is `NEARER` when begun at 0.001.
+> **Then.** Set `PLAIN_W` and `RESIDUAL_W`. Write `off(stack, w)`: work out for each input in `XS` how far the stack's answer is from it, and give the largest of these distances. Then say which is `NEARER` when begun at 0.001.
 
 ```python start identity.py
 def plain(x, w, layers=20):
@@ -459,7 +462,7 @@ check('how far off, residual', lambda: round(off(residual, 0.001), 4), 0.1413)
 check('the nearer', lambda: NEARER, 'residual')
 ```
 ```done
-A plain layer must learn a weight of exactly 1 to pass things on, and twenty of them must all learn it. A residual layer passes things on with all its weights at 0, where it begins, and learns only what to add.
+A plain layer must learn a weight of exactly 1 to pass things on, and twenty of them must all learn it. A residual layer passes things on with all its weights at 0, and it begins near there. It learns only what to add.
 ```
 ```python answer
 def plain(x, w, layers=20):
@@ -535,7 +538,7 @@ simContract(
       draw(c, state, view) {
         const left = 24;
         const wide = view.width - 48;
-        const middle = (view.height - 30) / 2;
+        const middle = (view.height - 46) / 2;
         const high = middle - 16;
         const to = ([x, y]) => [left + ((11 - x) / 12) * wide, middle - (y / 1.3) * high];
         c.strokeStyle = view.look.line;
@@ -566,7 +569,7 @@ simContract(
         path(state.rolling, view.look.accent);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(told(state), 12, view.height - 10);
+        told(state).split(', ').forEach((part, at) => c.fillText(at ? part : `${part},`, 12, view.height - 27 + 17 * at));
       },
       says: told,
     },
@@ -609,6 +612,7 @@ for step, (a, b) in enumerate(zip(walk(), roll())):
 ```
 ```python tests
 check('with nothing kept it is plain descent', lambda: all(abs(a - b) < 1e-9 for a, b in zip(roll(keep=0.0), walk())))
+check('its loss after two steps, worked out by hand', lambda: round(roll(steps=2)[-1], 4), 72.0107)
 check('after a hundred steps it is far ahead', lambda: roll()[-1] < walk()[-1] / 5)
 ```
 ```done
@@ -635,6 +639,32 @@ def roll(rate=0.03, keep=0.9, steps=100):
     w, v, way = [10.0, 1.0], [0.0, 0.0], []
     for _ in range(steps):
         v = [keep * one + s for one, s in zip(v, slope(w))]
+        w = [a - rate * one for a, one in zip(w, v)]
+        way.append(loss(w))
+    return way
+```
+
+```python fails a-mean-of-the-slopes-and-not-a-speed
+def loss(w):
+    return 0.5 * (w[0] ** 2 + 50 * w[1] ** 2)
+
+
+def slope(w):
+    return [w[0], 50 * w[1]]
+
+
+def walk(rate=0.03, steps=100):
+    w, way = [10.0, 1.0], []
+    for _ in range(steps):
+        w = [a - rate * s for a, s in zip(w, slope(w))]
+        way.append(loss(w))
+    return way
+
+
+def roll(rate=0.03, keep=0.9, steps=100):
+    w, v, way = [10.0, 1.0], [0.0, 0.0], []
+    for _ in range(steps):
+        v = [keep * one + (1 - keep) * s for one, s in zip(v, slope(w))]
         w = [a - rate * one for a, one in zip(w, v)]
         way.append(loss(w))
     return way
@@ -709,7 +739,7 @@ def best_keep(keeps):
 ## Two means for each weight
 Some weights get large slopes, others tiny ones. One learning rate cannot suit both.
 
-**Adam** keeps two running means for each weight: of its slope, `m`, and of its slope squared, `v`. Then it steps by `m / √v`. So every weight takes steps of about the same length, however steep its place is.
+**Adam** keeps two running means for each weight: of its slope, `m`, and of its slope squared, `v` (no speed here). Each keeps a share of itself, `a` or `b`, and takes the rest from what is new. Then it steps by `m / √v`. So every weight takes steps of about the same length, however steep its place is.
 
 ```diagram
 across
@@ -721,11 +751,11 @@ v --> step
 step --> w[The weight]:::4
 ```
 
-The means begin at 0 and are too small at first. That is mended by dividing by `1 - keep^t`, with t the number of the step.
+Begun at 0, the means are too small at first. That is mended for the step alone: use `m / (1 - a^t)` and `v / (1 - b^t)`, with t the number of the step, and leave `m` and `v` themselves to run on.
 
-**In practice.** Adam, or a close variant of it, is the usual first choice for training a network, language models among them. Its two `keep`s are 0.9 and 0.999 unless somebody changes them.
+**In practice.** Adam, or a close variant of it, is the usual first choice for training a network, language models among them. Its `a` and `b` are 0.9 and 0.999 unless somebody changes them.
 
-> **Try it.** Write the step: correct both means, then `w -= rate * m / (√v + 1e-8)`.
+> **Try it.** Write the step: correct both means, then `w -= rate * m / (√v + 1e-8)` with the corrected two.
 
 ```python start adam.py
 import math
@@ -748,6 +778,7 @@ print(adam(lambda w: [0.01 * (w[0] - 3), 1000 * (w[1] - 3)], [0.0, 0.0]))
 ```
 ```python tests
 check('the first step is as long as the rate', lambda: [round(one, 4) for one in adam(lambda w: [0.001, -500.0], [1.0, 1.0], steps=1)], [0.9, 1.1])
+check('where the slope never changes, five steps are five rates long', lambda: [round(one, 4) for one in adam(lambda w: [2.0, -300.0], [1.0, 1.0], steps=5)], [0.5, 1.5])
 check('flat and steep arrive together', lambda: [round(one, 1) for one in adam(lambda w: [0.01 * (w[0] - 3), 1000 * (w[1] - 3)], [0.0, 0.0])], [3.0, 3.0])
 ```
 ```done
@@ -765,6 +796,37 @@ def adam(slope, w, rate=0.1, steps=200, a=0.9, b=0.999):
             m[i] = a * m[i] + (1 - a) * g[i]
             v[i] = b * v[i] + (1 - b) * g[i] ** 2
             w[i] -= rate * (m[i] / (1 - a ** t)) / (math.sqrt(v[i] / (1 - b ** t)) + 1e-8)
+    return w
+```
+
+```python answer the-picture-left-in
+import math
+
+
+def adam(slope, w, rate=0.1, steps=200, a=0.9, b=0.999):
+    m, v = [0.0] * len(w), [0.0] * len(w)
+    for t in range(1, steps + 1):
+        g = slope(w)
+        for i in range(len(w)):
+            m[i] = a * m[i] + (1 - a) * g[i]
+            v[i] = b * v[i] + (1 - b) * g[i] ** 2
+            w[i] -= rate * (m[i] / (1 - a ** t)) / (math.sqrt(v[i] / (1 - b ** t)) + 1e-8)
+        print('@line w/flat', t, w[0])
+        print('@line w/steep', t, w[1])
+    return w
+```
+```python fails corrected-as-if-each-step-were-the-first
+import math
+
+
+def adam(slope, w, rate=0.1, steps=200, a=0.9, b=0.999):
+    m, v = [0.0] * len(w), [0.0] * len(w)
+    for t in range(1, steps + 1):
+        g = slope(w)
+        for i in range(len(w)):
+            m[i] = a * m[i] + (1 - a) * g[i]
+            v[i] = b * v[i] + (1 - b) * g[i] ** 2
+            w[i] -= rate * (m[i] / (1 - a)) / (math.sqrt(v[i] / (1 - b)) + 1e-8)
     return w
 ```
 
@@ -788,7 +850,7 @@ import math
 def taken(g, rate, a, b):
     m, v = (1 - a) * g, (1 - b) * g ** 2
     return abs(rate * m / (math.sqrt(v) + 1e-12))
-check('worked out by hand', lambda: round(FIRST, 3), 0.316)
+check('worked out by hand, to two places or more', lambda: abs(FIRST - 0.3162) < 0.005)
 check('the usual a and b', lambda: round(first(0.1, 0.9, 0.999), 6), round(taken(-500.0, 0.1, 0.9, 0.999), 6))
 check('other a and b', lambda: round(first(0.01, 0.5, 0.9), 6), round(taken(0.002, 0.01, 0.5, 0.9), 6))
 check('whatever the slope', lambda: round(first(1.0, 0.8, 0.99), 6), round(taken(3.0, 1.0, 0.8, 0.99), 6))
@@ -804,6 +866,14 @@ FIRST = 0.1 * 0.1 / math.sqrt(0.001)
 
 def first(rate, a, b):
     return rate * (1 - a) / math.sqrt(1 - b)
+```
+
+```python answer to-two-places
+FIRST = 0.32
+
+
+def first(rate, a, b):
+    return rate * (1 - a) / (1 - b) ** 0.5
 ```
 
 ## One rate, or one for each
@@ -903,7 +973,7 @@ check('of sixteen', lambda: 1.0 < noise(16) < 1.5)
 check('of a hundred', lambda: 0.4 < noise(100) < 0.6)
 ```
 ```done
-That is why a batch is chosen to fill the graphics card, and no larger.
+That is why a batch is often as large as the cards at hand hold, and seldom larger: four times the rows only halve the noise.
 ```
 ```python answer
 import math
@@ -1028,7 +1098,7 @@ A batch is a table: a row for each example, a column for each number. Layer norm
 
 ![A batch as a table: layer normalisation works along one example's row, batch normalisation down one number's column](figures/nn3-norm.svg)
 
-> **Then.** Write `batch_norm(rows)`, with the same `1e-5`. Before you run it, decide what it makes of a batch of a single row, and write that in `ALONE`.
+> **Then.** Write `batch_norm(rows)`, with the same `1e-5`. Before you run it, decide what it makes of `[[3, 1, 4]]`, a batch of a single row, and write that in `ALONE`, as a list of rows too.
 
 ```python start across.py on
 def batch_norm(rows):
@@ -1045,7 +1115,7 @@ close = lambda a, b: all(abs(x - y) < 1e-3 for one, other in zip(a, b) for x, y 
 check('two rows', lambda: close(batch_norm([[1, 10], [3, 30]]), [[-1, -1], [1, 1]]))
 check('down the columns', lambda: close(batch_norm(BATCH), [[-1.2247, -1.2247, -0.7071], [1.2247, 1.2247, -0.7071], [0, 0, 1.4142]]))
 check('a batch of one', lambda: close(batch_norm([[3, 1, 4]]), [[0, 0, 0]]))
-check('what you decided', lambda: close(ALONE, [[0, 0, 0]]) and len(ALONE[0]) == 3)
+check('what you decided, a list of one row', lambda: ALONE, [[0, 0, 0]])
 ```
 ```done
 A batch of one is all zeros, and what each example becomes depends on the others beside it. That is why language models, which often run one example at a time, normalise along the layer.
@@ -1091,6 +1161,7 @@ check('three and four', lambda: close(rms_norm([3, 4]), [0.8485, 1.1314]))
 check('all alike is not all zero', lambda: close(rms_norm([2, 2]), [1, 1]))
 check('scaled', lambda: close(rms_norm([3, 4], 2), [1.6971, 2.2627]))
 check('a hundred times larger: the same', lambda: close(rms_norm([300, 400]), rms_norm([3, 4])))
+check('all 0, and nothing is divided by 0', lambda: rms_norm([0, 0]), [0, 0])
 ```
 ```done
 Where the numbers already have a mean near 0 the two agree, and RMS is cheaper. Where they do not, as with `[2, 2]`, it keeps what the mean said.
@@ -1116,6 +1187,12 @@ ALONE = [[0.0, 0.0, 0.0]]
 
 def rms_norm(x, scale=1.0):
     root = math.sqrt(sum(one * one for one in x) / len(x) + 1e-5)
+    return [scale * one / root for one in x]
+```
+
+```python fails without-the-tiny-number
+def rms_norm(x, scale=1.0):
+    root = (sum(one * one for one in x) / len(x)) ** 0.5
     return [scale * one / root for one in x]
 ```
 
@@ -1169,32 +1246,39 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the words under the picture go in three lines, and the picture leaves room for them.
+        const foot = view.width < 400 ? 17 : 0;
         const n = state.says.length;
         const wide = (view.width - 24) / n;
+        // The bars and the words under them keep to the foot of the stage; the team has what is left.
+        const floor = view.height - 120 - foot;
+        const unit = (floor - 10) / 3.5;
         state.says.forEach((one, at) => {
           c.fillStyle = state.on[at] ? view.look.accent : view.look.faint;
-          const tall = Math.min(140, state.on[at] ? (one / (1 - state.away)) * 40 : one * 40);
-          c.fillRect(12 + at * wide + 4, 150 - tall, wide - 8, tall);
+          const tall = Math.min(floor - 10, state.on[at] ? (one / (1 - state.away)) * unit : one * unit);
+          c.fillRect(12 + at * wide + 4, floor - tall, wide - 8, tall);
         });
         const scale = (view.width - 24) / (state.full * 3);
         const bar = (y, value, colour) => {
           c.fillStyle = colour;
           c.fillRect(12, y, Math.min(view.width - 24, value * scale), 14);
         };
-        bar(190, state.sum, view.look.inks[1]);
-        bar(214, state.mean, view.look.inks[2]);
+        bar(floor + 20, state.sum, view.look.inks[1]);
+        bar(floor + 40, state.mean, view.look.inks[2]);
         c.strokeStyle = view.look.ink;
         c.beginPath();
-        c.moveTo(12 + state.full * scale, 180);
-        c.lineTo(12 + state.full * scale, 238);
+        c.moveTo(12 + state.full * scale, floor + 14);
+        c.lineTo(12 + state.full * scale, floor + 58);
         c.stroke();
         c.fillStyle = view.look.dim;
         c.font = '12px sans-serif';
-        c.fillText('this step', 12, 186);
-        c.fillText('the mean of all steps; the line is the whole team', 12, 252);
+        c.fillText('this step', 12, floor + 16);
+        c.fillText('the mean of all steps; the line is the whole team', 12, floor + 70);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(told(state), 12, view.height - 12);
+        const [team, mean, all] = told(state).split(', ');
+        const lines = foot ? [`${team},`, `${mean},`, all] : [`${team}, ${mean},`, all];
+        lines.forEach((line, at) => c.fillText(line, 12, view.height - 27 - foot + 17 * at));
       },
       says: told,
     },

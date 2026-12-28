@@ -86,6 +86,26 @@ test('a program with a mistake has nothing to run, and the last lab is open the 
   assert.equal(new Bench(kept).code?.id, 'list');
 });
 
+test('with a simulation or a kept output opened over it, the file that was worked on is open behind it the next time', () => {
+  for (const kind of ['simulation', 'artifact'] as const) {
+    const kept = store();
+    const bench = new Bench(kept);
+    bench.open('l-list');
+    const over = kind === 'artifact' ? bench.tree.keep(bench.code!, 'chart', 'Counting down', '{}') : bench.tree.add('simulation', 'Bouncing ball', null, { text: '<p>' });
+    bench.open(over.id);
+    assert.deepEqual([bench.chosen, bench.code?.id], [over.id, 'list']);
+    const again = new Bench(kept);
+    assert.deepEqual([again.chosen, again.code?.id, again.assembly?.id, again.lesson?.id, again.steps], [over.id, 'list', 'list', 'l-list', 23], kind);
+  }
+  // Gone since, it gives way to the first there is, as before.
+  const kept = store();
+  const bench = new Bench(kept);
+  bench.open('l-list');
+  bench.open(bench.tree.add('simulation', 'Bouncing ball', null, { text: '<p>' }).id);
+  bench.tree.remove('f-list');
+  assert.equal(new Bench(kept).code?.id, 'loop');
+});
+
 test("a compiler's words are said on the learner's line", () => {
   const code = 'vec3 colour(vec2 p) {\n  return vec3(siz);\n}\n';
   assert.deepEqual(mistakes("ERROR: 0:2: 'siz' : undeclared identifier\n", code), [{ line: 2, says: 'Nothing is called siz here. Is it spelled as it was made?' }]);

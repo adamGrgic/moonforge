@@ -19,6 +19,7 @@
 # beside its server there, with its data in that folder too: nothing of another Mythwright on this machine is looked for or asked.
 # The build carries it, the version checked-with.toml names, from Mythwright's package (MOONFORGE_ENGINE_FROM) or from the copy a
 # Mythwright installed on this machine keeps. MOONFORGE_ENGINE names another program, for checks and developers.
+# What runs a language in the page comes from the folder MOONFORGE_RUNNERS_FROM names, once: it is checked and kept (scripts/runners.mjs).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 shared=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -90,6 +91,10 @@ build() {
   # frame of no origin and reaches nothing of the app's.
   node "$here/../moonglass/scripts/panel.mjs" page "$here/src/player" --out "$here/dist/player.html" >/dev/null
   cp "$here/dist/player.html" "$data/app/player.html"
+  # What a program runs in inside the page (decision 0032): a frame of no origin too, with the policy that allows its one script by its
+  # hash, worked out here. It stands beside dist/index.html as well, for the page alone.
+  node "$here/scripts/runner.mjs" "$here/dist/runner.html"
+  cp "$here/dist/runner.html" "$data/app/runner.html"
   # Courses: those that come with this and those somebody put in the data folder, in Learning; and those of each package beside it
   # (a folder moonforge-… with courses/ in it), each a workspace of its own. Kept, so that no package is lost (decision 0019): one
   # made while it was called pluto, a folder pluto-…, is found too, where there is no moonforge-… of the same name beside it.
@@ -111,6 +116,9 @@ build() {
   rm -rf "$data/app/runners"
   mkdir -p "$data/app/runners"
   cp "$here"/runners/*.json "$data/app/runners/"
+  # And what runs a language in the page: its files, each held to its size and sum, with its licences, and runners.json, the list of
+  # those that are there. What it says goes on, and the rest is whole without it.
+  node "$here/scripts/runners.mjs" carry "$here/runners" "$here/dist/runners" "$data/app" "${MOONFORGE_RUNNERS_FROM:-}" || true
   # rocketfactory's engine, where it is beside this: what a recipe is carried out by.
   "$here/src/engine/build.sh"
   if [ -f "$here/dist/engine/rocketfactory_wasm.js" ]; then

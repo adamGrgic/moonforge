@@ -14,7 +14,7 @@ Here a chunk's numbers are the **mean** of its sentences' numbers: added place b
 
 **In practice.** A search program can cut a handbook at its headings and keep each heading with the chunk beneath it. A passage about opening hours then carries the name of the place it describes.
 
-> **Try it.** Write `chunks(items, size)`: pieces of `size` in order, where `items[at:at + size]` is the piece that begins at `at`.
+> **Try it.** Write `chunks(items, size)`: pieces of `size` in order, where `items[start:start + size]` is the piece that begins at place `start`.
 
 ```python start chunks.py id=ret2-chunks-py
 import math
@@ -253,7 +253,7 @@ The nearest passage is not always the one with the answer. The second or the thi
 
 Python sorts by a **key**, a function that says what to compare. `sorted(words, key=lambda word: len(word))` puts the shortest word first: `lambda word:` is a nameless function that gives what follows the colon. With `reverse=True` the largest goes first. Here each passage has a `score`, and the highest goes first.
 
-Look at the second place. The bus and the train are about travel, and their scores are close. A ranking shows how close a call was, which the nearest alone does not.
+Once sorted, look at the second place. The bus and train are about travel, and close in score. A ranking shows how close a call was, which the nearest alone does not.
 
 - The bars: the scores, in their order.
 
@@ -394,13 +394,14 @@ def _below(one, most):
     return one is not None and one < most
 
 
-check('first less second', lambda: margin([{'score': 0.9}, {'score': 0.6}, {'score': 0.1}]), 0.9 - 0.6)
+check('first less second', lambda: margin([{'score': 0.75}, {'score': 0.5}, {'score': 0.1}]), 0.25)
 check('one alone is ahead by all it has', lambda: margin([{'score': 0.4}]), 0.4)
+check('a small gap is given as it is, and not rounded', lambda: margin([{'score': 0.75}, {'score': 0.6875}]), 0.0625)
 check('none is ahead by nothing', lambda: margin([]), 0.0)
 check('the bus is only a little ahead', lambda: _below(margin(rank(QUESTION['at'], PASSAGES)), 0.1))
 ```
 ```done
-A gap under a tenth is a close call. A program may bring both, or ask the person which they meant, where a wide gap lets it answer from the first alone.
+Here we call a gap under a tenth close. With another model or another handbook, try questions whose answers you know to find where to draw the line. A program may bring both, or ask the person which they meant, where a wide gap lets it answer from the first alone.
 ```
 ```python answer
 import math
@@ -458,17 +459,17 @@ print(f'The bus is ahead of the train by {rounded(margin(ranked)):.2f}.')
 ## The top k
 Only the first few of a ranking are put in front of the model: the top **k**, a number you choose.
 
-**Decide, then run.** Each question here is answered by one sentence of the handbook. Once your answer works: with k = 1, does the nearest chunk hold that sentence for all four?
+One sentence of the handbook answers each question here. **Decide now:** with k = 1, does the nearest chunk hold that sentence for all four? You see it once your `bring` works.
 
 A small k misses answers. A large k finds them, and brings much that has nothing to do with the question. All of it is read, which takes time and can mislead. The share of answers found among the first k is called **recall at k**.
 
-Nothing of this part is given.
+Of this part only `place_of` is given.
 
 - The lines: for each k, how many answers are found, and how many sentences are brought.
 
 **In practice.** When searching a handbook, try several values of k and measure recall at k. Bringing back more passages can find a missing answer while giving the model more unrelated text to read.
 
-> **Try it.** Write `bring(at, sentences, size, k)` whole: cut into chunks, score each by the cosine, and give back the k highest.
+> **Try it.** Write `bring(at, sentences, size, k)` whole: cut into chunks, score each by the cosine, and give the k highest chunks.
 
 ```python start many.py id=ret2-many-py
 import math
@@ -516,6 +517,7 @@ def place_of(chunk):
 # Cut `sentences` into chunks of `size`, in order. Score each chunk: the cosine of place_of(chunk)
 # with `at`. Give back the k chunks with the highest scores, the highest first.
 # A chunk is a list of sentences, as they stand in `sentences`.
+# `at` is the question's three numbers: give the place where a chunk begins another name, `start`.
 def bring(at, sentences, size, k):
     pass
 
@@ -545,6 +547,7 @@ _SIX = [
     _s('a', [1, 0, 0]), _s('b', [1, 0.2, 0]), _s('c', [0, 1, 0]),
     _s('d', [0, 1, 0.2]), _s('e', [0, 0, 1]), _s('f', [0.2, 0, 1]),
 ]
+_MIXED = [_s('a', [1, 0, 0]), _s('b', [0, 0, 1]), _s('c', [1, 0.5, 0]), _s('d', [1, 0.5, 0])]
 
 
 def _names(got):
@@ -564,6 +567,7 @@ check('all three, in their order', lambda: _names(bring([1, 0.5, 0.1], _SIX, 2, 
 check('chunks of 3, and the last is shorter', lambda: _names(bring([0, 0, 1], _SIX[:5], 3, 2)), ['d+e', 'a+b+c'])
 check('chunks of 1', lambda: _names(bring([0, 1, 0.3], _SIX, 1, 2)), ['d', 'c'])
 check('a k larger than the number of chunks', lambda: _names(bring([1, 0, 0], _SIX, 2, 9)), ['a+b', 'e+f', 'c+d'])
+check('a chunk is scored by place_of(chunk), and not by its best sentence', lambda: _names(bring([1, 0, 0], _MIXED, 2, 1)), ['c+d'])
 check('a chunk is its sentences, as they were', lambda: bring([1, 0, 0], _SIX, 2, 1), [[_s('a', [1, 0, 0]), _s('b', [1, 0.2, 0])]])
 check('the sentences are left in their order', _left, 'abcdef')
 check('a tie at the cut keeps the earlier chunk', lambda: _names(bring([1, 1, 0], [_SIX[0], _SIX[2]], 1, 1)), ['a'])

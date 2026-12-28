@@ -5,8 +5,12 @@
 //                                             right. A name that strays from the convention (src/names.ts) is warned of, and fails
 //                                             nothing (docs/decisions/0037): a course's, and the app's own lessons' and their parts'
 //               [--page <folder>]             runs the lessons in Python, and those Python stands in for, as the page will: by the Python of
-//                                             runners/python, whose four files are in that folder, and with a stack as small as a browser's.
+//                                             runners/python, whose four files are in that folder, each held to its size and sum in
+//                                             runner.toml before any lesson runs, and with a stack as small as a browser's.
 //                                             An answer that takes over five seconds there is warned of
+//                                             A lesson in CUDA is run by its compiler where that is here, else by its stand-in in C++, and
+//                                             where there is no compiler at all as the page runs it (runners/c/node.mjs), which the last
+//                                             lines say. An answer that takes over five seconds so is warned of too
 // courses.mjs earlier <folder>                writes turned/earlier.json in that folder of courses, from git's history and the files as they
 //                                             are: every text that each lesson, and each that was turned into another, shipped with
 //                                             (scripts/earlier.mjs), and src/course/ownearlier.ts for the app's own lessons. Run from the
@@ -39,6 +43,12 @@
 //                                  `at 0 0 colour 1 0.3 0.3` (src/course/looked.ts). A shader is read here by scripts/glsl.mjs and judged
 //                                  by those places, so its steps go `on` as any other
 //   ```done                        what is said once it is right
+//   ```hint                        what helps somebody who is stuck, in at most 40 words: two to four for a program, each a block of its
+//                                  own, opened one at a time in this order under Check my answer. The first asks a question that points at
+//                                  the idea, and the last still leaves the program to be written. Refused are one alone, more than four, one
+//                                  that is empty, one of a program with nothing to check or of an example, and one with a line of an
+//                                  `answer` in it. A line counts by its names and numbers, two or more: one that is only a bracket, a word
+//                                  of the language such as `return`, a remark, or in the program it begins with does not
 //   ```python answer               an answer, which the check runs and the app is never given
 //   ```python answer easy-going    another right answer, with a name, and
 //   ```python fails hold-all       one that must run and not be right, with a name. There may be several of both, and the app is given none
@@ -60,7 +70,7 @@
 //                                  Without `on` it begins anew. Each step is checked by itself, and the lesson is done once all are right.
 //                                  A step's id is the lesson's and its file's name (`<lesson>--s-more`), so a step put in before it moves
 //                                  nothing; a step whose file is renamed says the name it had, `start new.py id=more`, and no two are one
-//   ```python example walk.py      an example: a program that is run and not judged, with no tests, expect, done or answer. It may stand
+//   ```python example walk.py      an example: a program that is run and not judged, with no tests, expect, done, hint or answer. It may stand
 //                                  anywhere, first too; the lesson's id stays with its first judged program, and an example must run
 //                                  without an error
 //   <!-- cell -->                  a line that ends a text cell, so that two stand in a row. Words after the last program are a text
@@ -82,7 +92,8 @@
 // ships, car.json. pack puts the two into the index as `hall`, and nothing where there is none.
 //
 // stands/<ending>.json and .head (and .foot) beside them say how a language whose own tool is not here is run by another, and what
-// language it is where the app does not know it (src/program.ts, Stand).
+// language it is where the app does not know it (src/program.ts, Stand). A `page` in the .json, and a .page.foot, say what is otherwise
+// where the page runs the language that does it.
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -102,7 +113,7 @@ const stemOf = (file) => file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^
 
 /** A line that ends a text cell, so that another may follow it. */
 const CELL = '<!-- cell -->';
-const OWN = /^(?:(\S+)[ \t]+(start|example|tests|answer|fails)(?:[ \t]+(?!id=|on$|anew$)(\S+))?(?:[ \t]+(on|anew)(?=$|[ \t]))?(?:[ \t]+id=(\S+))?|(expect|done|hall))$/;
+const OWN = /^(?:(\S+)[ \t]+(start|example|tests|answer|fails)(?:[ \t]+(?!id=|on$|anew$)(\S+))?(?:[ \t]+(on|anew)(?=$|[ \t]))?(?:[ \t]+id=(\S+))?|(expect|done|hint|hall))$/;
 
 export function partOf(text, named) {
   const wrong = (says) => {
@@ -162,6 +173,7 @@ export function partOf(text, named) {
         // A line that begins with `or ` is another way the line before it may read: one of them is printed.
         else if (way === 'expect') code.expect = lines.filter((one) => one.trim()).reduce((all, one) => (/^or /.test(one) && all.length ? [...all.slice(0, -1), `${all.at(-1)}\n${one.slice(3)}`] : [...all, one]), []);
         else if (way === 'done') code.done = lines.join(' ').trim();
+        else if (way === 'hint') (code.hints ??= []).push(body.trim());
         else if (way === 'fails' || (way === 'answer' && code.answer !== undefined)) {
           if (!file) wrong(`"${now.title}" has ${way === 'fails' ? 'an answer that must fail' : 'a second answer'} with no name: say one after "${way}"`);
           (code[way === 'fails' ? 'fails' : 'others'] ??= []).push({ name: file, code: body });
@@ -193,7 +205,7 @@ export function partOf(text, named) {
     // The lesson's id is its first judged program's: an example before it does not move what people wrote.
     one.id = first.fixed ?? `${project}-${first.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
     if (one.hall && cells.some((cell) => cell.file && !cell.file.endsWith('.py'))) wrong(`"${one.title}" has a hall fence and a program that is not in Python: what a lesson of the factory works on is given to it as Python`);
-    for (const key of ['file', 'lang', 'start', 'tests', 'expect', 'done', 'answer', 'others', 'fails']) if (first[key] !== undefined) one[key] = first[key];
+    for (const key of ['file', 'lang', 'start', 'tests', 'expect', 'done', 'hints', 'answer', 'others', 'fails']) if (first[key] !== undefined) one[key] = first[key];
     const files = [];
     for (const each of cells.filter((cell) => cell.kind !== 'words')) {
       if (!each.file) wrong(`"${one.title}" has a${each.kind === 'example' ? 'n example' : ' program'} that does not say the name of its file`);
@@ -333,7 +345,9 @@ export function standsIn(folders) {
   for (const folder of [...new Set(folders.map((one) => (basename(one) === 'stands' ? one : join(one, 'stands'))))].filter((one) => existsSync(one)))
     for (const file of readdirSync(folder).filter((one) => one.endsWith('.json'))) {
       const ending = file.slice(0, -5);
-      found[ending] = { ...JSON.parse(readFileSync(join(folder, file), 'utf8')), before: readFileSync(join(folder, `${ending}.head`), 'utf8'), ...(existsSync(join(folder, `${ending}.foot`)) ? { after: readFileSync(join(folder, `${ending}.foot`), 'utf8') } : {}) };
+      const said = JSON.parse(readFileSync(join(folder, file), 'utf8'));
+      const after = (foot) => (existsSync(join(folder, `${ending}.${foot}`)) ? { after: readFileSync(join(folder, `${ending}.${foot}`), 'utf8') } : {});
+      found[ending] = { ...said, before: readFileSync(join(folder, `${ending}.head`), 'utf8'), ...after('foot'), ...(said.page ? { page: { ...said.page, ...after('page.foot') } } : {}) };
     }
   return found;
 }
@@ -344,7 +358,7 @@ const placeOf = (id) => /^(.+)-py$/.exec(id)?.[1];
 /** A lesson as the app is given it: no answer, each step after its first with its own program and checks, and the folder it stands in
  *  where its part is one of several joined as one. A step that goes on from the one above is given as such (`on`), with its own code
  *  alone as its start, never the answer above it. */
-const program = ({ file, start, tests, expect, done }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) });
+const program = ({ file, start, tests, expect, done, hints }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}), ...(hints ? { hints } : {}) });
 const handed = ({ id, title, lesson, steps = [], examples = [], figures, hall, ...first }, group) => ({ id, title, lesson, ...program(first), ...(hall ? { hall } : {}), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}), ...(placeOf(id) ? { was: placeOf(id) } : {}) });
 
 /** The folder of the package a file of a course is in: the one its courses/ is in; null where it is in no folder of that name. */
@@ -418,15 +432,33 @@ export function packed(parts, gives = {}, earlier = {}) {
 
 const RUN = { py: ['main.py', null, ['python3', 'main.py']], js: ['main.js', null, ['node', 'main.js']], c: ['main.c', ['gcc', '-O2', '-o', 'main', 'main.c', '-lm'], ['./main']], cpp: ['main.cpp', ['g++', '-O2', '-o', 'main', 'main.cpp'], ['./main']], rs: ['main.rs', ['rustc', '-O', '-o', 'main', 'main.rs'], ['./main']], go: ['main.go', ['go', 'build', '-o', 'main', 'main.go'], ['./main']] };
 const SECONDS = 10;
+/** The most bytes that are kept of what a program prints, and as many again of its errors: as many as where it is run on the computer. */
+const MOST_KEPT = 65_536;
+/** Keeps the first of what it is given, up to that very byte, and says whether there was more. */
+function keeping() {
+  const pieces = [];
+  let [room, isCut] = [MOST_KEPT, false];
+  return {
+    take: (piece) => {
+      isCut ||= piece.length > room;
+      if (room) pieces.push(piece.subarray(0, room));
+      room -= Math.min(room, piece.length);
+    },
+    text: () => Buffer.concat(pieces).toString('utf8'),
+    isCut: () => isCut,
+  };
+}
 const started = ([program, ...args], cwd, seconds) =>
   new Promise((done) => {
     const began = performance.now();
     const child = spawn(program, args, { cwd, timeout: seconds * 1000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
-    let [output, errors] = ['', ''];
-    child.stdout.on('data', (one) => output.length < 65536 && (output += one));
-    child.stderr.on('data', (one) => errors.length < 65536 && (errors += one));
-    child.on('error', (error) => done({ stage: 'run', output, errors: String(error), exit: 127, ms: 0, stopped: null }));
-    child.on('close', (exit, signal) => done({ stage: 'run', output, errors, exit, ms: performance.now() - began, stopped: signal === 'SIGKILL' ? `It ran longer than ${seconds} seconds.` : null }));
+    const [output, errors] = [keeping(), keeping()];
+    child.stdout.on('data', output.take);
+    child.stderr.on('data', errors.take);
+    child.on('error', (error) => done({ stage: 'run', output: output.text(), errors: String(error), exit: 127, ms: 0, stopped: null }));
+    child.on('close', (exit, signal) =>
+      done({ stage: 'run', output: output.text(), errors: errors.text(), exit, ms: performance.now() - began, stopped: signal === 'SIGKILL' ? `It ran longer than ${seconds} seconds.` : null, ...(output.isCut() || errors.isCut() ? { cut: true } : {}) }),
+    );
   });
 
 /** Python as the page runs it (runners/python/node.mjs), where --page names the folder of its files. */
@@ -435,9 +467,12 @@ let page = null;
 const SLOW = (SECONDS * 1000) / 2;
 
 let stands = {};
-let stoodIn;
-/** Where a card and its compiler are here, they run it; else its stand-in does. */
-if ((process.env.PATH ?? '').split(':').some((one) => existsSync(join(one, 'nvcc')))) RUN.cu = ['main.cu', ['nvcc', '-O2', '-arch=native', '-o', 'main', 'main.cu'], ['./main']];
+let [stoodIn, inPageOf] = [];
+const isFound = (tool) => (process.env.PATH ?? '').split(':').some((one) => one && existsSync(join(one, tool)));
+/** Where a card and its compiler are here, they run it; else its stand-in does, which a compiler of C++ builds; and with neither, what runs it
+ *  in the page (runners/c), as it does for a learner who has nothing installed. */
+if (isFound('nvcc')) RUN.cu = ['main.cu', ['nvcc', '-O2', '-arch=native', '-o', 'main', 'main.cu'], ['./main']];
+const isTurned = (ending) => ending === 'cu' && !RUN.cu && !isFound('g++');
 /** Builds take their turns, a few at once: a compiler takes much memory, and a build each for every lesson run at once ran past its
  *  time on a busy machine, which is no fault of the lesson's. A build's time is counted from its turn. */
 const building = (() => {
@@ -451,8 +486,13 @@ const building = (() => {
 })();
 async function ran(file, code) {
   const ending = /\.([a-z]+)$/.exec(file)?.[1];
+  if (isTurned(ending)) {
+    const { runApart } = await import('../runners/c/node.mjs');
+    await building.take();
+    return runApart(code, { file, seconds: SECONDS }).finally(building.give);
+  }
   const stand = RUN[ending] ? null : stands[ending];
-  if (stand) return ran(`main.${stand.as}`, stoodIn(code, file, stand));
+  if (stand) return ran(`main.${stand.as}`, stoodIn(code, file, (page && stand.as === 'py' && inPageOf(stand)) || stand));
   if (page && ending === 'py') return page.run(code);
   const how = RUN[ending];
   if (!how) return null;
@@ -490,13 +530,15 @@ export function visualsWrong(one) {
   return wrong;
 }
 
+/** How many words a text is read by: its marks are none. */
+const count = (text) => text.replace(/[`*>#|]/g, ' ').split(/\s+/).filter(Boolean).length;
+
 /** What is wrong with the words of a lesson, each said in a sentence. An "In practice" aside, where a lesson has one, is the textbook's
  *  box beside the lesson: counted on its own, apart from the 150 words a learner reads before they act. Each text cell of a lesson of
  *  several steps is held to them by itself, and each step's words end with the one more thing it asks. */
 export function wordsWrong(one) {
   const wrong = [];
   const say = (says) => wrong.push(says);
-  const count = (text) => text.replace(/[`*>#|]/g, ' ').split(/\s+/).filter(Boolean).length;
   const cells = one.cells ?? [one.lesson];
   const asks = one.asks ?? cells.map((_, at) => (at === 0 ? 'try' : 'then'));
   const asides = cells.flatMap((cell) => cell.match(/^\*\*In practice\.\*\* [^\n]+$/gm) ?? []);
@@ -511,8 +553,46 @@ export function wordsWrong(one) {
   if (!asks.includes('try')) say('has no words before its first program that end with "> **Try it.**" and one thing to do');
   if (asides.length > 1) say('has more than one "**In practice.**" paragraph');
   for (const aside of asides) if (count(aside) > 62) say(`an "In practice" paragraph of ${count(aside) - 2} words, and at most 60 are read`);
-  if (/[\u2014\t]/.test(cells.join('') + [one, ...(one.steps ?? [])].map((each) => each.start).join(''))) say('has a long dash or a tab');
+  if (/[\u2014\t]/.test(cells.join('') + [one, ...(one.steps ?? [])].map((each) => each.start + (each.hints ?? []).join('')).join(''))) say('has a long dash or a tab');
   return wrong;
+}
+
+/** The most words a hint has, and how many of them a program has where it has any. */
+const HINT_WORDS = 40;
+const [HINTS_LEAST, HINTS_MOST] = [2, 4];
+/** Words of the languages lessons are in, which say nothing of an answer by themselves. */
+const OF_LANGUAGE = new Set('return if elif else for while do in not and or is try except catch finally with as pass break continue def class import from const let var auto new end'.split(' '));
+/** A text as its names, numbers and signs, so that spaces and backticks make no difference. */
+const signsOf = (text) => text.replaceAll('`', ' ').match(/[\p{L}\p{N}_]+|[^\s]/gu) ?? [];
+/** The lines of a program that would give a part of it away, each as it is written, without its remark and what ends it: those of two or
+ *  more names and numbers. `file` says what begins a remark. */
+const tellingIn = (code, file) =>
+  code.split('\n').flatMap((line) => {
+    const bare = line.replace(file.endsWith('.py') ? /(^|\s)#.*$/ : /\/\/.*$/, '').trim().replace(/^return\b\s*/, '').replace(/[\s:;,{]+$/, '');
+    return signsOf(bare).filter((one) => /^[\p{L}\p{N}_]/u.test(one) && !OF_LANGUAGE.has(one)).length < 2 ? [] : [bare];
+  });
+/** What is wrong with the hints of a lesson's programs, each said in a sentence. */
+export function hintsWrong(one) {
+  return [one, ...(one.steps ?? [])].flatMap(({ file, start, tests, expect, hints, answer, others = [] }) => {
+    if (!hints) return [];
+    if (!tests && !expect) return [`${file} has hints and no tests or expect: a hint stands under Check my answer, and it has none`];
+    const wrong = [];
+    if (hints.length < HINTS_LEAST) wrong.push(`${file} has one hint alone: write two to four, the first a question that points at the idea`);
+    if (hints.length > HINTS_MOST) wrong.push(`${file} has ${hints.length} hints: write two to four`);
+    const had = new Set(tellingIn(start, file).map((line) => signsOf(line).join(' ')));
+    const lines = [answer ?? '', ...others.map(({ code }) => code)].flatMap((code) => tellingIn(code, file)).filter((line) => !had.has(signsOf(line).join(' ')));
+    hints.forEach((hint, at) => {
+      const which = `hint ${at + 1} of ${file}`;
+      const words = count(hint);
+      if (!words) wrong.push(`${which} is empty: write what it says, or take it out`);
+      if (words > HINT_WORDS) wrong.push(`${which} has ${words} words, and at most ${HINT_WORDS} are read`);
+      // Each name whole: the signs of the line stand in a row among those of the hint.
+      const said = ` ${signsOf(hint).join(' ')} `;
+      const given = lines.find((line) => said.includes(` ${signsOf(line).join(' ')} `));
+      if (given) wrong.push(`${which} has a line of its answer in it, "${given}": say what it does, and leave the line to be written`);
+    });
+    return wrong;
+  });
 }
 
 /** What is wrong with a shader of a lesson: one that does not compile, and one whose check is right as it begins or not right with its
@@ -639,7 +719,7 @@ export function namesWrong(one, roles, factories) {
   const wrong = [
     ...(/[{}]/.test(one.title) ? ['its title has braces: a title is the same in every factory, so write it in words'] : []),
     ...cells.flatMap((words, at) => refused(cells.length > 1 ? `text cell ${at + 1}` : 'its words', words)),
-    ...[one, ...(one.steps ?? [])].flatMap((each) => refused(`what is said once ${each.file} is right`, each.done ?? '')),
+    ...[one, ...(one.steps ?? [])].flatMap((each) => [...refused(`what is said once ${each.file} is right`, each.done ?? ''), ...(each.hints ?? []).flatMap((hint, at) => refused(`hint ${at + 1} of ${each.file}`, hint))]),
   ];
   const plain = wordsWrong(one);
   const put = factories.flatMap(({ name, file }) => wordsWrong({ ...one, cells: cells.map((words) => withNames(words, file, roles)) }).filter((says) => !plain.includes(says)).map((says) => `with ${name}: ${says}`));
@@ -673,7 +753,7 @@ function answersWrong(one, gives) {
 async function check(parts, only) {
   const { answerOf, prepared, readOutput, ...more } = await import('../src/program.ts');
   const { GIVEN } = await import('../src/places.ts');
-  stoodIn = more.stoodIn;
+  ({ stoodIn, inPageOf } = more);
   for (const [ending, { language }] of Object.entries(stands)) if (language) more.speak(ending, language);
   packed(parts, GIVEN);
   const lessons = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
@@ -682,7 +762,7 @@ async function check(parts, only) {
   // So is a name of the app's own lessons, and of the parts they stand in (src/labs.ts, src/course/gpu.ts, src/places.ts).
   const astray = only ? [] : [...namesAstray(parts, GIVEN), ...ownNamesAstray(await ownLessons(), GIVEN).astray];
   const known = await lessonsKnown(parts);
-  for (const one of lessons) for (const says of [...wordsWrong(one), ...visualsWrong(one), ...leansWrong(one, known)]) wrong.push(`${one.id}: ${says}`);
+  for (const one of lessons) for (const says of [...wordsWrong(one), ...hintsWrong(one), ...visualsWrong(one), ...leansWrong(one, known)]) wrong.push(`${one.id}: ${says}`);
   // Every program of every lesson is run: its first, and each step after it, by itself.
   const programs = lessons.flatMap((one) => [
     { ...one, says: one.id, of: one, cell: one },
@@ -704,9 +784,11 @@ async function check(parts, only) {
     }
   }
   const all = programs.flatMap((one) => (given.has(one.of) ? given.get(one.of).map(({ name, lines }) => ({ ...one, given: lines, says: `${one.says}, with ${name}` })) : [one]));
-  /** What came of a program of a lesson: made ready just as the page does it, for Run or for Check. */
+  /** What came of a program of a lesson: made ready just as the app does it, for Run or for Check, and for the page with --page, else for the
+   *  computer, whose own Python is sent a line before the program (`there`). */
   const tried = async (one, code, checked) => {
-    const { text, said } = prepared(code, one, checked, one.given ?? null);
+    const ready = prepared(code, one, checked, one.given ?? null);
+    const { text, said } = (page ? null : ready.there) ?? ready;
     const came = await ran(one.file, text);
     return came && said(came);
   };
@@ -714,7 +796,10 @@ async function check(parts, only) {
   /** Every answer the page's Python ran: which, whether it was right, and how long it took. */
   const paged = [];
   const began = performance.now();
-  const inPage = (file) => page && (/\.py$/.test(file) || stands[/\.([a-z]+)$/.exec(file)?.[1]]?.as === 'py');
+  /** The same of every answer in CUDA that was run as the page runs it, where there is no compiler. */
+  const byTurning = [];
+  const endingOf = (file) => /\.([a-z]+)$/.exec(file)?.[1];
+  const inPage = (file) => page && (/\.py$/.test(file) || stands[endingOf(file)]?.as === 'py');
   const next = async () => {
     while (waiting < all.length) {
       const one = all[waiting++];
@@ -737,7 +822,8 @@ async function check(parts, only) {
       // Where the fault is the lesson, it may break as it begins; an example is shown to be run, and never breaks.
       if (one.example && first.exit !== 0) say(`does not run without an error: ${first.errors.trim().split('\n').at(-1) || `it ended with ${first.exit}`}`);
       else if (!hopes && first.exit !== 0) say(`does not run as it begins: ${first.errors.trim().split('\n').at(-1)}`);
-      if (first.output.split('\n').some((line) => /^@(line|dot|bars|grid|step)\b/.test(line) && readOutput(line).words)) say('prints a line for a picture that cannot be read');
+      // Where it was cut, the last line may be half a picture, which is no fault of the lesson's.
+      if (first.output.split('\n').slice(0, first.cut ? -1 : undefined).some((line) => /^@(line|dot|bars|grid|step)\b/.test(line) && readOutput(line).words)) say('prints a line for a picture that cannot be read');
       if (!hopes) continue;
       if (!one.answer) {
         say('has checks and no answer to hold them to');
@@ -749,6 +835,7 @@ async function check(parts, only) {
       const held = (which, came) => {
         const said = answerOf(one, came);
         if (inPage(one.file)) paged.push({ says: `${one.says}: ${which}`, right: said.right, ms: came.ms });
+        if (isTurned(endingOf(one.file))) byTurning.push({ says: `${one.says}: ${which}`, right: said.right, ms: came.ms });
         if (!said.right) return say(`${which} is not right: ${said.says}`);
         const over = handing.has(one.cell) && handedOver(readOutput(came.output).results, one.of.hall, handing.get(one.cell));
         for (const says of (over && over.wrong) || []) say(`${which} is right, and hands over no good result: ${says}`);
@@ -768,9 +855,13 @@ async function check(parts, only) {
   await Promise.all(Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) }, next));
   // A warning is said, and is not wrong: the lesson still reads.
   const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
-  const slow = paged.filter(({ ms }) => ms > SLOW).map(({ says, ms }) => `${says} took ${seconds(ms)} in the page, and over ${seconds(SLOW)} is too near the ${SECONDS} s there are: make it do less`);
+  const slow = [...paged, ...byTurning].filter(({ ms }) => ms > SLOW).map(({ says, ms }) => `${says} took ${seconds(ms)} in the page, and over ${seconds(SLOW)} is too near the ${SECONDS} s there are: make it do less`);
   for (const one of [...astray, ...slow, ...lessons.flatMap((each) => (each.warned ?? []).map((says) => `${each.id}: ${says}`))].sort()) console.log(`warning: ${one}`);
   for (const one of wrong.sort()) console.log(`wrong: ${one}`);
+  if (byTurning.length) {
+    const [most] = [...byTurning].sort((one, other) => other.ms - one.ms);
+    console.log(`With no compiler here, CUDA was run as the page runs it: ${byTurning.filter(({ right }) => right).length} of ${byTurning.length} answers right. The slowest: ${most.says} ${seconds(most.ms)}.`);
+  }
   if (page) {
     const five = [...paged].sort((one, other) => other.ms - one.ms).slice(0, 5).map(({ says, ms }) => `${says} ${seconds(ms)}`);
     console.log(`In the page, by ${page.named()}: ${paged.filter(({ right }) => right).length} of ${paged.length} answers right, all of it in ${seconds(performance.now() - began)}.${five.length ? ` The slowest: ${five.join(', ')}.` : ''}`);

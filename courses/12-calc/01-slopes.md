@@ -74,7 +74,8 @@ simContract(
         }
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`h = ${state.h.toPrecision(3)}: measured slope ${slope.toFixed(4)}; at x = ${state.x} it is ${((3 * state.x * state.x) / 4 - 1).toFixed(4)}`, 12, view.height - 14);
+        c.fillText(`h = ${state.h.toPrecision(3)}: measured slope ${slope.toFixed(4)};`, 12, view.height - 28);
+        c.fillText(`at x = ${state.x} it is ${((3 * state.x * state.x) / 4 - 1).toFixed(4)}`, 12, view.height - 10);
       },
       says: (state) => `A step of ${state.h} to each side of ${state.x}.`,
     },
@@ -121,7 +122,7 @@ def slope(f, x, h=1e-5):
 ```
 
 ## One side or both
-A simpler measure steps to one side only: `(f(x + h) - f(x)) / h`. It runs `f` once less. Is it as good?
+A simpler measure steps to one side only: `(f(x + h) - f(x)) / h`. With many inputs it runs `f` about half as often, since `f(x)` serves them all. Is it as good?
 
 Measure the misses. The slope of `x³` at 1 is exactly 3, so how far each measure lands from 3 is its error.
 
@@ -150,7 +151,7 @@ check('x squared at 3, a step of 1', lambda: forward(lambda x: x * x, 3, 1), 7.0
 check('a straight line', lambda: round(forward(lambda x: 5 * x + 1, 2, 0.5), 6), 5.0)
 check('x cubed at 1, a step of 0.1', lambda: round(forward(cube, 1, 0.1), 6), 3.31)
 check('which misses less', lambda: CLOSER, 'both sides')
-check('how many times smaller', lambda: TEN_TIMES, 100)
+check('how many times smaller', lambda: TEN_TIMES == 100)
 ```
 ```done
 Both sides: its miss falls with `h · h`, a hundred times for each tenth, where one side's falls ten times. The errors on the two sides cancel, which is why a slope is measured from both.
@@ -175,7 +176,7 @@ TEN_TIMES = 100
 ## Too small a step
 If a smaller step is better, why not take `h` as small as can be? A computer keeps only about 16 digits of a number. With a tiny `h`, `f(x + h)` and `f(x - h)` agree in nearly all of them, and the few that differ are mostly rounding.
 
-So the miss falls as `h` shrinks, and then climbs again. The line shows it, a step of `10 ** -k` for each `k`.
+So the miss falls as `h` shrinks, and then climbs again. The line shows it the other way up: how many digits are right, for a step of `10 ** -k` at each `k`. It climbs first, and then falls.
 
 > **Then.** Write `best_step(f, x, true_slope)`: of the steps in `STEPS`, the one whose measured slope misses least.
 
@@ -196,10 +197,18 @@ for k, h in enumerate(STEPS, start=1):
 print('the best step for x cubed at 1:', best_step(cube, 1, 3))
 ```
 ```python tests
-check('x cubed at 1', lambda: best_step(cube, 1, 3), STEPS[5])
-check('sine at 1', lambda: best_step(math.sin, 1, math.cos(1)), STEPS[4])
-check('e to the x at 2', lambda: best_step(math.exp, 2, math.exp(2)), STEPS[5])
-check('the step is one of STEPS', lambda: best_step(math.sin, 2, math.cos(2)) in STEPS, True)
+check('the step is one of STEPS', lambda: best_step(math.sin, 2, math.cos(2)) in STEPS)
+
+
+def _least(f, x, true_slope):
+    """Whether no step misses less than the one that was found."""
+    miss = lambda h: abs(slope(f, x, h) - true_slope)
+    return miss(best_step(f, x, true_slope)) <= min(miss(h) for h in STEPS)
+
+
+check('no other step misses less: x cubed at 1', lambda: _least(cube, 1, 3))
+check('no other step misses less: sine at 1', lambda: _least(math.sin, 1, math.cos(1)))
+check('no other step misses less: e to the x at 2', lambda: _least(math.exp, 2, math.exp(2)))
 ```
 ```done
 About 10 right digits at best, with a step near `1e-5` or `1e-6`. Smaller, and rounding eats the digits again. That is why the slope here takes `h = 1e-5` unless it is told otherwise.
@@ -221,6 +230,29 @@ STEPS = [10.0 ** -k for k in range(1, 16)]
 
 def best_step(f, x, true_slope):
     return min(STEPS, key=lambda h: abs(slope(f, x, h) - true_slope))
+```
+```python answer with-another-slope
+import math
+
+
+def slope(f, x, h=1e-5):
+    left, right = x - h, x + h
+    return (f(right) - f(left)) / (right - left)
+
+
+def cube(x):
+    return x ** 3
+
+
+STEPS = [10.0 ** -k for k in range(1, 16)]
+
+
+def best_step(f, x, true_slope):
+    best = STEPS[0]
+    for h in STEPS:
+        if abs(slope(f, x, h) - true_slope) < abs(slope(f, x, best) - true_slope):
+            best = h
+    return best
 ```
 
 # Slopes without measuring
@@ -304,7 +336,7 @@ Given a slope, can the function be found? Go back through the power rule: each p
 
 But `1 + 3x + 2x²` has the same slope, and so does `9 + 3x + 2x²`. Something is lost on the way down.
 
-> **Then.** Write `integral(p)`, with 0 as its number of no power. Put in `LOST` the place in a list that `derivative` throws away.
+> **Then.** Write `integral(p)`. The number that stands alone, without an `x`, comes first in its list: make it 0. Put in `LOST` which place of a list `derivative` throws away, counted as Python counts.
 
 ```python start back.py on
 def integral(p):
@@ -325,7 +357,7 @@ check('3x²', lambda: near(integral([0, 0, 3])), [0, 0, 0, 1])
 check('a number alone', lambda: near(integral([5])), [0, 5])
 check('1 + x + x²', lambda: near(integral([1, 1, 1])), [0, 1, 0.5, 0.333333])
 check('its slope is what it came from', lambda: near(derivative(integral([2, -6, 9, 4]))), [2, -6, 9, 4])
-check('what is lost', lambda: LOST, 0)
+check('what is lost', lambda: LOST == 0)
 ```
 ```done
 The number with no power has slope 0, so no slope remembers it, and going back gives a whole family, one for each number there. Going back is called integration, and it also measures the area under a curve.
@@ -348,15 +380,17 @@ LOST = 0
 
 # Functions inside functions
 ## Gears
-Most functions are made of others: `(3x + 1)²` is a square around `3x + 1`. How fast does the whole of it change?
+Most functions are made of others: `(3x + 1)²` is a square around `3x + 1`. How fast does the whole change?
 
-Think of gears. When `x` moves a little, the inside moves 3 times as far. The square then moves `2 · inside` times as far as the inside did. So the whole moves `2 · (3x + 1) · 3` times as far as `x`.
+Think of gears. When `x` moves a little, the inside moves 3 times as far. The square then moves `2 · inside` times as far as the inside. So the whole moves `2 · (3x + 1) · 3` times as far as `x`.
 
 That is the **chain rule**: multiply the slopes, the outer one taken **at the value of the inside**.
 
 `slope of f(g(x)) = f'(g(x)) · g'(x)`
 
-A network is functions inside functions, a hundred deep. Its slopes are found with this one rule, used again and again.
+`f'` is the slope of `f`.
+
+A network is functions inside functions, a hundred deep. This one rule, used again and again, finds its slopes.
 
 ```diagram
 across
@@ -367,7 +401,7 @@ u -- squared, slope 2 times the inside --> y(the whole, its square):::3
 
 **In practice.** Multiply many slopes between 0 and a half, and almost nothing is left. In a deep network, the weights furthest from the loss may then hardly learn. This is called the vanishing gradient problem.
 
-> **Try it.** Finish `inside(outer, inner)`. A function is a pair here, itself and its slope, and so is what comes back.
+> **Try it.** Finish `inside(outer, inner)`. A function is a pair here, itself and its slope, and so is what comes back. A `lambda` is a one-line function.
 
 ```python start chain.py
 import math
@@ -417,7 +451,7 @@ def inside(outer, inner):
 ```
 
 ## Two at once
-A product of two functions, such as `x² · sin(x)`, is not one inside the other. When `x` moves a little, both parts move. Hold the second still, and the product moves as the first does, times the second. Then the same the other way round.
+A product of two functions, such as `x² · sin(x)`, is not one inside the other. When `x` moves a little, both parts move. Hold the second still, and the product moves as the first does, times the second. Then the same the other way round, and the two moves add.
 
 It is tempting to multiply the two slopes. The program does that now, and the measuring shows how far it is from right.
 
@@ -494,11 +528,14 @@ for x in (0, 0.5, 1):
     print(f'at {x}: measured {measured:9.4f}, by hand {by_hand(x):9.4f}')
 ```
 ```python tests
-_measured = lambda x: (whole(x + 1e-6) - whole(x - 1e-6)) / 2e-6
-check('at 0', lambda: abs(by_hand(0) - _measured(0)) < 1e-4, True)
-check('at 0.5', lambda: abs(by_hand(0.5) - _measured(0.5)) < 1e-4, True)
-check('at 1', lambda: abs(by_hand(1) - _measured(1)) < 1e-4, True)
-check('at -2', lambda: abs(by_hand(-2) - _measured(-2)) < 1e-4, True)
+_whole = lambda x: math.sin((3 * x + 1) ** 2)
+_measured = lambda x: (_whole(x + 1e-6) - _whole(x - 1e-6)) / 2e-6
+check('it agrees with the measured slope at 0', lambda: abs(by_hand(0) - _measured(0)) < 1e-4)
+check('it agrees with the measured slope at 0.5', lambda: abs(by_hand(0.5) - _measured(0.5)) < 1e-4)
+check('it agrees with the measured slope at 1', lambda: abs(by_hand(1) - _measured(1)) < 1e-4)
+check('it agrees with the measured slope at -2', lambda: abs(by_hand(-2) - _measured(-2)) < 1e-4)
+_by_rule = lambda x: 6 * (3 * x + 1) * math.cos((3 * x + 1) ** 2)
+check('it is worked out by the rule, and not measured', lambda: max(abs(by_hand(x) - _by_rule(x)) for x in (1, -2, 3)) < 1e-9)
 ```
 ```done
 The cosine was taken at `x`, and belongs at `(3x + 1)²`, the value of its inside. The rule is easy to say and easy to slip on, and a measurement catches the slip at once.
@@ -517,14 +554,14 @@ def whole(x):
 
 # One slope for each input
 ## Several slopes
-A function may take several inputs: how wrong a line is depends on its slope `w` and its height `b`. It has a slope **for each input**: move that one a little, and hold the rest. Each is a **partial derivative**.
+A function may take several inputs: how wrong a line is depends on its slope `w` and height `b`. It has a slope **for each input**: move that one a little, and hold the rest. Each is a **partial derivative**.
 
 Take one example, `x = 3` and `y = 7`. The error is `(w · 3 + b - 7)²`: a square around an inside. By the chain rule its slopes are
 
 - for `w`: `2 · inside · 3`, since the inside moves 3 times as far as `w` does,
 - for `b`: `2 · inside · 1`.
 
-Machine learning calls this the slope on paper, and fits its line by it.
+The course Machine learning calls this the slope on paper, and fits its line by it.
 
 ![The error of one example as a valley over w and b, its floor the line 3w + b = 7, and the way down from w = 1, b = 0](figures/valley.svg)
 
@@ -597,7 +634,7 @@ A line is fitted to many examples, and its error is the sum of the errors of eac
 
 Here is a second example, `x = 1` and `y = 2`. Somewhere the two slopes are both 0: no small move of `w` or `b` makes the error less.
 
-> **Then.** Write `by_rule_two(w, b)`. Then find the `w` and `b` where both its slopes are 0, and put them in `FLAT`.
+> **Then.** Write `by_rule_two(w, b)`. Then find the `w` and `b` where both its slopes are 0, and put them in `FLAT`. They are 0 where the inside of each example is 0: two equations, to solve on paper.
 
 ```python start two.py on
 examples = [(3, 7), (1, 2)]
@@ -628,7 +665,7 @@ check('as measured, at w = -1 and b = 4', lambda: _near(by_rule_two(-1, 4)), _ne
 check('where both slopes are 0', lambda: _near(by_rule_two(*FLAT)), (0, 0))
 ```
 ```done
-`w = 2.5` and `b = -0.5`: the line through both points, which is two equations in two unknowns. With many examples no line goes through them all. Then a walk downhill along the slopes finds the flattest place, which later parts of this course do.
+`w = 2.5` and `b = -0.5`: the line through both points, which is two equations in two unknowns. With many examples no line goes through them all. Then a walk downhill along the slopes finds the lowest place, where the slopes are 0, as Machine learning does.
 ```
 ```python answer
 def partial(f, point, i, h=1e-5):
@@ -703,6 +740,16 @@ def _left(point):
 check('measured, a plain function', lambda: [round(one, 5) for one in measured(lambda p: p[0] * p[0] + 3 * p[1], [2, 5])], [4.0, 3.0])
 check('measured, three inputs', lambda: [round(one, 5) for one in measured(lambda p: p[0] * p[1] * p[2], [2, 3, 4])], [12.0, 8.0, 6.0])
 check('measured leaves the point as it was', lambda: _left([2, -1]), [2, -1])
+
+
+def _both_sides(point):
+    """Whether f is run a step above the point and a step below it, for each input."""
+    seen = []
+    measured(lambda p: seen.append(list(p)) or 0.0, list(point))
+    return all(any(p[i] > at for p in seen) and any(p[i] < at for p in seen) for i, at in enumerate(point))
+
+
+check('measured takes a step to both sides of each input', lambda: _both_sides([2, -1]))
 check('by the rule, at 2 and -1', lambda: list(by_rule(2, -1)), [12, 9])
 check('by the rule, at 1 and 1', lambda: list(by_rule(1, 1)), [96, 144])
 check('by the rule, at 0 and 2', lambda: list(by_rule(0, 2)), [0, 324])
@@ -773,7 +820,7 @@ check('and at -1 and 2', lambda: max(abs(a - b) for a, b in zip(cheaper(_g, [-1,
 check('a slope for each input', lambda: len(cheaper(lambda p: p[0] * p[1] * p[2], [2, 3, 4])), 3)
 ```
 ```done
-Three runs in place of four, and a few digits fewer. A million weights would still take a million runs. Finding every slope for about the cost of one run is done backwards, by machine, in the next parts of this course, which are not written yet.
+Three runs in place of four, and a few digits fewer. A million weights would still take a million runs. Finding every slope for about the cost of a few runs is done backwards, by machine. Backpropagation from scratch builds that.
 ```
 ```python answer
 def measured(f, point, h=1e-5):

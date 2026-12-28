@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chance, compute, planOf, shown } from './compute.ts';
-import { readOutput } from './program.ts';
+import { readOutput, STOPPED } from './program.ts';
 
 const HEAD = '@group(0) @binding(0) var<storage, read_write> a: array<f32>;\n@compute @workgroup_size(4) fn main() {}\n';
 const plan = (more: string) => planOf(HEAD + more);
@@ -45,6 +45,22 @@ test('what cannot be followed says its line, and what would do', async () => {
 test('where there is no card to reach, that is what is said', async () => {
   const came = await compute(`${HEAD}//! a = 1\n//! run main 1`, () => Promise.reject(new Error('No card.')));
   assert.deepEqual([came.stage, came.exit, came.errors], ['run', 1, 'No card.']);
+});
+
+test('one that is stopped lets go of the card, and says so', async () => {
+  let isGone = false;
+  const some = () => ({ destroy: () => {}, buffer: null });
+  // A card that takes a program and never ends it.
+  const device = { createShaderModule: () => ({ getCompilationInfo: () => Promise.resolve({ messages: [] }) }), pushErrorScope: () => {}, createBuffer: some, queue: { writeBuffer: () => {} }, createBindGroupLayout: some, createBindGroup: some, createPipelineLayout: some, createComputePipelineAsync: () => new Promise(() => {}), destroy: () => void (isGone = true) };
+  for (const early of [true, false]) {
+    const stop = new AbortController();
+    if (early) stop.abort();
+    const going = compute(`${HEAD}//! a = 1\n//! run main 1`, () => Promise.resolve({ device, name: 'A card 9' }), stop.signal);
+    setTimeout(() => stop.abort(), 10);
+    const came = await going;
+    assert.deepEqual([came.stopped, came.exit, came.by, isGone], [STOPPED, null, { name: 'A card 9', where: 'card' }, true]);
+    isGone = false;
+  }
 });
 
 test('a buffer is shown as words, and as a picture the output can draw', () => {

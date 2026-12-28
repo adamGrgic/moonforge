@@ -3,9 +3,11 @@ project: la5 | 5 · Where it is used
 
 # The best line through points
 ## No line goes through them all
-Six points lie nearly on a line, but not quite. Each row of `A` is `[x, 1]`, and we want `w` and `c` with `A · [w, c] = y`. Six equations, two unknowns: there is no exact answer.
+Six points lie nearly on a line, but not quite. A line is `y = w · x + c`: `w` is its slope, `c` its height at 0. Each row of `A` is `[x, 1]`, and we want `w` and `c` with `A · [w, c] = y`. Six equations, two unknowns: there is no exact answer.
 
-**Least squares** takes the `w` and `c` that make the sum of the squared misses smallest. They solve a small square system, the **normal equations**:
+<!-- cell -->
+
+**Least squares** takes the `w` and `c` that make the sum of the squared misses smallest. At that line the misses, taken as one list, are at a right angle to both columns of `A`: their dot product with each is 0. Were one not 0, a small change of `w` or `c` would make the sum smaller. That gives a small square system, the **normal equations**:
 
 `Aᵀ · A · [w, c] = Aᵀ · y`
 
@@ -46,7 +48,7 @@ for x, y in zip(xs, ys):
 print(f'y = {w:.3f} x + {c:.3f}')
 ```
 ```python tests
-check('a 2 by 3 matrix', lambda: transpose([[1, 2, 3], [4, 5, 6]]), [[1, 4], [2, 5], [3, 6]])
+check('a 2 by 3 matrix', lambda: [list(row) for row in transpose([[1, 2, 3], [4, 5, 6]])], [[1, 4], [2, 5], [3, 6]])
 check('the line it finds', lambda: (round(w, 3), round(c, 3)), (1.991, 0.047))
 ```
 ```done
@@ -55,6 +57,29 @@ Fitting, from a line through points to the first models of machine learning, is 
 ```python answer
 def transpose(m):
     return [[row[j] for row in m] for j in range(len(m[0]))]
+
+
+def matmul(a, b):
+    return [[sum(x * y for x, y in zip(row, col)) for col in zip(*b)] for row in a]
+
+
+def solve2(m, v):
+    (a, b), (c, d) = m
+    det = a * d - b * c
+    if det == 0:
+        return [0.0, 0.0]
+    return [(v[0] * d - b * v[1]) / det, (a * v[1] - c * v[0]) / det]
+
+
+xs = [1, 2, 3, 4, 5, 6]
+ys = [2.1, 3.9, 6.2, 7.8, 10.1, 12.0]
+A = [[x, 1] for x in xs]
+At = transpose(A)
+w, c = solve2(matmul(At, A), [row[0] for row in matmul(At, [[y] for y in ys])])
+```
+```python answer zipped
+def transpose(m):
+    return list(zip(*m))
 
 
 def matmul(a, b):
@@ -98,7 +123,7 @@ print(f'before: y = {w:.3f} x + {c:.3f}   now: y = {w2:.3f} x + {c2:.3f}')
 ```python tests
 check('the last point is 30', lambda: ys[-1], 30)
 check('the others are as they were', lambda: ys[:-1], [2.1, 3.9, 6.2, 7.8, 10.1])
-check('what you decided', lambda: DOUBLES, True)
+check('True or False, decided before it ran', lambda: DOUBLES in (True, False))
 check('the slope now', lambda: round(w2, 3), 4.563)
 ```
 ```done
@@ -131,6 +156,30 @@ ys = [2.1, 3.9, 6.2, 7.8, 10.1, 30]
 w2, c2 = solve2(matmul(At, A), [row[0] for row in matmul(At, [[y] for y in ys])])
 
 DOUBLES = True
+```
+```python answer guessed-that-it-does-not
+def transpose(m):
+    return [[row[j] for row in m] for j in range(len(m[0]))]
+
+
+def matmul(a, b):
+    return [[sum(x * y for x, y in zip(row, col)) for col in zip(*b)] for row in a]
+
+
+def solve2(m, v):
+    (a, b), (c, d) = m
+    det = a * d - b * c
+    return [(v[0] * d - b * v[1]) / det, (a * v[1] - c * v[0]) / det]
+
+
+xs = [1, 2, 3, 4, 5, 6]
+A = [[x, 1] for x in xs]
+At = transpose(A)
+
+ys = [2.1, 3.9, 6.2, 7.8, 10.1, 30]
+w2, c2 = solve2(matmul(At, A), [row[0] for row in matmul(At, [[y] for y in ys])])
+
+DOUBLES = False
 ```
 
 ## A curve by the same sum
@@ -184,7 +233,7 @@ check('the curve it finds', lambda: [round(one, 3) for one in fitted], [0.5, 0.2
 check('and it passes near every point', lambda: max(abs(at(fitted, x) - y) for x, y in zip(xs, bent)) < 0.2, True)
 ```
 ```done
-A curve, by the same sum as a line. "Linear" in least squares is about the unknowns, not the shape: any mix of fixed curves can be fitted so, from a wave to the first layers of a model.
+A curve, by the same sum as a line. "Linear" in least squares is about the unknowns, not the shape: any mix of fixed curves can be fitted so, waves among them.
 ```
 ```python answer
 def transpose(m):
@@ -230,7 +279,7 @@ fitted = solve(matmul(Dt, D), [row[0] for row in matmul(Dt, [[y] for y in bent])
 A layer of a neural network is a matrix times a vector, and then a bend: every number below 0 is made 0. That bend is called **ReLU**. Without it, layer after layer would be only one matrix, a product of the others.
 
 - Each row of the matrix is one neuron: its weights, in a dot product with the input.
-- Many inputs at once are put side by side, as the **columns** of a matrix. Then the whole batch is one matrix times matrix.
+- Many inputs worked out together are a **batch**. They are put side by side, as the **columns** of a matrix. Then the whole batch is one matrix times matrix.
 
 So running and training a network is mostly matrix multiply, which is why it is done on graphics cards. The weights here are chosen by hand to say whether one of two inputs is 1, but not both.
 
@@ -278,7 +327,7 @@ check('the hidden layer', lambda: H, [[0, 1, 1, 2], [0, 0, 0, 1]])
 check('one, but not both', lambda: out[0], [0, 1, 1, 0])
 ```
 ```done
-Two matrices and one bend, and it does what no single line can. Learning, in the neural network course, is finding such weights by itself.
+Two matrices and one bend, and it does what no single matrix can. Learning, in the neural network course, is finding such weights by itself.
 ```
 ```python answer
 def matmul(a, b):
@@ -350,7 +399,7 @@ ONE = [[-1, -1, 2]]
 ## Fetch less, reuse more
 On a graphics card, arithmetic is cheap. What is slow is fetching numbers from its large memory. The plain way fetches two numbers for every multiply-add: `2 · n³` fetches.
 
-So cut the matrices into **tiles** of `t` by `t`. A group of threads loads one tile of `A` and one of `B` into a small fast memory they share, and does all `t³` multiply-adds there before it loads the next.
+So cut the matrices into **tiles** of `t` by `t`. The card runs thousands of small workers at once, called **threads**. A group of them loads one tile of `A` and one of `B` into a small fast memory they share, and does all `t³` multiply-adds there before it loads the next.
 
 - Each number is now fetched `n / t` times, and not `n` times.
 - Tiles of 16 fetch 16 times less.
@@ -417,6 +466,10 @@ check('and so do tiles of 1', lambda: tiled(a, b, 1), want)
 fetched[0] = 0
 tiled(a, b, 4)
 check('with four times fewer fetches', lambda: fetched[0], slow // 4)
+_load = load
+load = lambda m, row, col, t: [[2 * x for x in r] for r in _load(m, row, col, t)]
+check('with the numbers of the two loaded tiles, and none taken from a and b themselves', lambda: tiled(a, b, 4) == [[4 * x for x in row] for row in want])
+load = _load
 ```
 ```done
 That is how fast matrix multiply on a graphics card begins. The rest is the same idea again: tiles in each thread's registers, inside tiles in shared memory.
@@ -441,6 +494,77 @@ def tiled(a, b, t):
                     for j in range(t):
                         for k in range(t):
                             c[i0 + i][j0 + j] += ta[i][k] * tb[k][j]
+    return c
+
+
+def plain(a, b):
+    n = len(a)
+    fetched[0] += 2 * n * n * n
+    return [[sum(a[i][k] * b[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
+
+
+n = 16
+a = [[(i * j) % 7 - 3 for j in range(n)] for i in range(n)]
+b = [[(i + 2 * j) % 5 - 2 for j in range(n)] for i in range(n)]
+fetched[0] = 0
+want = plain(a, b)
+slow = fetched[0]
+```
+```python answer row-by-row
+fetched = [0]
+
+
+def load(m, row, col, t):
+    fetched[0] += t * t
+    return [r[col:col + t] for r in m[row:row + t]]
+
+
+def tiled(a, b, t):
+    n = len(a)
+    c = [[0] * n for _ in range(n)]
+    for i0 in range(0, n, t):
+        for j0 in range(0, n, t):
+            for k0 in range(0, n, t):
+                ta, tb = load(a, i0, k0, t), load(b, k0, j0, t)
+                for i, row in enumerate(ta):
+                    for j, col in enumerate(zip(*tb)):
+                        c[i0 + i][j0 + j] += sum(x * y for x, y in zip(row, col))
+    return c
+
+
+def plain(a, b):
+    n = len(a)
+    fetched[0] += 2 * n * n * n
+    return [[sum(a[i][k] * b[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
+
+
+n = 16
+a = [[(i * j) % 7 - 3 for j in range(n)] for i in range(n)]
+b = [[(i + 2 * j) % 5 - 2 for j in range(n)] for i in range(n)]
+fetched[0] = 0
+want = plain(a, b)
+slow = fetched[0]
+```
+```python fails fetched-again-from-slow-memory
+fetched = [0]
+
+
+def load(m, row, col, t):
+    fetched[0] += t * t
+    return [r[col:col + t] for r in m[row:row + t]]
+
+
+def tiled(a, b, t):
+    n = len(a)
+    c = [[0] * n for _ in range(n)]
+    for i0 in range(0, n, t):
+        for j0 in range(0, n, t):
+            for k0 in range(0, n, t):
+                ta, tb = load(a, i0, k0, t), load(b, k0, j0, t)
+                for i in range(t):
+                    for j in range(t):
+                        for k in range(t):
+                            c[i0 + i][j0 + j] += a[i0 + i][k0 + k] * b[k0 + k][j0 + j]
     return c
 
 

@@ -113,6 +113,8 @@ A score from a test set is itself a guess, and it swings with which rows happene
 
 Here is a model that is right 8 times in 10, as a coin that falls right with a chance of 0.8. Test it on 20 rows, many times over, and the share it gets right changes from one test set to the next.
 
+`right` asks for a `mixer`: make one with `random.Random(seed)`, once, before the first test set. It gives the same numbers again for the same seed. How far the shares usually stray from their mean is their standard deviation: `statistics.pstdev` works it out.
+
 > **Then.** Write `spread(n)`: give the model 500 test sets of `n` rows, and the spread (the standard deviation) of the share it got right. How many times as many rows halve the spread?
 
 ```python start swing.py
@@ -163,18 +165,20 @@ HALVED_BY = 4
 ## Too many open numbers
 Ten points from a gentle curve, with a little noise. A curve with 10 open numbers can go **exactly** through all of them, and between them it swings wildly. It has learned the noise by heart. This is **overfitting**.
 
+The curves here are **polynomials**, such as 2 + 3x + 4x²: three open numbers, and a highest power, the **degree**, of 2. So 10 make degree 9. `fit` finds the best curve of a degree, and need not be read.
+
 ![Ten noisy points from a gentle curve: a curve of 4 numbers follows the trend, and a curve of 10 goes through every point and swings between them](figures/ml3-heart.svg)
 
-The chart shows both losses, as the curve is given more numbers:
+The chart, made from 12 points, shows both losses as the curve is given more numbers:
 
 - On what it learned from, the loss only falls.
 - On new points it falls, and then **rises**.
 
-Where they part is where learning turned into remembering.
+Where they part, learning turned into remembering.
 
 **In practice.** People training a network watch both losses as it learns, and often stop when the one on new data starts to rise. Large language models can learn passages of their training text by heart, and repeat them word for word.
 
-> **Try it.** Write `best_degree()`: the degree whose loss on the new points is the least.
+> **Try it.** Write `best_degree()`: the degree from 1 to 9 whose loss on the new points is the least.
 
 ```python start heart.py
 import math
@@ -318,7 +322,9 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const at = (x, y) => [24 + ((view.width - 48) * x) / 2, view.height / 2 - (view.height / 5) * Math.max(-2.2, Math.min(2.2, y))];
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const at = (x, y) => [24 + ((view.width - 48) * x) / 2, (view.height - 30 - foot) / 2 - ((view.height - 30 - foot) / 5) * Math.max(-2.2, Math.min(2.2, y))];
         c.strokeStyle = view.look.faint;
         c.lineWidth = 6;
         c.beginPath();
@@ -340,7 +346,9 @@ simContract(
           c.fillRect(x - 3, y - 3, 6, 6);
         }
         c.font = '13px sans-serif';
-        c.fillText(`${state.rounds} rounds of learning: the wide pale line is the curve the points came from`, 12, view.height - 12);
+        c.fillText(`${state.rounds} rounds of learning:`, 12, view.height - 27 - foot);
+        const said = 'the wide pale line is the curve\nthe points came from';
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 10 - foot + 17 * at));
       },
       says: (state) => `${state.rounds} rounds of learning.`,
     },
@@ -369,6 +377,7 @@ check('with a patience of 3', lambda: stop_at(L, 3), 6)
 check('with no patience to speak of', lambda: stop_at(L, 1), 4)
 check('with a patience that outlasts it', lambda: stop_at(L, 10), 12)
 check('a loss that only falls', lambda: stop_at([3, 2, 1], 2), 2)
+check('a new best starts the count again', lambda: stop_at([5, 4, 4.5, 3, 3.5, 2], 2), 5)
 ```
 ```done
 With a patience of 3 it stops at step 9 and keeps step 6, and never sees the low at the end. Waiting longer costs time, and may find a little more. This is called early stopping.
@@ -387,7 +396,7 @@ def stop_at(losses, patience):
 ```
 
 ## More to learn from
-Twelve points were too few for a curve of degree 9: it had room to go through every one. What if it had a hundred to learn from?
+Twelve points were too few for a curve of degree 9: it has 10 numbers, nearly one for each point. What if it had a hundred to learn from?
 
 > **Then.** Write `best_degree(rows)`: the degree whose loss on the new points is least, when it learns from `rows`. Before you run it, write in `UP` whether you think it is higher with 100 points than with 12, `True` or `False`.
 
@@ -533,7 +542,7 @@ check('with no price it is as before', lambda: round(loss(learn(0), seen), 1) < 
 size = lambda w: sum(one * one for one in w)
 check('a price makes the weights smaller', lambda: size(learn(0.5)) < size(learn(0)) * 0.9)
 check('a little of it helps on new rows', lambda: min(loss(learn(0.05), fresh), loss(learn(0.1), fresh), loss(learn(0.2), fresh)) < loss(learn(0), fresh))
-check('a high one pulls them nearly to 0', lambda: size(learn(8)) < 0.6)
+check('a high one pulls them nearly to 0, the 2 of the pull with it', lambda: size(learn(8)) < 0.28)
 ```
 ```done
 It does worse on what it has seen, and better on what it has not. That is the trade you want.
@@ -661,6 +670,7 @@ for name, w in (('squares', learn(0.3)), ('sizes', learn_sizes(0.3))):
 near0 = lambda w: sum(abs(one) < 0.05 for one in w[1:])
 check('most of the useless ones are gone', lambda: near0(learn_sizes(0.3)) >= 15)
 check('the one that matters stays', lambda: learn_sizes(0.3)[0] > 2.5)
+check('the pull is the strength alone, with no 2 before it', lambda: round(learn_sizes(0.3)[0], 1), 2.8)
 check('better on new rows than squares', lambda: loss(learn_sizes(0.3), fresh) < loss(learn(0.3), fresh) / 2)
 ```
 ```done
@@ -735,6 +745,7 @@ print('chosen:', choose(STRENGTHS))
 check('the strength the checking rows choose', lambda: choose(STRENGTHS), 0.3)
 check('among strong ones, the weakest', lambda: choose([1, 2, 3]), 1)
 check('in any order', lambda: choose([5, 0, 1, 0.3, 0.1]), 0.3)
+check('the checking rows choose, and not the fresh ones', lambda: (lambda kept: (globals().update(checking=seen), choose([0, 0.3]), globals().update(checking=kept))[1])(checking), 0)
 ```
 ```done
 The rows it learned from always want less pull, and would have chosen none. The checking rows chose 0.3, and the test says the same. A number chosen on held-back rows is called a hyperparameter, and every model has a few.
@@ -830,6 +841,8 @@ def folds(n, k):
 Folds alone test nothing. Each pair says which rows a model learns from and which it is tested on.
 
 Here two models of the flats' prices are compared. One always says the mean price of what it learned from. The other draws the line of least squares through them.
+
+Each gives back a function, which is the model it learned: `line_model(xs, ys)(60)` is its price for a flat of 60.
 
 > **Then.** Write `scores(model, xs, ys, k)`: for each fold, learn a model from its rows, and give its mean squared error on the rows held back. Which model is better, and by how much?
 

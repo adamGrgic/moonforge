@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { added, arriving, closed, heldLessons, holds, keptTabs, left, NONE, opened, pageTabsOf, started, TABBED, tabsIn, tabsKept, tabsSaid, titleOf, WAS } from './tabbed.ts';
+import { added, arriving, closed, holds, keptTabs, left, NONE, opened, pageTabsOf, shownLessons, started, TABBED, tabsIn, tabsKept, tabsSaid, titleOf, WAS } from './tabbed.ts';
 import type { Tabs } from './tabbed.ts';
 
 const one = { part: 'p1', lesson: 'l1', name: 'Loops' };
@@ -101,8 +101,11 @@ test('as the page starts, what tabs no longer there held is let go, and the firs
   assert.deepEqual(started(NONE, ['picture'], one), NONE, 'with no first tab shown, it is given nothing');
 });
 
-test('the page’s tabs are the first and the blank ones, in their order; the lessons they hold are marked in the index', () => {
+test('the page’s tabs are the first and the blank ones, in their order; each shows the lesson it holds, but the one in front only while that is what is seen there', () => {
   assert.deepEqual(pageTabsOf(['picture', 'notebook', 'blank-2', 'ask', 'blank-1']), ['notebook', 'blank-2', 'blank-1']);
   const tabs = opened(opened(NONE, 'notebook', one).tabs, 'blank-1', two).tabs;
-  assert.deepEqual(heldLessons(tabs), [{ part: 'p1', lesson: 'l1' }, { part: 'p1', lesson: 'l2' }]);
+  const [l1, l2] = [{ part: 'p1', lesson: 'l1' }, { part: 'p1', lesson: 'l2' }];
+  assert.deepEqual(shownLessons(tabs, 'blank-1', two), [l1, l2]);
+  assert.deepEqual(shownLessons(tabs, 'blank-1', null), [l1], 'with something else in front, its tab does not show its lesson');
+  assert.deepEqual(shownLessons(tabs, 'blank-2', null), [l1, l2], 'a tab with nothing in it takes none from the others');
 });

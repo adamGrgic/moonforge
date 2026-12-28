@@ -55,7 +55,7 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const cell = Math.min(24, (view.height - 40) / SIZE);
+        const cell = Math.min(24, (view.height - 52) / SIZE, (view.width - 52) / (SIZE + state.out.length));
         const shade = (value, most) => Math.max(0, Math.min(1, value / most));
         state.picture.forEach((row, y) =>
           row.forEach((value, x) => {
@@ -120,7 +120,7 @@ check('two by two', lambda: convolve([[1, 2, 3], [4, 5, 6]], [[1, 0], [0, 1]]), 
 check('left edge, right edge', lambda: convolve([[0, 0, 5, 5, 5, 0, 0]] * 3, EDGES), [[15, 15, 0, -15, -15]])
 ```
 ```done
-Turn the kernel on its side and it finds edges that lie flat. Nine ninths, and it blurs.
+Turn the kernel on its side and it finds edges that lie flat. Make each of its nine numbers 1/9, and it blurs.
 ```
 ```python answer
 PICTURE = [[9 if 3 <= x <= 6 and 2 <= y <= 6 else 0 for x in range(10)] for y in range(9)]
@@ -181,7 +181,7 @@ WHICH = {'A': 'blur', 'B': 'flat edges', 'C': 'sharpen', 'D': 'shift'}
 ```
 
 ## A frame of zeros
-Each window makes the picture smaller, and after a few layers there is little left. The usual mend is to put a frame of zeros round it first, an **edge**, so that what comes out is as large as what went in.
+Each window makes the picture smaller, and after a few layers there is little left. The usual mend is to put a frame of zeros round it first, so that what comes out is as large as what went in. The frame is called an **edge** too: the rim of the picture, and not an edge in it.
 
 The zeros are not nothing, though. To a kernel they are dark dots like any others.
 
@@ -401,15 +401,15 @@ FITS_AT_4 = True
 
 # Sizes, and what is saved
 ## How large comes out
-How large is what comes out? With a picture of `n`, a kernel of `k`, an edge of `p` zeros put round it, and steps of `s`:
+How large is what comes out? With a picture of `n`, a kernel of `k`, an edge of `p` zeros round it, and steps of `s` dots (so far, 1):
 
 `(n + 2p - k) // s + 1`
 
-This formula is asked for in interviews, and needed whenever a network will not fit together.
+It is asked for in interviews, and needed whenever a network will not fit together.
 
-And why not connect everything with everything? A colour photo of 224 × 224 to just 64 neurons takes **9.6 million** weights. 64 kernels of 3 × 3 take 1,792.
+Why not connect everything with everything, in a **dense** layer? A colour photo of 224 × 224 to 64 neurons takes **9.6 million** weights. 64 kernels of 3 × 3 take 1,792: on a colour photo each has 3 × 3 weights for every colour, 27, and a bias.
 
-As the photo grows, the dense layer grows with it, and the windows stay as they are. See it as a chart.
+As the photo grows, so does the dense layer. The windows stay as they are. See it as a chart.
 
 | Photo, n × n | Dense layer of 64 | 64 windows of 3 × 3 |
 |---:|---:|---:|
@@ -442,6 +442,7 @@ check('224, kernel 7, edge 3, step 2', lambda: comes_out(224, 7, 3, 2), 112)
 check('an edge of 1 keeps the size', lambda: comes_out(32, 3, 1, 1), 32)
 check('everything with everything', lambda: dense(224 * 224 * 3, 64), 9633856)
 check('64 small windows', lambda: windows(3, 3, 64), 1792)
+check('16 windows of 5 × 5 over a picture of one colour', lambda: windows(5, 1, 16), 416)
 ```
 ```done
 Using the same weights everywhere is what makes seeing affordable.
@@ -459,8 +460,21 @@ def windows(k, colours, kernels):
     return (k * k * colours + 1) * kernels
 ```
 
+```python fails the-kernel-three-times-and-no-colours
+def comes_out(n, k, p=0, s=1):
+    return (n + 2 * p - k) // s + 1
+
+
+def dense(inputs, neurons):
+    return inputs * neurons + neurons
+
+
+def windows(k, colours, kernels):
+    return (k ** 3 + 1) * kernels
+```
+
 ## Follow a picture through
-A network for digits of 28 by 28 might go: a window of 5, a pool of 2, a window of 3 with an edge of 1, and a pool of 2. A pool is a window of its size that steps by its size, with no edge.
+A network for digits of 28 by 28 might go: a window of 5, a pool of 2, a window of 3 with an edge of 1, and a pool of 2. A pool keeps one number of each little square, such as the largest, as the next lesson shows. In the formula it is a window of its size that steps by its size, with no edge.
 
 ```diagram
 across
@@ -535,7 +549,7 @@ def flat(n, layers, kernels):
 ## Keep the strongest
 "Is there an eye?" does not depend on the exact dot. So after looking for something, keep only the **strongest answer of each little square**: max pooling. The grid gets half as wide and half as high.
 
-It does two things. It forgives a shift by a dot. And the next window, as small as before, now sees twice as far.
+It does two things. It often forgives a shift by a dot. And the next window, as small as before, now sees twice as far.
 
 ![Max pooling by 2: each 2 by 2 square gives its largest number, so the grid is half as wide and half as high](figures/nn4-pool.svg)
 
@@ -543,7 +557,7 @@ Layer upon layer: edges, then corners, then eyes, then faces.
 
 **In practice.** That ladder is really found. When the layers of a trained network are drawn, the early ones answer to edges and the later ones to whole parts, such as eyes or wheels.
 
-> **Try it.** Write `pool(grid, size)`, and `sees(layers)`: how many dots of the picture one number sees, after `layers` times a 3 × 3 window followed by pooling by 2.
+> **Try it.** Write `pool(grid, size)`, and `sees(layers)`: how many dots **wide** is the part of the picture one number sees, after `layers` times a 3 × 3 window followed by pooling by 2. Work back from that one number: how many side by side did the pool take it from, and how many did the window need for those?
 
 ```python start pool.py
 def pool(grid, size=2):
@@ -561,6 +575,7 @@ print([sees(n) for n in range(5)])
 ```
 ```python tests
 check('four by four', lambda: pool([[1, 3, 2, 0], [4, 2, 0, 1], [0, 1, 5, 6], [2, 2, 7, 1]]), [[4, 2], [2, 7]])
+check('three by three, pooled by 3', lambda: pool([[1, 2, 7], [3, 4, 5], [6, 0, 2]], 3), [[7]])
 check('shifted by a dot', lambda: pool([[9, 0, 0, 0]] * 2) == pool([[0, 9, 0, 0]] * 2))
 check('how far it sees', lambda: [sees(n) for n in range(4)], [1, 4, 10, 22])
 ```
@@ -571,6 +586,18 @@ Go backwards from one number: a pool doubles what it needs, a window adds 2. So 
 def pool(grid, size=2):
     return [[max(grid[y + i][x + j] for i in range(size) for j in range(size))
              for x in range(0, len(grid[0]), size)] for y in range(0, len(grid), size)]
+
+
+def sees(layers):
+    seen = 1
+    for _ in range(layers):
+        seen = seen * 2 + 2
+    return seen
+```
+
+```python fails always-two-by-two
+def pool(grid, size=2):
+    return [[max(max(line[x:x + 2]) for line in grid[y:y + 2]) for x in range(0, len(grid[0]), 2)] for y in range(0, len(grid), 2)]
 
 
 def sees(layers):
@@ -601,6 +628,7 @@ print('mean:   ', mean_pool(ONE), mean_pool(FOUR))
 ```
 ```python tests
 check('four by four', lambda: mean_pool([[1, 3, 2, 0], [4, 2, 0, 1], [0, 1, 5, 6], [2, 2, 7, 1]]), [[2.5, 0.75], [1.25, 4.75]])
+check('three by three, pooled by 3', lambda: mean_pool([[9, 0, 0], [0, 9, 0], [0, 0, 0]], 3), [[2.0]])
 check('the two squares', lambda: (mean_pool(ONE), mean_pool(FOUR)), ([[2.0]], [[2.0]]))
 check('which tells them apart', lambda: TELLS_APART, 'max')
 ```
@@ -630,9 +658,20 @@ FOUR = [[2, 2], [2, 2]]
 TELLS_APART = 'max'
 ```
 
+```python fails always-over-four
+def mean_pool(grid, size=2):
+    return [[sum(grid[y + i][x + j] for i in range(size) for j in range(size)) / 4
+             for x in range(0, len(grid[0]), size)] for y in range(0, len(grid), size)]
+
+
+ONE = [[8, 0], [0, 0]]
+FOUR = [[2, 2], [2, 2]]
+TELLS_APART = 'max'
+```
+
 # Read the letters
 ## Three letters, from noisy dots
-Now a whole one. Here are the letters L, T and X, five dots high, each drawn many times with noise. 25 inputs, 3 outputs, softmax at the end, and the loss is minus the log of the right one's chance.
+Now one that learns, of a single layer. Here are the letters L, T and X, five dots high, each drawn many times with noise. 25 inputs, 3 outputs, softmax at the end, and the loss is minus the log of the right one's chance.
 
 The slope is as simple as it gets. For each output, its error is **its chance, less 1 if it is the right one**. That times each input.
 
@@ -698,6 +737,7 @@ def right(n=300):
         hits += p.index(max(p)) == k
     return hits / n
 check('over 95 in a hundred of new ones', lambda: right() > 0.95)
+check('all three learn from each picture: what one weight gains, the other two lose', lambda: max(abs(sum(row[i] for row in W)) for i in range(25)) < 1e-9)
 ```
 ```done
 Dots it has never seen, with noise it has never met, and it reads them.
@@ -729,6 +769,36 @@ for step in range(600):
     p = chances(x)
     for k in range(3):
         error = p[k] - (k == right)
+        W[k] = [w - 0.05 * error * v for w, v in zip(W[k], x)]
+```
+
+```python fails only-the-right-one-learns
+import math
+import random
+
+random.seed(1)
+SHAPES = {'L': 'X....X....X....X....XXXXX', 'T': 'XXXXX..X....X....X....X..',
+          'X': 'X...X.X.X...X...X.X.X...X'}
+NAMES = list(SHAPES)
+
+
+def drawn(name):
+    return [(dot == 'X') + random.gauss(0, 0.6) for dot in SHAPES[name]]
+
+
+def chances(x):
+    scores = [sum(w * v for w, v in zip(row, x)) for row in W]
+    raised = [math.exp(s - max(scores)) for s in scores]
+    return [one / sum(raised) for one in raised]
+
+
+W = [[0.0] * 25 for _ in NAMES]
+for step in range(600):
+    right = random.randrange(3)
+    x = drawn(NAMES[right])
+    p = chances(x)
+    for k in range(3):
+        error = p[k] - 1 if k == right else 0.0
         W[k] = [w - 0.05 * error * v for w, v in zip(W[k], x)]
 ```
 
@@ -859,6 +929,17 @@ def letters(n=300):
 check('an O is other', lambda: says('XXXXXX...XX...XX...XXXXXX'), 'other')
 check('a plus is other', lambda: says('..X....X..XXXXX..X....X..'), 'other')
 check('the letters are still read', lambda: letters() > 0.9)
+def strays(n=200):
+    random.seed(9)
+    dots = [dot for _ in range(n) for dot in drawn('other')]
+    middle = sum(dots) / len(dots)
+    return math.sqrt(sum((dot - middle) ** 2 for dot in dots) / len(dots))
+check('an other has the noise of the letters too', lambda: 0.72 < strays() < 0.83)
+def on(n=200):
+    random.seed(9)
+    dots = [dot for _ in range(n) for dot in drawn('other')]
+    return sum(dots) / len(dots)
+check('and 4 dots in 10 are on, as the task says', lambda: 0.35 < on() < 0.45)
 ```
 ```done
 With blank pictures, or noise alone, as its "other", the O is an L again: they are too unlike any letter to teach the border. Examples of "none of these" have to come near the things it knows.
@@ -876,6 +957,42 @@ NAMES = list(SHAPES) + ['other']
 def drawn(name):
     if name == 'other':
         return [(random.random() < 0.4) + random.gauss(0, 0.6) for _ in range(25)]
+    return [(dot == 'X') + random.gauss(0, 0.6) for dot in SHAPES[name]]
+
+
+def chances(x):
+    scores = [sum(w * v for w, v in zip(row, x)) for row in W]
+    raised = [math.exp(s - max(scores)) for s in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def picture(dots):
+    return [float(dot == 'X') for dot in dots]
+
+
+W = [[0.0] * 25 for _ in NAMES]
+for step in range(1200):
+    right = random.randrange(4)
+    x = drawn(NAMES[right])
+    p = chances(x)
+    for k in range(4):
+        error = p[k] - (k == right)
+        W[k] = [w - 0.05 * error * v for w, v in zip(W[k], x)]
+```
+
+```python fails an-other-without-the-noise
+import math
+import random
+
+random.seed(1)
+SHAPES = {'L': 'X....X....X....X....XXXXX', 'T': 'XXXXX..X....X....X....X..',
+          'X': 'X...X.X.X...X...X.X.X...X'}
+NAMES = list(SHAPES) + ['other']
+
+
+def drawn(name):
+    if name == 'other':
+        return [float(random.random() < 0.4) for _ in range(25)]
     return [(dot == 'X') + random.gauss(0, 0.6) for dot in SHAPES[name]]
 
 

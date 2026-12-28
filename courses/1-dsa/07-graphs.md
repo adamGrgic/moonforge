@@ -7,7 +7,7 @@ A **graph** is things with links between them: streets and crossings, people who
 
 The usual way to keep one is, for each thing, the list of its **neighbours**. Beside it stands the other way: a table with a 1 where two are linked. A list is smaller, and the table answers "are these two linked?" at once.
 
-- Look at the table in Output. Links that go both ways make it the same on both sides of the slanted line.
+- Look at the table in Output. Links that go both ways make it the same on both sides of the slanted line from top left to bottom right.
 
 ![The five links of the lesson, each a line, since each goes both ways: 2 has three neighbours, and 4 has one](figures/links.svg)
 
@@ -51,7 +51,7 @@ links = [(0, 1), (0, 2), (1, 2), (2, 3), (3, 4)]
 ## Links that go one way
 Some links go **one way**: who follows whom, which page links to which. Then the table is no longer the same on both sides of its slanted line.
 
-Which people follow each other? With lists of neighbours you would walk a list for every link. Here the other way of keeping a graph pays: a **set of links**, which answers "is there a link from b to a?" at once.
+Which people follow each other? With lists of neighbours you would walk a list for every link. Here a third way of keeping a graph pays: a **set of links**, which answers "is there a link from b to a?" at once.
 
 > **Then.** Write `mutual(follows)`: the pairs who follow each other, each once, the smaller name first, in order. It must answer for 75,000 links within a second and a half.
 
@@ -71,6 +71,8 @@ print(mutual(FOLLOWS))
 check('six links', lambda: mutual(FOLLOWS), [('ann', 'bo'), ('cy', 'di')])
 check('one way only', lambda: mutual([('a', 'b')]), [])
 check('none', lambda: mutual([]), [])
+MIXED = [('k', 'l'), ('g', 'h'), ('c', 'd'), ('i', 'j'), ('a', 'b'), ('e', 'f')]
+check('in order, however the links come', lambda: mutual(MIXED + [(b, a) for a, b in MIXED]), sorted(MIXED))
 def quick():
     many = [(i, i + 1) for i in range(50_000)] + [(i + 1, i) for i in range(0, 50_000, 2)]
     began = time.perf_counter()
@@ -91,12 +93,22 @@ def mutual(follows):
     links = set(follows)
     return sorted((a, b) for a, b in links if a < b and (b, a) in links)
 ```
+```python fails as-they-come
+import time
+
+FOLLOWS = [('ann', 'bo'), ('bo', 'ann'), ('bo', 'cy'), ('cy', 'di'), ('di', 'cy'), ('ed', 'ann')]
+
+
+def mutual(follows):
+    links = set(follows)
+    return [(a, b) for a, b in follows if a < b and (b, a) in links]
+```
 
 ## What each way costs in room
 Say a town of 10,000 people, each with 10 friends. Friendship goes both ways.
 
-- The table has a cell for every two people, linked or not.
-- The lists hold each friend of each person once.
+- The table has a row for each person and a column for each person, and a cell wherever they cross, linked or not.
+- The lists hold each friend of each person once. So a friendship is there twice, once in the list of each.
 
 Work both out on paper, without running anything.
 
@@ -113,8 +125,8 @@ if CELLS and ENTRIES:
     print('the table is', CELLS // ENTRIES, 'times as large as the lists')
 ```
 ```python tests
-check('cells in the table', lambda: CELLS, PEOPLE * PEOPLE)
-check('entries in the lists', lambda: ENTRIES, PEOPLE * FRIENDS)
+check('cells in the table', lambda: CELLS == PEOPLE * PEOPLE)
+check('entries in the lists', lambda: ENTRIES == PEOPLE * FRIENDS)
 ```
 ```done
 A hundred million cells against a hundred thousand entries: a thousand times the room, mostly zeros. Graphs of people are thin, and lists suit them.
@@ -157,7 +169,7 @@ for ring in range(max(steps.values()) + 1):
 ## Now on a map
 A maze is a graph too. Each free place is linked to the free places above, below and beside it, and walls are linked to nothing.
 
-- Play the grid: the numbers are how far each place is. Walls are -1.
+- Play the grid: the numbers are how far each place is. Walls are -1, and 0 is the start and every place not reached yet.
 
 Step it: each step is one ring. Every place of a ring is one step further than the ring before, and none is reached twice.
 
@@ -225,7 +237,7 @@ simContract(
 
 **In practice.** Mathematicians count steps from Paul Erdős, who wrote papers with hundreds of others. Whoever wrote one with Erdős has the Erdős number 1, their other co-authors have 2, and so on. The shortest way counts.
 
-> **Try it.** Write `far(maze, start)`: how many steps to every place, in a dictionary. Walls are `#`.
+> **Try it.** Write `far(maze, start)`: a dictionary with every place that can be reached, as `(row, column)`, and how many steps it is away. Walls are `#`.
 
 ```python start wide.py
 from collections import deque
@@ -252,6 +264,7 @@ print(far(MAZE, (0, 0)).get((0, 7)), 'steps to the other corner')
 ```
 ```python tests
 check('to the other corner', lambda: far(MAZE, (0, 0)).get((0, 7)), 11)
+check('to the corner below', lambda: far(MAZE, (0, 0)).get((4, 0)), 4)
 check('every free place is reached', lambda: len(far(MAZE, (0, 0))), sum(row.count('.') for row in MAZE))
 check('behind a wall', lambda: far(['.#.'], (0, 0)), {(0, 0): 0})
 ```
@@ -280,6 +293,52 @@ def far(maze, start):
                 waiting.append((r, c))
     return steps
 ```
+```python answer the-picture-left-in
+from collections import deque
+
+MAZE = ['....#...',
+        '.##.#.#.',
+        '.#....#.',
+        '.#.####.',
+        '........']
+
+
+def far(maze, start):
+    steps = {start: 0}
+    waiting = deque([start])
+    while waiting:
+        row, column = waiting.popleft()
+        for r, c in [(row + 1, column), (row - 1, column), (row, column + 1), (row, column - 1)]:
+            inside = 0 <= r < len(maze) and 0 <= c < len(maze[0])
+            if inside and maze[r][c] != '#' and (r, c) not in steps:
+                steps[r, c] = steps[row, column] + 1
+                waiting.append((r, c))
+        print('@grid steps', [[steps.get((r, c), -1 if place == '#' else 0)
+                               for c, place in enumerate(line)] for r, line in enumerate(maze)])
+    return steps
+```
+```python fails the-last-put-in-first
+from collections import deque
+
+MAZE = ['....#...',
+        '.##.#.#.',
+        '.#....#.',
+        '.#.####.',
+        '........']
+
+
+def far(maze, start):
+    steps = {start: 0}
+    waiting = deque([start])
+    while waiting:
+        row, column = waiting.pop()
+        for r, c in [(row + 1, column), (row - 1, column), (row, column - 1), (row, column + 1)]:
+            inside = 0 <= r < len(maze) and 0 <= c < len(maze[0])
+            if inside and maze[r][c] != '#' and (r, c) not in steps:
+                steps[r, c] = steps[row, column] + 1
+                waiting.append((r, c))
+    return steps
+```
 
 ## Which way to go
 How far is good to know. Which way is better. Let each place remember **where it was reached from**. Then walk back from the goal along those, and turn the list round.
@@ -296,17 +355,23 @@ def way(maze, start, goal):
 print(way(MAZE, (0, 0), (0, 7)))
 ```
 ```python tests
-def fine(path, maze, start, goal):
-    near = all(abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1 for a, b in zip(path, path[1:]))
-    free = all(maze[r][c] != '#' for r, c in path)
-    return path[0] == start and path[-1] == goal and near and free
-check('to the other corner', lambda: fine(way(MAZE, (0, 0), (0, 7)), MAZE, (0, 0), (0, 7)), True)
+def walked(path, maze):
+    if not path:
+        return 'no way'
+    if not all(abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1 for a, b in zip(path, path[1:])):
+        return 'a way that jumps between places that do not touch'
+    if not all(maze[r][c] != '#' for r, c in path):
+        return 'a way through a wall'
+    return f'a way from {path[0]} to {path[-1]}'
+check('to the other corner', lambda: walked(way(MAZE, (0, 0), (0, 7)), MAZE), 'a way from (0, 0) to (0, 7)')
 check('as short as can be', lambda: len(way(MAZE, (0, 0), (0, 7))), 12)
+check('to the corner below', lambda: walked(way(MAZE, (0, 0), (4, 0)), MAZE), 'a way from (0, 0) to (4, 0)')
+check('that one as short as can be', lambda: len(way(MAZE, (0, 0), (4, 0))), 5)
 check('to where it starts', lambda: way(MAZE, (2, 2), (2, 2)), [(2, 2)])
 check('behind a wall', lambda: way(['.#.'], (0, 0), (0, 2)), None)
 ```
 ```done
-Twelve places, eleven steps. Every route planner keeps "where did I come from" beside "how far".
+Twelve places, eleven steps. Route planners keep "where did I come from" beside "how far".
 ```
 ```python answer
 from collections import deque
@@ -342,6 +407,60 @@ def way(maze, start, goal):
         path.append(next(p for p in near if steps.get(p) == steps[row, column] - 1))
     return path[::-1]
 ```
+```python answer where-each-was-reached-from
+from collections import deque
+
+MAZE = ['....#...',
+        '.##.#.#.',
+        '.#....#.',
+        '.#.####.',
+        '........']
+
+
+def way(maze, start, goal):
+    came = {start: None}
+    waiting = deque([start])
+    while waiting:
+        row, column = waiting.popleft()
+        for r, c in [(row - 1, column), (row + 1, column), (row, column - 1), (row, column + 1)]:
+            if 0 <= r < len(maze) and 0 <= c < len(maze[0]) and maze[r][c] != '#' and (r, c) not in came:
+                came[r, c] = (row, column)
+                waiting.append((r, c))
+    if goal not in came:
+        return None
+    path = []
+    while goal is not None:
+        path.append(goal)
+        goal = came[goal]
+    return path[::-1]
+```
+```python fails the-last-put-in-first
+from collections import deque
+
+MAZE = ['....#...',
+        '.##.#.#.',
+        '.#....#.',
+        '.#.####.',
+        '........']
+
+
+def way(maze, start, goal):
+    came = {start: None}
+    waiting = deque([start])
+    while waiting:
+        row, column = waiting.pop()
+        for r, c in [(row + 1, column), (row - 1, column), (row, column - 1), (row, column + 1)]:
+            if 0 <= r < len(maze) and 0 <= c < len(maze[0]) and maze[r][c] != '#' and (r, c) not in came:
+                came[r, c] = (row, column)
+                waiting.append((r, c))
+    if goal not in came:
+        return None
+    path = []
+    while goal is not None:
+        path.append(goal)
+        goal = came[goal]
+    return path[::-1]
+```
 
 ## A graph that is not drawn
 From `cold` to `warm`, changing one letter at a time, and each step a word. How few steps?
@@ -368,6 +487,9 @@ check('cold to warm', lambda: ladder(WORDS, 'cold', 'warm'), 4)
 check('cold to coat', lambda: ladder(WORDS, 'cold', 'coat'), 2)
 check('no change', lambda: ladder(WORDS, 'cold', 'cold'), 0)
 check('no way there', lambda: ladder(WORDS, 'cold', 'zany'), -1)
+RING = ['aaa', 'baa', 'bba', 'bbb', 'abb', 'aab']
+check('both ways round a ring of six', lambda: [ladder(RING, 'aaa', last) for last in ('bba', 'abb')], [2, 2])
+check('a letter that has moved has changed', lambda: ladder(['cold', 'lock'], 'cold', 'lock'), -1)
 ```
 ```done
 The hard part was to see the graph. After that it was the queue from before.
@@ -391,6 +513,42 @@ def ladder(words, first, last):
                 steps[other] = steps[word] + 1
                 waiting.append(other)
     return -1
+```
+```python fails the-last-put-in-first
+from collections import deque
+
+WORDS = ['cold', 'cord', 'card', 'ward', 'warm', 'core', 'wore', 'word', 'worm',
+         'corm', 'wold', 'bold', 'bolt', 'colt', 'coat', 'zany']
+
+
+def ladder(words, first, last):
+    steps = {first: 0}
+    waiting = deque([first])
+    while waiting:
+        word = waiting.pop()
+        for other in words:
+            if other not in steps and sum(a != b for a, b in zip(word, other)) == 1:
+                steps[other] = steps[word] + 1
+                waiting.append(other)
+    return steps.get(last, -1)
+```
+```python fails three-letters-in-common
+from collections import deque
+
+WORDS = ['cold', 'cord', 'card', 'ward', 'warm', 'core', 'wore', 'word', 'worm',
+         'corm', 'wold', 'bold', 'bolt', 'colt', 'coat', 'zany']
+
+
+def ladder(words, first, last):
+    steps = {first: 0}
+    waiting = deque([first])
+    while waiting:
+        word = waiting.popleft()
+        for other in words:
+            if other not in steps and len(set(word) & set(other)) == len(word) - 1:
+                steps[other] = steps[word] + 1
+                waiting.append(other)
+    return steps.get(last, -1)
 ```
 
 # Deep: what belongs together
@@ -461,7 +619,7 @@ simContract(
 
 **In practice.** Many languages clear up memory by a search like this, called mark and sweep. They start from what the program still uses, follow every link, and mark what they reach. Whatever has no mark is thrown away.
 
-> **Try it.** Write `sink`, and the counting. Each place is looked at a few times at most: O(size of the map).
+> **Try it.** Write `sink`. The counting is there already, and calls it once for each island. Each place is looked at a few times at most: O(size of the map).
 
 ```python start deep.py
 MAP = [[1, 1, 0, 0, 0],
@@ -521,26 +679,57 @@ def islands(map):
                 sink(r, c)
     return count
 ```
+```python answer the-picture-left-in
+MAP = [[1, 1, 0, 0, 0],
+       [1, 0, 0, 1, 1],
+       [0, 0, 1, 0, 1],
+       [1, 0, 0, 0, 0]]
+
+
+def islands(map):
+    map = [list(row) for row in map]
+
+    def sink(r, c):
+        if 0 <= r < len(map) and 0 <= c < len(map[0]) and map[r][c]:
+            map[r][c] = 0
+            for a, b in [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]:
+                sink(a, b)
+
+    count = 0
+    for r in range(len(map)):
+        for c in range(len(map[0])):
+            if map[r][c]:
+                count += 1
+                sink(r, c)
+                print('@grid left', map)
+    return count
+```
 
 ## Too deep to recurse
 Run it on the large map: one island of 200 by 200 places. Python stops, about a thousand calls deep. Every place of the island waited for its neighbour's call to end.
 
 The cure is the one you met with trees: keep the **pile yourself**. Put the first place on it. Take one off, sink it if it is land, and put its four sides on.
 
-> **Then.** Rewrite `sink` with a pile, so the large map works, and the small one still has 4 islands.
+> **Then.** Rewrite `sink` with a pile, so the large map works, and the small one still has 4 islands. Take out `print('@grid left', map)` first: the large map is too much to print.
 
 ```python start big.py on
 BIG = [[1] * 200 for _ in range(200)]
 print(islands(BIG), 'island on the large map')
 ```
 ```python tests
+def silent(map):
+    globals()['print'] = lambda *said, **how: None      # a map of this size, printed at each island, is too much to keep
+    try:
+        return islands(map)
+    finally:
+        del globals()['print']
 check('this map', lambda: islands(MAP), 4)
-check('the large map', lambda: islands(BIG), 1)
-check('a large striped one', lambda: islands([[1] * 300 if r % 2 == 0 else [0] * 300 for r in range(300)]), 150)
+check('the large map', lambda: silent(BIG), 1)
+check('a large striped one', lambda: silent([[1] * 300 if r % 2 == 0 else [0] * 300 for r in range(300)]), 150)
 check('corners do not touch', lambda: islands([[1, 0], [0, 1]]), 2)
 ```
 ```done
-Same order of work, and now no limit but memory. Programs that fill large pictures always work so.
+Same order of work, and now no limit but memory. Programs that fill large pictures often work so.
 ```
 ```python answer
 MAP = [[1, 1, 0, 0, 0],
@@ -571,13 +760,44 @@ def islands(map):
 
 BIG = [[1] * 200 for _ in range(200)]
 ```
+```python answer the-print-left-in
+MAP = [[1, 1, 0, 0, 0],
+       [1, 0, 0, 1, 1],
+       [0, 0, 1, 0, 1],
+       [1, 0, 0, 0, 0]]
+
+
+def islands(map):
+    map = [list(row) for row in map]
+
+    def sink(r, c):
+        pile = [(r, c)]
+        while pile:
+            r, c = pile.pop()
+            if 0 <= r < len(map) and 0 <= c < len(map[0]) and map[r][c]:
+                map[r][c] = 0
+                pile.extend([(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)])
+
+    count = 0
+    for r in range(len(map)):
+        for c in range(len(map[0])):
+            if map[r][c]:
+                count += 1
+                sink(r, c)
+                print('@grid left', map)
+    return count
+
+
+print(islands(MAP), 'islands')
+BIG = [[1] * 200 for _ in range(200)]
+```
 
 ## Lakes
 Now the water. A **lake** is water that cannot reach the edge of the map. Water that touches the edge is sea.
 
 Going over the map and counting the water would count the sea too. So begin at the **edges**: drain every water place there, and all the water joined to it. What water is left is lakes. Count them as you counted islands.
 
-> **Then.** Write `lakes(map)`. Water is 0, land is 1.
+> **Then.** Write `lakes(map)`. Water is 0, land is 1. Work on a copy, as `islands` did: drain `MAP` itself, and the next count finds no lakes. `islands` is not in this program, so write what you need of it again.
 
 ```python start lakes.py
 MAP = [[1, 1, 1, 1, 1],
@@ -652,11 +872,11 @@ Count for each task **how many it still waits for**. Those that wait for none ca
 
 And if tasks are left over, though none is ready? Then they wait for each other **in a ring**, and it cannot be done.
 
-Every build of a program, and every spreadsheet, works out its order so.
+Programs are built, and spreadsheets worked out, in an order of this kind.
 
 **In practice.** Programs can wait in a ring too, each holding what the next one needs. Then none of them ever goes on, which is called a deadlock. Many databases look for such rings, and stop one of those waiting to free the others.
 
-> **Try it.** Write `order(needs)`. It gives `None` for a ring. Of those that are ready, the earliest to become so is first.
+> **Try it.** Write `order(needs)`. It gives `None` for a ring. Of those that are ready, the earliest to become so is first. Of two that become so at once, it is the one that stands first in `needs`.
 
 ```python start order.py
 from collections import deque
@@ -711,7 +931,7 @@ Turn the lists round once, before you begin. For each task, note who waits for i
 
 Run it: 3,000 tasks, each waiting for the one before.
 
-> **Then.** Make `order` walk the tasks only a few times, giving the same answers as before. The check counts the walks.
+> **Then.** Make `order` walk over `needs` only a few times, giving the same answers as before. The check counts those walks, and how often it is asked about a task.
 
 ```python start waiting.py on
 import time
@@ -748,6 +968,21 @@ def few(needs):
     return done is not None and len(done) == len(needs) and Walked.walks <= 20
 check('a line of 3,000, walked at most 20 times', lambda: few({i: [i - 1] if i else [] for i in range(3000)}), True)
 check('3,000 waiting for one, walked at most 20 times', lambda: few({i: [0] if i else [] for i in range(3000)}), True)
+class Task(int):
+    asked = 0
+    def __eq__(self, other):
+        Task.asked += 1
+        return int.__eq__(self, other)
+    def __hash__(self):
+        Task.asked += 1
+        return int.__hash__(self)
+def asked():
+    tasks = [Task(i) for i in range(600)]
+    needs = {task: tasks[i - 1:i] if i else [] for i, task in enumerate(tasks)}
+    Task.asked = 0
+    done = order(needs)
+    return Task.asked if done == tasks else 10 ** 9
+check('600 in a line, each asked about at most 50 times', lambda: asked() <= 50 * 600)
 ```
 ```done
 Each link is now looked at once from each end: O(tasks + links). The same answer, and a better shape to hold it in.
@@ -774,15 +1009,57 @@ def order(needs):
                 ready.append(other)
     return done if len(done) == len(needs) else None
 ```
+```python answer with-sets-and-a-list
+import time
+
+
+def order(needs):
+    waiting = {}
+    left = {}
+    for task in needs:
+        left[task] = set(needs[task])
+        for one in needs[task]:
+            if one not in waiting:
+                waiting[one] = []
+            waiting[one].append(task)
+    done = [task for task in needs if not left[task]]
+    at = 0
+    while at < len(done):
+        for other in waiting.get(done[at], []):
+            left[other].remove(done[at])
+            if not left[other]:
+                done.append(other)
+        at += 1
+    return done if len(done) == len(needs) else None
+```
+```python fails every-task-of-left
+from collections import deque
+import time
+
+
+def order(needs):
+    left = {task: len(before) for task, before in needs.items()}
+    ready = deque(task for task in left if left[task] == 0)
+    done = []
+    while ready:
+        task = ready.popleft()
+        done.append(task)
+        for other in left:
+            if task in needs[other]:
+                left[other] -= 1
+                if left[other] == 0:
+                    ready.append(other)
+    return done if len(done) == len(needs) else None
+```
 
 ## How long it all takes
 Each task now takes some minutes, and there are hands enough for everything that is ready. When is all of it done?
 
 A task can begin once **the last** of what it needs is done. So its end is its own time after the latest end among those it needs. The whole is done at the latest end of all.
 
-Walk the tasks in an order where each comes after what it needs. Or ask of each task when it ends, and remember the answers.
+Walk the tasks in an order where each comes after what it needs. (`order` is not in this program: write it again.) Or ask of each task when it ends, and remember the answers. A task that needs nothing begins at 0: `max` of nothing is an error, but `max(ends, default=0)` gives 0.
 
-A dinner, with the minutes each task takes and when it can end at the earliest. The tasks on the longest way, in one hue, decide when it is all done.
+A dinner, with each task's minutes and its earliest end. The tasks on the longest way, in one hue, decide when it is all done.
 
 ```diagram
 across
@@ -929,8 +1206,8 @@ SAYS = {'far says': None, 'shortest': None}
 print(far(TRICKY, 'a'))
 ```
 ```python tests
-check('what far says for d', lambda: SAYS['far says'], far(TRICKY, 'a')['d'])
-check('the shortest way to d', lambda: SAYS['shortest'], 1)
+check('what far says for d', lambda: SAYS['far says'] == far(TRICKY, 'a')['d'])
+check('the shortest way to d', lambda: SAYS['shortest'] == 1)
 ```
 ```done
 It settled b at 1 before it saw the way through c, and a settled place is never looked at again. With lengths below 0, the Bellman-Ford algorithm is used instead: slower, and not fooled.
@@ -986,6 +1263,7 @@ check('the length to it', lambda: far_to(TOWN, (50, 50), (50, 53))[0], 3)
 check('settling few', lambda: far_to(TOWN, (50, 50), (50, 53))[1] < 30, True)
 check('far away is still right', lambda: far_to(TOWN, (0, 0), (99, 99))[0], 198)
 check('the small map', lambda: far_to(ROADS, 'a', 'd')[0], 6)
+check('how many it settled there, with the goal or without', lambda: far_to(ROADS, 'a', 'd')[1] in (3, 4))
 check('a place it cannot reach', lambda: far_to(ROADS, 'd', 'a')[0], None)
 ```
 ```done
@@ -1069,6 +1347,22 @@ def chain():
         g.join(i, i + 1)
     return len({g.head(i) for i in range(900)})
 check('a long chain of friends', chain, 1)
+def groups_after(joins):
+    g = Groups(3)
+    for a, b in joins:
+        g.join(a, b)
+    return len({g.head(i) for i in range(3)})
+check('one joined to two others is one group', lambda: (groups_after([(0, 1), (0, 2)]), groups_after([(1, 0), (2, 0)])), (1, 1))
+def shorter():
+    g = Groups(200)
+    g.up[:] = [*range(1, 200), 199]
+    g.head(0)
+    arrows = 0
+    for one in range(200):
+        while g.up[one] != one:
+            one, arrows = g.up[one], arrows + 1
+    return arrows <= 12_000
+check('after head(0) on a line of 200, the way is shorter for everyone on it', shorter)
 ```
 ```done
 Join the closest two places, again and again, unless they are together already. That builds the cheapest network: Kruskal's algorithm.
@@ -1092,6 +1386,88 @@ class Groups:
             return False
         self.up[a] = b
         return True
+```
+```python answer head-calls-itself
+class Groups:
+    def __init__(self, n):
+        self.up = list(range(n))
+
+    def head(self, one):
+        if self.up[one] != one:
+            self.up[one] = self.head(self.up[one])
+        return self.up[one]
+
+    def join(self, a, b):
+        a, b = self.head(a), self.head(b)
+        self.up[b] = a
+        return a != b
+```
+```python answer half-the-way-at-a-time
+class Groups:
+    def __init__(self, n):
+        self.up = list(range(n))
+
+    def head(self, one):
+        while self.up[one] != one:
+            self.up[one] = self.up[self.up[one]]
+            one = self.up[one]
+        return one
+
+    def join(self, a, b):
+        a, b = self.head(a), self.head(b)
+        self.up[a] = b
+        return a != b
+```
+```python fails the-way-not-shortened
+class Groups:
+    def __init__(self, n):
+        self.up = list(range(n))
+
+    def head(self, one):
+        while self.up[one] != one:
+            one = self.up[one]
+        return one
+
+    def join(self, a, b):
+        a, b = self.head(a), self.head(b)
+        self.up[a] = b
+        return a != b
+```
+```python fails the-first-alone-shortened
+class Groups:
+    def __init__(self, n):
+        self.up = list(range(n))
+
+    def head(self, one):
+        top = one
+        while self.up[top] != top:
+            top = self.up[top]
+        self.up[one] = top
+        return top
+
+    def join(self, a, b):
+        a, b = self.head(a), self.head(b)
+        self.up[a] = b
+        return a != b
+```
+```python fails the-person-points-and-not-the-head
+class Groups:
+    def __init__(self, n):
+        self.up = list(range(n))
+
+    def head(self, one):
+        top = one
+        while self.up[top] != top:
+            top = self.up[top]
+        while self.up[one] != top:
+            self.up[one], one = top, self.up[one]
+        return top
+
+    def join(self, a, b):
+        apart = self.head(a) != self.head(b)
+        if apart:
+            self.up[a] = b
+        return apart
 ```
 
 ## The cheapest network
@@ -1128,7 +1504,7 @@ check('one village alone', lambda: cheapest(3, [(1, 0, 1)]), None)
 check('one village in all', lambda: cheapest(1, []), 0)
 ```
 ```done
-Greedy, and right: the cheapest road between two groups always belongs to some cheapest network. Kruskal found it in 1956.
+Greedy, and right: the cheapest road that leads out of a group always belongs to some cheapest network. Kruskal found it in 1956.
 ```
 ```python answer
 class Groups:
@@ -1166,7 +1542,7 @@ ROADS = [(4, 0, 1), (1, 1, 2), (3, 0, 2), (2, 2, 3), (5, 1, 3), (7, 3, 4)]
 ## The smaller under the larger
 Here `head` does not shorten the way, so you can see what `join` alone does. Join everyone to person 0, one by one: each join puts the old group under a group of one. Person 0 ends a thousand arrows from the head.
 
-Keep the **size** of each group, at its head. Let the smaller group's head point to the larger's. Then a person is put one arrow further only when their group at least doubles, and that can happen only about ten times in a thousand.
+Keep the **size** of each group, at its head. Let the smaller group's head point to the larger's. Then a person is put one arrow further only when their group at least doubles, and in a group of a thousand that can happen only about ten times.
 
 > **Then.** Mend `join`, so no one is more than 10 arrows from their head.
 
@@ -1218,7 +1594,7 @@ def play():
 check('still right', play, ([True, True, True, False], True, False))
 ```
 ```done
-Size alone keeps it log n. With the shortened ways as well, a head is found in a number of steps that never passes 5 for any graph on Earth.
+Size alone keeps it log n. With the shortened ways as well, finding a head takes only a few steps on average, for any graph on Earth.
 ```
 ```python answer
 class Groups:

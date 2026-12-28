@@ -1,0 +1,228 @@
+// Where the keyboard is once what had it is gone, which menu a line has, and where a key is of a line (what each does there is in
+// placecommands.test.ts). No test here has a page: a few elements stand in for it, which take the keyboard and lose
+// it as a browser's do. That the kit's own notice takes its button away so is seen in a page alone.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { MoonGlass } from '../../moonglass/src/core/app.ts';
+import { dock, group } from '../../moonglass/src/core/dock.ts';
+import { beforeLine } from './before.ts';
+import { lineOf, projectLine } from './dropping.ts';
+import { chosenLines, landOn, type Landing, leaving, lineContext, menuOf, ON_LINE, repeatsOn, tellChosen, usedTree } from './keyboard.ts';
+import { newLine } from './newlessons.ts';
+import { sectionLine } from './page.ts';
+
+(globalThis as { CSS?: unknown }).CSS ??= { escape: (text: string) => text };
+
+/** A page with some elements, by name, of which those `folded` take no keyboard, and its frames, gone through by hand. */
+function page(drawn: readonly string[], folded: readonly string[] = []) {
+  const body = { name: 'body' };
+  const there = new Set(drawn);
+  let has: object | null = body;
+  const elements = new Map(['line', 'front', 'undo', 'code'].map((name) => [name, { name, focus: () => void (there.has(name) && !folded.includes(name) && (has = elements.get(name)!)) }] as const)) as Map<string, { name: string; focus: () => void }>;
+  let [time, waiting] = [0, [] as (() => void)[]];
+  const asked: string[] = [];
+  const on = {
+    page: { get activeElement() { return has; }, body, querySelector: (which: string) => (asked.push(which), there.has('line') ? elements.get('line')! : null) },
+    frame: (then: () => void) => void waiting.push(then),
+    now: () => time,
+  } as unknown as Landing;
+  return {
+    on,
+    asked,
+    front: () => (there.has('front') ? elements.get('front')! : null) as unknown as HTMLElement | null,
+    focus: (name: string) => elements.get(name)!.focus(),
+    /** Taken away: the browser gives the keyboard it had to the page itself. */
+    gone: (name: string) => (there.delete(name), has === elements.get(name) && (has = body)),
+    /** So many frames, of 16 ms each. */
+    frames: (count: number) => {
+      for (let n = 0; n < count; n++) {
+        const now = waiting;
+        [waiting, time] = [[], time + 16];
+        now.forEach((one) => one());
+      }
+      return waiting.length;
+    },
+    has: () => (has as { name: string }).name,
+  };
+}
+
+test('once Undo is pressed and its notice is gone, the keyboard is on the line of the part, also where the notice leaves slowly', () => {
+  for (const slow of [0, 20]) {
+    const { on, front, focus, gone, frames, has, asked } = page(['line', 'front', 'undo']);
+    focus('undo');
+    landOn('p-1', front, on);
+    frames(slow);
+    assert.equal(has(), 'undo', 'while it is there it keeps it');
+    gone('undo');
+    assert.equal(has(), 'body');
+    assert.equal(frames(1), 0, 'and nothing is waited for after');
+    assert.equal(has(), 'line');
+    assert.deepEqual(asked, [`.mf-projects [data-line="${lineOf('p-1')}"]`]);
+  }
+});
+
+test('where the line of the part is gone or folded away, the keyboard is on what the page has in front', () => {
+  for (const [drawn, folded] of [[['front'], []], [['line', 'front'], ['line']]] as const) {
+    const { on, front, frames, has } = page(drawn, folded);
+    landOn('p-1', front, on);
+    frames(1);
+    assert.equal(has(), 'front');
+  }
+});
+
+test('code that is being written keeps the keyboard, and after a second nothing is waited for', () => {
+  const { on, front, focus, gone, frames, has } = page(['line', 'front', 'code']);
+  focus('code');
+  landOn('p-1', front, on);
+  assert.equal(frames(100), 0);
+  assert.equal(has(), 'code');
+  gone('code');
+  frames(10);
+  assert.equal(has(), 'body');
+});
+
+test('where the tree is drawn twice, the search box is that of the one that is seen and has no line left, and never of the one folded away', () => {
+  const body = { closest: () => null };
+  let has: unknown = body;
+  /** A tree with its lines and its search box: one folded away takes no keyboard. */
+  const treeOf = (lines: string[], folded: boolean) => {
+    const box = { value: 'loop', closest: () => null, setSelectionRange: () => {}, focus: () => void (folded || (has = box)) };
+    const tree: { box: typeof box; rows: object[]; querySelector: () => typeof box } = { box, rows: [], querySelector: () => box };
+    tree.rows = lines.map((line) => {
+      const row = { getAttribute: (name: string) => (name === 'data-line' ? line : '1'), closest: (which: string) => (which === '.mf-projects' ? tree : row), focus: () => void (folded || (has = row)) };
+      return row;
+    });
+    return tree;
+  };
+  // Folded away it is searched for the same, or for nothing, and has its other lines still.
+  for (const other of [['c:p-1:loop'], ['c:p-1:loop', 'c:p-1:list']]) {
+    for (const foldedFirst of [true, false]) {
+      const [seen, away] = [treeOf(['c:p-1:loop'], false), treeOf(other, true)];
+      const trees = foldedFirst ? [away, seen] : [seen, away];
+      let waiting: (() => void)[] = [];
+      let time = 0;
+      const page = { get activeElement() { return has; }, body, querySelectorAll: (which: string) => (which === '.mf-projects' ? trees : trees.flatMap((one) => one.rows)) };
+      has = seen.rows[0];
+      const keys = leaving('c:p-1:loop', { page, frame: (then: () => void) => void waiting.push(then), now: () => time } as unknown as Landing);
+      for (const one of trees) one.rows.shift();
+      has = body;
+      keys.gone();
+      for (let n = 0; waiting.length && n < 100; n++) {
+        const now = waiting;
+        [waiting, time] = [[], time + 16];
+        now.forEach((one) => one());
+      }
+      assert.ok(has === seen.box, `${other.length} lines, ${foldedFirst ? 'the folded one first' : 'the one seen first'}`);
+    }
+  }
+});
+
+/** A tree as it is drawn: its lines, and which of them it shows as chosen. */
+function drawnTree(lines: readonly string[]) {
+  const tree = { lines, chosen: [] as readonly string[], isConnected: true, closest: () => tree, querySelectorAll: () => tree.lines.map((line) => ({ getAttribute: (name: string) => (name === 'data-line' ? line : name === 'aria-selected' ? String(tree.chosen.includes(line)) : null) })) };
+  /** It shows these as chosen and says so, or says something else, or with `says` null nothing. */
+  const choose = (chosen: readonly string[], says: readonly string[] | null = chosen) => ((tree.chosen = chosen), says && tellChosen(tree as unknown as Element, says));
+  return { tree, choose, at: tree as unknown as Element };
+}
+
+test('what is chosen is what the tree with the keyboard shows, whatever another tree says and whether or not it said so itself', () => {
+  const [seen, away] = [drawnTree(['a', 'b', 'c']), drawnTree(['a', 'b', 'c'])];
+  seen.choose(['a', 'b']);
+  away.choose([]);
+  assert.deepEqual([chosenLines(seen.at), chosenLines(away.at)], [['a', 'b'], []], 'the other one says that nothing is chosen');
+  seen.choose(['c'], []);
+  away.choose(['a', 'b']);
+  assert.deepEqual(chosenLines(seen.at), ['c'], 'or that two are, where one is here');
+  // Let go, and the same two chosen again, of which it says nothing: neither the one nor the other is missed.
+  seen.choose(['a', 'b']);
+  seen.choose(['a'], null);
+  assert.deepEqual(chosenLines(seen.at), ['a']);
+  seen.choose([]);
+  seen.choose(['a', 'b'], null);
+  assert.deepEqual(chosenLines(seen.at), ['a', 'b']);
+});
+
+test('a line that is chosen and not drawn, as while something is searched for, is chosen still', () => {
+  const { tree, choose, at } = drawnTree(['a', 'b', 'c']);
+  choose(['a', 'b']);
+  tree.lines = ['b'];
+  tree.chosen = ['b'];
+  assert.deepEqual(chosenLines(at), ['a', 'b']);
+  // Where the tree shows another than it said, what it said is of before.
+  Object.assign(tree, { lines: ['c'], chosen: ['c'] });
+  assert.deepEqual(chosenLines(at), ['c']);
+});
+
+test('for a menu, which takes the keyboard, it is what is chosen in the tree that was used last, for as long as that is drawn', () => {
+  const [one, other] = [drawnTree(['a', 'b']), drawnTree(['a', 'b'])];
+  one.choose(['a', 'b']);
+  other.choose(['a']);
+  usedTree(one.at);
+  assert.deepEqual(chosenLines(), ['a', 'b']);
+  usedTree(other.at);
+  assert.deepEqual(chosenLines(), ['a']);
+  usedTree(one.at);
+  one.tree.isConnected = false;
+  assert.deepEqual(chosenLines(), [], 'and none of a tree that is gone');
+  // Every tree says it of itself, and none for another.
+  const projects = readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8');
+  for (const says of [/onChosen: \(ids: readonly string\[\]\) => box\.current && tellChosen\(box\.current, ids\)/, /onFocusIn=\{use\} onPointerDownCapture=\{use\}/]) assert.match(projects, says);
+});
+
+test('new lessons put in, left, undone or put in by another window before leave the keyboard on their part', () => {
+  const commands = readFileSync(new URL('./placecommands.ts', import.meta.url), 'utf8');
+  const [, newLessons = ''] = /const newLessons = async ([\s\S]*?)\n  \};\n/.exec(commands) ?? [];
+  assert.match(newLessons, /const land = \(\) => landOn\(part, inFront\);/);
+  assert.match(newLessons, /if \(typeof came === 'string'\) return \(app\.toasts\.add\(came, \{ kind: 'error' \}\), land\(\)\);/);
+  assert.match(newLessons, /label: 'Undo', run: \(\) => \(came\.back\(\), bench\.tell\(\), land\(\)\)/);
+  assert.match(newLessons, /bench\.tell\(\);\n    land\(\);$/);
+});
+
+test('Undo of new lessons that the agent put in leaves the keyboard on their part, or on what the page has in front', () => {
+  const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
+  assert.match(main, /putIn: \(says, back, part\) => [^\n]*label: 'Undo', run: \(\) => \(staying\(back\), landOn\(part, inFront\)\)/);
+});
+
+test('a key of a line is of every line of Projects, before the same key of the whole app, and of nothing anywhere else', () => {
+  const app = new MoonGlass(dock(group('only', ['lesson'])));
+  app.contexts.add({ id: 'not-typing', name: 'While nothing is typed', depth: 1, applies: (at) => (at as unknown as { typed?: boolean } | null)?.typed !== true });
+  const context = lineContext(app);
+  assert.equal(context, ON_LINE);
+  const bindings = [['delete', 'line.remove', context], ['alt+shift+d', 'line.copy', context], ['alt+shift+d', 'component.copy', 'anywhere']].map(([keys, command, context]) => ({ keys, command, context, layer: 'builtin' }));
+  for (const { command } of bindings) app.commands.add({ id: command!, name: command!, run: () => {} });
+  app.keymaps.add({ id: 'names', bindings } as Parameters<typeof app.keymaps.add>[0]);
+  const at = (line: string | null, typed = false) => ({ typed, closest: (which: string) => (which === '.mf-projects [data-line]' && line !== null ? { getAttribute: () => line } : null) }) as unknown as Element;
+  const does = (where: Element) => ['delete', 'alt+shift+d'].map((key) => app.pressed(key, where)?.command ?? null);
+  for (const line of [projectLine('w-1'), lineOf('p-1'), lineOf('p-1', 'f-loop'), sectionLine(1), beforeLine('p-1', null), newLine('p-1', 'numbers')]) assert.deepEqual(does(at(line)), ['line.remove', 'line.copy'], line);
+  assert.deepEqual(does(at(null)), [null, 'component.copy']);
+  assert.deepEqual(does(at(lineOf('p-1'), true)), [null, 'component.copy'], 'nor where something is typed');
+});
+
+test('a line has the menu of what it is, and a section, an output, old lessons and new ones have none', () => {
+  assert.deepEqual([projectLine('w-1'), lineOf('p-1'), lineOf('p-1', 'f-loop')].map(menuOf), ['project', 'part', 'component']);
+  assert.deepEqual([sectionLine(1), sectionLine(1, lineOf('p-1', 'l-loop')), `${lineOf('p-1', 'loop')}:registers`, beforeLine('p-1', null), beforeLine('p-1', 'f-1'), newLine('p-1', 'numbers'), '', null].map(menuOf), Array(8).fill(null));
+  // The tree asks the same of a line as the keys do, so that no key does what the line's own menu has not.
+  assert.match(readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8'), /lineMenu=\{\(node\) => menuOf\(node\.id\)\}/);
+});
+
+test('a key repeats only while the press that says so is heard, and a press anew or a pointer after it does not', () => {
+  // A page's event has a phase for as long as it is being heard; node's own has none between two that hear it.
+  let first: ((event: unknown) => void) | null = null;
+  const repeats = repeatsOn({ addEventListener: (kind: string, hears: unknown, how?: unknown) => (assert.deepEqual([kind, how], ['keydown', { capture: true }], 'heard before the kit, which hears it last'), void (first = hears as typeof first)) });
+  assert.equal(repeats(), false, 'before any key');
+  const heard: boolean[] = [];
+  const press = (repeat: boolean) => {
+    const event = { repeat, eventPhase: 1 };
+    first!(event);
+    event.eventPhase = 3;
+    heard.push(repeats());
+    event.eventPhase = 0;
+  };
+  for (const repeat of [false, true, true]) press(repeat);
+  assert.equal(repeats(), false, 'and a command that is chosen by a pointer while the key is held is done');
+  press(false);
+  assert.deepEqual(heard, [false, true, true, false]);
+  assert.match(readFileSync(new URL('./main.tsx', import.meta.url), 'utf8'), /repeats: repeatsOn\(window\)/);
+});

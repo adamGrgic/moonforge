@@ -3,18 +3,20 @@
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Shared } from './shared.ts';
-import type { Pack } from './course/packs.ts';
+import type { Group, Pack } from './course/packs.ts';
 import type { Begins, Component } from './tree.ts';
-import { PICTURES, SETS, shippedIds, Tree } from './tree.ts';
+import { isCode, isKnownOf, PICTURES, SETS, shippedIds, Tree } from './tree.ts';
 import { LABS } from './labs.ts';
 import { DOT, numberOf, titleOf } from './names.ts';
-import { DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
+import { againOf, askAgain, carryMarks, DONE, doneIn, HAD, LEFT, lessonsKept, markDone, markRight, noteHad, noteLeft, RIGHT, rightIn } from './progress.ts';
+import { sameCode } from './samecode.ts';
 import { lessonOf } from './steps.ts';
 import { wordsIn } from './before.ts';
 import { lineOf, ofLine } from './dropping.ts';
 import type { Open } from './tabbed.ts';
 import { replaced, TABBED, tabsKept, tabsSaid } from './tabbed.ts';
 import { carryIn, carrySteps, STEPS_NAMED } from './restepped.ts';
+import { readTaken } from './updates.ts';
 
 export interface Part {
   id: string;
@@ -103,6 +105,8 @@ const LESSONS: Offered = [
 ];
 /** Said among what came where Assembly began with its first lessons as parts: there, a lesson that comes later is a part too. */
 const LESSONS_APART = 'lessons';
+/** Said among what came once the marks that older moves left behind were given back (`leftBehind`). */
+const MARKS_BACK = 'marks';
 /** What came, as `since` reads it: whoever began before the first lessons were parts has them in the first part. */
 const held = (came: readonly string[] = []): string[] => (came.includes(LESSONS_APART) ? [...came] : [FIRST, ...came]);
 /** Whether somebody was given a part already: it, or any of the parts it was made of, as a course joined to a project as one part was
@@ -161,8 +165,9 @@ function since(all: readonly Workspace[], offered: Offered, came: readonly strin
   return now;
 }
 /** What a lesson had in the part it stood in, which goes with it to the part it is now: the text kept of each of its pieces (its own
- *  words, its code and its steps') and the drafts beside each, their runs, which of them were right, whether it was open, and its line
- *  among the lessons done. What stays behind is not read again. `open` is false where what is open there stays. */
+ *  words, its code and its steps') and the drafts beside each, their runs, which of them were right or are to be answered again, whether it
+ *  was open, and its line among the lessons done. The marks are taken from where they were, as in a person's own move (`carryMarks`); all
+ *  else stays behind and is not read again. `open` is false where what is open there stays. */
 function carry(kept: Kept, from: string, to: string, pieces: readonly Component[], open = true): void {
   const [here, there] = [keptIn(kept, from), keptIn(kept, to)];
   const ids = new Set(pieces.map((one) => one.id));
@@ -171,15 +176,89 @@ function carry(kept: Kept, from: string, to: string, pieces: readonly Component[
       const text = here.read(key);
       if (text !== null) there.write(key, text);
     }
-  const right = [...rightIn(here.read(RIGHT))].filter((one) => ids.has(one));
-  markRight(there, ...right);
+  carryMarks(kept, { store: here, line: (one) => lineOf(from, one) }, { store: there, line: (one) => lineOf(to, one) }, [...ids]);
   // Its folder is not there now: the part is the lesson.
   const last = here.read('moonforge.open')?.replace(/^f-/, 'l-') ?? null;
   if (open && last !== null && ids.has(last)) there.write('moonforge.open', last);
-  const done = doneIn(kept.read(DONE));
-  const more = [...done].map(ofLine).filter(({ part, component }) => part === from && component !== null && ids.has(component)).map(({ component }) => lineOf(to, component!));
-  markDone(kept, ...more);
 }
+
+/** A mark an older move left behind, and where it is given back: that a lesson is done, by its words, or that a file is right or is to be
+ *  answered again. */
+export interface GivenBack {
+  what: 'done' | 'right' | 'again';
+  id: string;
+  from: string;
+  to: string;
+}
+/** The marks that name a part which no longer holds what they are of, where exactly one part does and says nothing of it itself. An app
+ *  before this took a lesson's words along as a person moved it, and not what was done of it. `others` are parts that may be gone by now,
+ *  and `made` says which parts one was made of: what was done in those the app itself carried to it. */
+function leftBehind(kept: Shared, parts: readonly Part[], others: readonly string[], made: (part: string) => readonly string[]): GivenBack[] {
+  const trees = new Map(parts.map((part) => [part.id, treeIn(kept, part)]));
+  const holders = new Map<string, Part[]>();
+  for (const part of parts) for (const { id } of trees.get(part.id)!.all) holders.set(id, [...(holders.get(id) ?? []), part]);
+  /** The one part that holds something, where that is not the part the mark names. */
+  const now = (id: string, from: string): Part | null => {
+    const [to, ...more] = holders.get(id) ?? [];
+    return to && !more.length && to.id !== from && !made(to.id).includes(from) ? to : null;
+  };
+  const found = new Map<string, GivenBack>();
+  const give = (one: GivenBack) => void (found.has(one.id) || found.set(one.id, one));
+  const done = doneIn(kept.read(DONE));
+  const lines = [...done].map(ofLine);
+  for (const { part, component } of lines) {
+    const to = component === null ? null : now(component, part);
+    if (to && !done.has(lineOf(to.id, component!))) give({ what: 'done', id: component!, from: part, to: to.id });
+  }
+  /** Whether a step has other code where it stands than it was moved with, though nothing in its lesson was the person's: newer code came
+   *  with an update since, when nothing said there that it had been right. */
+  const changed = (id: string, from: string, to: Part): boolean => {
+    const [tree, code] = [trees.get(to.id)!, keptIn(kept, from).read(`moonforge.code.${id}`)];
+    const one = tree.get(id);
+    if (code === null || !isCode(one) || one.lab !== id || lessonOf(id) === id || shipped(to) || !tree.hasTaken(lessonOf(id))) return false;
+    return !sameCode({ kind: one.kind, file: one.name, code }, { kind: one.kind, file: one.name, code: tree.came(id) });
+  };
+  const froms = new Set([...parts.map((one) => one.id), ...lines.map((one) => one.part), ...others]);
+  // What is to be answered again is looked for first: it was right before it was that.
+  for (const what of ['again', 'right'] as const)
+    for (const from of froms) {
+      const own = keptIn(kept, from);
+      for (const id of what === 'again' ? againOf(own) : rightIn(own.read(RIGHT))) {
+        const to = now(id, from);
+        if (!to || trees.get(to.id)!.right.has(id) || trees.get(to.id)!.toAnswerAgain.has(id)) continue;
+        give({ what: what === 'right' && changed(id, from, to) ? 'again' : what, id, from, to: to.id });
+      }
+    }
+  return [...found.values()];
+}
+
+/** A new lesson, as it is offered: its title has no number. */
+export interface NewLesson {
+  id: string;
+  title: string;
+}
+/** The new lessons of one course that are to be had in a part of the person's own, the one that holds most of it (docs/decisions/0041). */
+export interface NewLessons {
+  part: Part;
+  course: { id: string; name: string };
+  /** Those not answered yet, which a line at the end of the part offers. */
+  lessons: readonly NewLesson[];
+  /** Those they answered Not now to, which the menu of the part still has. */
+  left: readonly NewLesson[];
+  /** Every lesson of the course in the order it ships them, each with the one whose place it took and the folder it ships in. */
+  order: readonly { id: string; was?: string; group?: Group }[];
+}
+type Lesson = (typeof SETS)[string][number] & { group?: Group };
+/** Whether a lesson is among these, by its own id or by that of the one whose place it took: it is that lesson still. */
+const isAmong = (all: ReadonlySet<string>, { id, was }: Lesson): boolean => all.has(id) || (was !== undefined && all.has(was));
+/** What is made of some things, made again only once one of them is another. */
+const madeOf = <T>(): ((from: readonly unknown[], make: () => T) => T) => {
+  let last: { from: readonly unknown[]; made: T } | null = null;
+  return (from, make) => {
+    if (last?.from.length !== from.length || from.some((one, at) => one !== last!.from[at])) last = { from, made: make() };
+    return last!.made;
+  };
+};
 
 /** The lessons that ship, in the part they stood in, that is a part of its own now: each, which it is by the lab's id. */
 export const lessonsIn = (all: readonly Component[]): string[] => [...new Set(all.flatMap((one) => (one.lab ? [lessonOf(one.lab)] : [])))];
@@ -282,7 +361,7 @@ const FIRSTS: Project = { id: 'learning', name: 'Assembly', parts: [], last: LES
 export const GIVEN: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   [...new Set([...LESSONS, ...SINCE].map(({ project }) => project.id))].map((id) => [id, [...LESSONS, ...SINCE].filter(({ project }) => project.id === id).map(({ part }) => part.name)]),
 );
-const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered, [LESSONS_APART, STEPS_NAMED]) });
+const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered, [LESSONS_APART, STEPS_NAMED, MARKS_BACK]) });
 
 interface Move {
   project: string;
@@ -334,8 +413,8 @@ function ownSpace({ at, all, came }: All, moves: readonly Move[]): All {
 /** An id nobody sees: letters and digits alone, since it names files and a channel. */
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
 
-const isOne = (one: unknown): one is Part => typeof (one as Part)?.id === 'string' && /^[a-z0-9]{1,24}$/.test((one as Part).id) && typeof (one as Part).name === 'string';
-const isProject = (one: unknown): one is Project => isOne(one) && Array.isArray((one as unknown as Project).parts) && (one as unknown as Project).parts.length > 0 && (one as unknown as Project).parts.every(isOne);
+export const isOne = (one: unknown): one is Part => typeof (one as Part)?.id === 'string' && /^[a-z0-9]{1,24}$/.test((one as Part).id) && typeof (one as Part).name === 'string';
+export const isProject = (one: unknown): one is Project => isOne(one) && Array.isArray((one as unknown as Project).parts) && (one as unknown as Project).parts.length > 0 && (one as unknown as Project).parts.every(isOne);
 
 /** The one that held both, as two: the first is what it is of, and rocketfactory goes to its own with all that was made in it. Once, and
  *  only as far as they still are as they came: what somebody has named or moved stays so. */
@@ -407,9 +486,30 @@ const without = <T extends { id: string }>(all: readonly T[], id: string, open: 
 /** One put back among what there is now, at its place. */
 const again = <T extends { id: string }>(all: readonly T[], one: T, at: number): T[] => [...all.slice(0, at), one, ...all.slice(at)];
 
+/** What was deleted and may be put back: plain data, which can be written down. `of` is the project a part was of, or the workspace a
+ *  project was in. `order` is how all stood that were beside it, by their ids, with what had been deleted before and was not back: a number
+ *  would be another place once others are deleted or put back. `open` where it was the open one of them. */
+export type Gone = ({ kind: 'part'; one: Part; of: string } | { kind: 'project'; one: Project; of: string } | { kind: 'workspace'; one: Workspace; of: null }) & { order: readonly string[]; open: boolean };
+/** Where one goes among those there are: right after the nearest that stood before it, else before the nearest that stood after it, else
+ *  last. */
+export const placeIn = (ids: readonly string[], id: string, order: readonly string[]): number => {
+  const stood = order.indexOf(id);
+  const before = order.slice(0, stood).findLast((one) => ids.includes(one));
+  if (before !== undefined) return ids.indexOf(before) + 1;
+  const after = order.slice(stood + 1).find((one) => ids.includes(one));
+  return after === undefined ? ids.length : ids.indexOf(after);
+};
+/** One put back among those there are, in its old order. Where another took its name since, that one keeps it, and this one gets a free one. */
+const backAmong = <T extends { id: string; name: string }>(all: readonly T[], one: T, order: readonly string[]): T[] => {
+  const names = new Set(all.map((each) => each.name.toLowerCase()));
+  let { name } = one;
+  for (let n = 2; names.has(name.toLowerCase()); n += 1) name = `${one.name} ${n}`;
+  return again(all, name === one.name ? one : { ...one, name }, placeIn(all.map((each) => each.id), one.id, order));
+};
+
 export class Places {
   private now: All;
-  private readonly kept: Kept;
+  readonly kept: Shared;
   private readonly heard = new Set<() => void>();
 
   private readonly offered: Offered;
@@ -424,6 +524,103 @@ export class Places {
     this.now = read(kept, this.offered, known ? readShipped(kept.read(SHIPPED)) : null);
     if (known) this.stepsNamed();
     if (known) this.takeUp();
+    if (known) this.marksBack();
+    if (known) this.noteGiven();
+  }
+
+  /** The courses that ship, each by the part it comes as, with its lessons as they ship now. */
+  private get courses(): { part: Part; was: readonly string[]; lessons: readonly Lesson[] }[] {
+    return this.offered.map(({ part, was = [] }) => ({ part, was, lessons: SETS[part.begins ?? part.id] ?? [] }));
+  }
+  private get parts(): Part[] {
+    return this.now.all.flatMap((one) => one.projects).flatMap((one) => one.parts);
+  }
+  /**
+   * Writes down which lessons that ship they were given by now: those that stand anywhere, and those a part ever took, also a part that is
+   * gone since. By it one that is new is told from one they took away, whatever shipped since the digests were made. The first time, the
+   * digests say it too, for what was given before anything was written down; and of a course that neither they nor any part says anything
+   * of, all that ships that day counts as given, since nothing could tell which lesson they took away (docs/decisions/0041).
+   */
+  private noteGiven(): void {
+    const [said, left] = [this.kept.read(HAD), lessonsKept(this.kept.read(LEFT))];
+    const [first, had] = [said === null, lessonsKept(said)];
+    const asked = this.courses.map((one) => ({ ...one, lessons: one.lessons.filter(({ id }) => !had.has(id)) })).filter((one) => one.lessons.length);
+    if (!asked.length) return;
+    const trees = this.parts.map((part) => treeIn(this.kept, part));
+    const given = asked.flatMap(({ part, was, lessons }) => {
+      const took = [part.id, ...was].flatMap((id) => readTaken(keptIn(this.kept, id).read('moonforge.taken')) ?? []);
+      const isGiven = (id: string) => trees.some((tree) => tree.hasLesson(id) || tree.hasTaken(id)) || took.some((one) => one.lessons[id] !== undefined);
+      const nothingSaid = first && !took.length && !lessons.some(isKnownOf);
+      return lessons.filter((one) => nothingSaid || (first && isKnownOf(one)) || isAmong(had, one) || isGiven(one.id) || (one.was !== undefined && isGiven(one.was)));
+    });
+    noteHad(this.kept, given.map((one) => one.id));
+    noteLeft(this.kept, asked.flatMap((one) => one.lessons).filter((one) => isAmong(left, one)).map((one) => one.id));
+  }
+  private readonly notHad = madeOf<{ part: Part; lessons: readonly Lesson[]; fresh: Lesson[] }[]>();
+  private readonly toBeHad = madeOf<NewLessons[]>();
+  /** The new lessons that are to be had, each course's in the part of the person's own that holds most of its lessons, the first of these
+   *  where two hold as many. None of a course whose own part is there, to which they come by themselves, or of which no part of theirs
+   *  holds any; and none until what they were given is written down. It is asked as often as the tree is drawn, and the trees are read for
+   *  it only while there is something to be had. */
+  newLessons(): readonly NewLessons[] {
+    const [said, saidLeft] = [this.kept.read(HAD), this.kept.read(LEFT)];
+    if (said === null) return [];
+    const { parts } = this;
+    const asked = this.notHad([said, this.now], () => {
+      const had = lessonsKept(said);
+      const come = new Set(parts.filter(shipped).flatMap((part) => (SETS[part.begins ?? 'labs'] ?? []).map((one) => one.id)));
+      return this.courses.map(({ part, lessons }) => ({ part, lessons, fresh: lessons.filter((one) => !isAmong(had, one) && !come.has(one.id)) })).filter((one) => one.fresh.length);
+    });
+    if (!asked.length) return [];
+    return this.toBeHad([asked, saidLeft, ...parts.map((part) => keptIn(this.kept, part.id).read('moonforge.tree'))], () => {
+      const left = lessonsKept(saidLeft);
+      const trees = parts.map((part) => ({ part, tree: treeIn(this.kept, part) }));
+      const stands = (tree: Tree, { id, was }: Lesson) => tree.hasLesson(id) || (was !== undefined && tree.hasLesson(was));
+      return asked.flatMap(({ part: course, lessons, fresh }): NewLessons[] => {
+        const still = fresh.filter((one) => !trees.some(({ tree }) => stands(tree, one)));
+        const holds = trees.filter(({ part }) => !shipped(part)).map(({ part, tree }) => ({ part, count: lessons.filter((one) => stands(tree, one)).length }));
+        const most = Math.max(0, ...holds.map((one) => one.count));
+        if (!still.length || !most) return [];
+        const named = (all: readonly Lesson[]) => all.map(({ id, title }): NewLesson => ({ id, title: titleOf(title) }));
+        return [{
+          part: holds.find((one) => one.count === most)!.part,
+          course: { id: course.id, name: titleOf(course.name) },
+          lessons: named(still.filter((one) => !isAmong(left, one))),
+          left: named(still.filter((one) => isAmong(left, one))),
+          order: lessons.map(({ id, was, group }) => ({ id, ...(was === undefined ? {} : { was }), ...(group ? { group } : {}) })),
+        }];
+      });
+    });
+  }
+  /** Writes down how new lessons were answered: they were put in (`had`), or left. Answers how to have that as it was. */
+  settleNew(lessons: readonly string[], how: 'had' | 'left'): () => void {
+    const was = lessonsKept(this.kept.read(LEFT));
+    const tell = () => { for (const one of this.heard) one(); };
+    if (how === 'had') noteHad(this.kept, lessons);
+    noteLeft(this.kept, lessons, how === 'left');
+    tell();
+    return () => {
+      if (how === 'had') noteHad(this.kept, lessons, false);
+      noteLeft(this.kept, lessons.filter((one) => !was.has(one)), false);
+      noteLeft(this.kept, lessons.filter((one) => was.has(one)));
+      tell();
+    };
+  }
+
+  /** The marks that were given back as this began (scripts/ownparts.mjs counts them). */
+  givenBack: readonly GivenBack[] = [];
+  /** What was done of lessons, and stayed behind as an app before this moved them to another part, marked where they stand now: once, after
+   *  what ships was taken up. Nothing is taken from where it was. */
+  private marksBack(): void {
+    if (this.now.came?.includes(MARKS_BACK)) return;
+    const others = this.offered.flatMap(({ part, was = [] }) => [part.id, ...was]);
+    this.givenBack = leftBehind(this.kept, this.now.all.flatMap((one) => one.projects).flatMap((one) => one.parts), others, (part) => this.offered.find((one) => one.part.id === part)?.was ?? []);
+    for (const { what, id, to } of this.givenBack) {
+      if (what === 'done') markDone(this.kept, lineOf(to, id));
+      else (what === 'right' ? markRight : askAgain)(keptIn(this.kept, to), id);
+    }
+    this.now = { ...this.now, came: [...(this.now.came ?? []), MARKS_BACK] };
+    this.kept.write(KEY, JSON.stringify(this.now));
   }
 
   /** What was kept under the old names of a course's steps, by their place, carried to the names of their files, once: where the
@@ -735,6 +932,33 @@ export class Places {
 
   // Each is taken out with all that is in it, which is kept, so that it can be put back among what was done since: how to, or why not.
 
+  /** What was deleted here and is not back, the last one last. */
+  gone: readonly Gone[] = [];
+  /** How all stand that are beside one another, by their ids, with those that are deleted where they would stand. */
+  private stood(all: readonly { id: string }[], kind: Gone['kind'], of: string | null): string[] {
+    const ids = all.map((one) => one.id);
+    for (const one of [...this.gone].reverse()) if (one.kind === kind && one.of === of && !ids.includes(one.one.id)) ids.splice(placeIn(ids, one.one.id, one.order), 0, one.one.id);
+    return ids;
+  }
+  private left(gone: Gone): () => void {
+    this.gone = [...this.gone, gone];
+    return () => this.putBack(gone);
+  }
+  /** Puts back what was deleted, and changes nothing else: in its old order among those that are there, with a free name where another took
+   *  its own since, and open where it was the open one. What is here again already stays as it is, and where the project or workspace it was in is gone, nothing is put back. */
+  putBack(gone: Gone): void {
+    const { one, of, order, open } = gone;
+    const isIn = (all: readonly { id: string }[], id: string | null) => all.some((each) => each.id === id);
+    const projects = this.now.all.flatMap((each) => each.projects);
+    if (gone.kind === 'part' ? !isIn(projects, of) : gone.kind === 'project' && !isIn(this.now.all, of)) return;
+    const isHere = isIn(gone.kind === 'part' ? projects.find((each) => each.id === of)!.parts : gone.kind === 'project' ? projects : this.now.all, one.id);
+    this.gone = this.gone.filter((each) => each.kind !== gone.kind || each.one.id !== one.id);
+    if (isHere) return;
+    if (gone.kind === 'part') this.changedProject(gone.of, (each) => ({ ...each, parts: backAmong(each.parts, gone.one, order), last: open ? one.id : each.last }));
+    else if (gone.kind === 'project') this.changed(gone.of, (each) => ({ ...each, projects: backAmong(each.projects, gone.one, order), last: open ? one.id : each.last }));
+    else this.become({ ...this.now, at: open ? one.id : this.now.at, all: backAmong(this.now.all, gone.one, order) });
+  }
+
   removePart(id = this.part.id): (() => void) | string {
     const project = this.ownerOf(id);
     const at = project.parts.findIndex((one) => one.id === id);
@@ -742,11 +966,12 @@ export class Places {
     if (project.parts.length === 1) return 'A project has at least one part. Add another first.';
     const was = project.parts[at]!;
     const open = project.parts.find((one) => one.id === project.last)?.id ?? project.parts[0]!.id;
+    const order = this.stood(project.parts, 'part', project.id);
     this.changedProject(project.id, (one) => {
       const { rest, at: last } = without(one.parts, id, open);
       return { ...one, parts: rest, last };
     });
-    return () => this.changedProject(project.id, (one) => (one.parts.some((each) => each.id === id) ? one : { ...one, parts: again(one.parts, was, at), last: open === id ? id : one.last }));
+    return this.left({ kind: 'part', one: was, of: project.id, order, open: open === id });
   }
 
   removeProject(id = this.project.id): (() => void) | string {
@@ -756,11 +981,12 @@ export class Places {
     if (holder.projects.length === 1) return 'A workspace has at least one project. Add another first.';
     const was = holder.projects[at]!;
     const open = holder.projects.find((one) => one.id === holder.last)?.id ?? holder.projects[0]!.id;
+    const order = this.stood(holder.projects, 'project', holder.id);
     this.changed(holder.id, (one) => {
       const { rest, at: last } = without(one.projects, id, open);
       return { ...one, projects: rest, last };
     });
-    return () => this.changed(holder.id, (one) => (one.projects.some((each) => each.id === id) ? one : { ...one, projects: again(one.projects, was, at), last: open === id ? id : one.last }));
+    return this.left({ kind: 'project', one: was, of: holder.id, order, open: open === id });
   }
 
   removeWorkspace(id = this.now.at): (() => void) | string {
@@ -768,12 +994,10 @@ export class Places {
     const at = now.all.findIndex((one) => one.id === id);
     if (at < 0) return 'That workspace is not here any more.';
     if (now.all.length === 1) return 'There is always one workspace. Add another first.';
+    const order = this.stood(now.all, 'workspace', null);
     const { rest, at: open } = without(now.all, id, now.at);
     this.become({ ...now, at: open, all: rest });
-    return () => {
-      if (this.now.all.some((one) => one.id === id)) return;
-      this.become({ ...this.now, at: now.at === id ? id : this.now.at, all: again(this.now.all, now.all[at]!, at) });
-    };
+    return this.left({ kind: 'workspace', one: now.all[at]!, of: null, order, open: now.at === id });
   }
 
   /** A project, with all that was made in it, to the end of another workspace. Whoever was in it is in it still. What puts it back where
@@ -830,6 +1054,7 @@ export const keptIn = (kept: Shared, part: string): Shared => {
     write: (key, value, from) => kept.write(at(key), value, from),
     lasting: kept.lasting,
     whole: kept.whole ?? kept,
+    part,
     listen: (heard) =>
       kept.listen?.((key, value) => {
         if (part === FIRST ? !key.startsWith('moonforge.p.') : key.startsWith(own)) heard(part === FIRST ? key : `moonforge.${key.slice(own.length)}`, value);

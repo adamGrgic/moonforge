@@ -147,7 +147,7 @@ check('also where there are none', lambda: ask('Are any pens in stock?'), 0)
 check('the weather is still found', lambda: [ask('Is there rain in Lima?'), ask('What is the weather in Oslo?')], ['sun', 'snow'])
 check('no tool is still called tool2 or tool3, says "does things" or "gets data", or takes x', lambda: [one.get('name') for one in TOOLS if _as_before(one)], [])
 check('each tool has a name of its own', lambda: len({one.get('name') for one in TOOLS}), len(TOOLS))
-check('each name is a word, or words, of three letters or more', lambda: [one.get('name') for one in TOOLS if not re.fullmatch('[A-Za-z][A-Za-z ]{2,}', str(one.get('name')))], [])
+check('each name is a word, or words, of three letters or more, with a space, a _ or a - between words', lambda: [one.get('name') for one in TOOLS if not re.fullmatch('[A-Za-z][A-Za-z _-]{2,}', str(one.get('name')))], [])
 check('each does is a sentence of four different words or more, not a list of words to match', lambda: [one.get('name') for one in TOOLS if not _sentence(one.get('does'))], [])
 ```
 ```done
@@ -255,6 +255,95 @@ for question in QUESTIONS:
         came = f'{said["call"]}({said["input"]}) gives {came}'
     print(question, '->', came)
 ```
+```python answer named-as-their-functions
+import re
+
+WEATHER = {'Oslo': 'snow', 'Lima': 'sun'}
+STOCK = {'pencils': 40, 'pens': 0, 'rulers': 7}
+
+
+def find_weather(city):
+    return WEATHER.get(city, f'error: no city {city}')
+
+
+def work_out(text):
+    found = re.fullmatch('([0-9]+) (times|plus) ([0-9]+)', text)
+    if not found:
+        return 'error: that is no sum'
+    a, b = int(found[1]), int(found[3])
+    return a * b if found[2] == 'times' else a + b
+
+
+def count_stock(thing):
+    return STOCK.get(thing, f'error: no {thing}')
+
+
+TOOLS = [
+    {
+        'name': 'weather',
+        'does': 'says whether a city has sun, rain or snow',
+        'takes': 'a city, as Oslo',
+        'run': find_weather,
+    },
+    {
+        'name': 'work_out',
+        'does': 'multiplies or adds two numbers, as 17 times 23 or 9 plus 16',
+        'takes': 'a sum, as 17 times 23',
+        'run': work_out,
+    },
+    {
+        'name': 'count_stock',
+        'does': 'says how many of a thing the shop has in stock',
+        'takes': 'a thing, as pencils',
+        'run': count_stock,
+    },
+]
+
+SMALL = ['what', 'is', 'the', 'in', 'a', 'of', 'how', 'much', 'many', 'are', 'any', 'there']
+
+
+def words_of(text):
+    return [one for one in re.findall('[a-z0-9]+', text.lower()) if one not in SMALL]
+
+
+def shared(question, tool):
+    said = words_of(f'{tool["name"]} {tool["does"]} {tool["takes"]}')
+    return len([one for one in words_of(question) if one in said])
+
+
+FINDS = {
+    'city': 'in ([A-Z][a-z]+)',
+    'sum': '([0-9]+ [A-Za-z0-9_]+ [0-9]+)',
+    'thing': '([A-Za-z0-9_]+) in stock',
+}
+
+
+def model(question, tools):
+    best = None
+    most = 0
+    for tool in tools:
+        if shared(question, tool) > most:
+            best = tool
+            most = shared(question, tool)
+    if best is None:
+        return {'say': 'I do not know which tool to use.'}
+    known = [name for name in FINDS if name in words_of(best['takes'])]
+    found = re.search(FINDS[known[0]], question) if known else None
+    return {'call': best['name'], 'input': found[1] if found else question}
+
+
+def ask(question):
+    said = model(question, TOOLS)
+    if not said.get('call'):
+        return said.get('say')
+    for tool in TOOLS:
+        if tool['name'] == said['call']:
+            return tool['run'](said['input'])
+
+
+for question in ['What is the weather in Oslo?', 'How much is 17 times 23?', 'How many pencils in stock?']:
+    print(question, '->', ask(question))
+```
 
 ## Two that sound alike
 Two tools whose words overlap leave the model guessing. Here `stock` and `order` both speak of a thing and the stock. Asked how many pencils are in stock, which does it take? By the words alone, neither more than the other.
@@ -295,7 +384,7 @@ check('no tools give no matches', lambda: ties('stock', []), [])
 check('ties leaves the tools in order', _order, TWINS)
 ```
 ```done
-Where two tools tie, the model's pick is chance. Say what sets them apart in each: "says how many there are now", "orders more for later". Words that only one of them uses do the work.
+Where two tools tie, nothing in the words decides the pick: the stand-in takes the first. A real model may pick one this time and the other the next. Say what sets them apart in each: "says how many there are now", "orders more for later". Words that only one of them uses do the work.
 ```
 ```python answer
 import re
@@ -502,12 +591,22 @@ def _error(thing):
     return str(TOOLS['price'](thing))
 
 
+def _listed_later():
+    """Whether the error lists a thing that was put into PRICES just now."""
+    PRICES['eraser'] = 20
+    try:
+        return 'eraser' in _error('Glue')
+    finally:
+        del PRICES['eraser']
+
+
 check('after the error the model asks for pencil, and answers', lambda: _answer('What is the price of Pencils?'), 'That costs 12 cents.')
 check('Pens finds pen, and Rulers finds ruler', lambda: [_answer('What is the price of Pens?'), _answer('What is the price of Rulers?')], ['That costs 30 cents.', 'That costs 45 cents.'])
 check('a question typed in small letters is mended as well', lambda: _answer('What is the price of pencils?'), 'That costs 12 cents.')
 check('Pencil with a capital finds pencil, and not pen', lambda: _answer('What is the price of Pencil?'), 'That costs 12 cents.')
 check('the error begins with "error" and names what was asked for', lambda: [_error('Glue').startswith('error'), 'glue' in _error('Glue').lower(), 'tape' in _error('Tape').lower()], [True, True, True])
 check('the error lists every name there is', lambda: [name for name in ['pencil', 'pen', 'ruler'] if name not in _error('Glue')], [])
+check('the names are read from PRICES: an eraser that is put into it later is listed too', _listed_later, True)
 check('a thing that is there has its price as before', lambda: [TOOLS['price']('pencil'), TOOLS['price']('ruler')], [12, 45])
 check('where nothing in the list fits, the model says so', lambda: _answer('What is the price of Glue?'), 'I could not find a price.')
 check('whatever else is not in the list, as paper or nothing at all, has no price either', lambda: [_error('paper').startswith('error'), _error('').startswith('error'), _answer('What is the price of paper?')], [True, True, 'I could not find a price.'])
@@ -575,6 +674,8 @@ A good error lets the model mend its call. A tool can do better still: take what
 
 Be generous in what a tool takes, and strict in what it gives back.
 
+Here `price` stays as it is. The lines at the end put the two together.
+
 > **Then.** Write `plain(thing)`: in small letters, and without a last `s` where the rest is a name in `PRICES`.
 
 ```python start plain.py on
@@ -593,10 +694,11 @@ check('capitals and a plural', lambda: plain('Pencils'), 'pencil')
 check('a name as it is', lambda: plain('pen'), 'pen')
 check('all capitals', lambda: plain('RULERS'), 'ruler')
 check('an s that is part of the word stays', lambda: plain('glass'), 'glass')
+check('it is in small letters where no s is taken off, too', lambda: [plain('Pencil'), plain('Glass')], ['pencil', 'glass'])
 check('a price at the first call', lambda: TOOLS['price'](plain('Pens')), 30)
 ```
 ```done
-One call where three were needed. A tool that takes what was meant spares rounds; one that guesses too freely, taking `pens` for `pencil`, does harm. Make it generous only where the meaning is plain.
+One call where two were needed. A tool that takes what was meant spares rounds; one that guesses too freely, taking `pens` for `pencil`, does harm. Make it generous only where the meaning is plain.
 ```
 ```python answer
 import re
@@ -904,15 +1006,15 @@ Six rounds read seven times what two do. A tool that saves rounds saves more tha
 
 # A tool of your own
 ## Your own
-People keep asking when the shop is open, and no tool can say. Write one, whole. Nothing is filled in.
+People keep asking when the shop is open, and no tool can say. Write one, whole, from nothing.
 
-You know what it needs:
+It needs:
 
-- A name, a sentence for `does` and a `takes` that say what it is. The stand-in still matches whole words, and knows how to find a `day` in a question.
-- The size of the question: one call says when the shop opens and closes that day, or `closed`.
-- An error for whatever is no day in `HOURS`. It begins `error`, names what was asked for and lists the days there are, so that the model can mend `Sundays`.
+- A name, a sentence for `does` and a `takes` that say what it is. The stand-in still matches whole words, and finds a `day` where `takes` has that word.
+- The size of the question: one call says when the shop opens and closes that day, as in `HOURS` (17, not 5), or `closed`.
+- An error for whatever is no day in `HOURS`. It begins `error`, names what was asked for and lists the days there are, so that the model, and not the tool, can mend `Sundays`.
 
-The stand-in is the one you know. It reads an error for a word like the one it asked for.
+The stand-in, as before, reads an error for a word like the one it asked for.
 
 **In practice.** A shop's opening hours can change after a model was trained. A tool that reads today's timetable lets the assistant answer from the shop's current record.
 
@@ -1059,6 +1161,16 @@ def _hours(text):
     return [hour for hour in [9, 10, 14, 17, 19] if hour in numbers]
 
 
+def _opens_closes(question):
+    """The hours of a result as it says them: the one it opens at, and the one it closes at."""
+    text = ' '.join(_results(question)[:1]).lower()
+    hours = [int(one) for one in re.findall('[0-9]+', text) if int(one) in [9, 19]]
+    # 'closes at 19, opens at 9' says the later one first, and is right.
+    if hours[:1] == [19] and re.search('clos|shut|until|till', text.split('19')[0]):
+        hours.reverse()
+    return hours
+
+
 def _sentence(text):
     """A sentence, as far as a check can tell: four words or more, at least four of them different."""
     return len(set(re.findall('[a-z0-9]+', str(text).lower()))) >= 4
@@ -1068,15 +1180,26 @@ _days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'su
 
 check('there is one more tool in TOOLS', lambda: len([one for one in TOOLS if one.get('name') != 'price']), 1)
 check('it has a name, a does, a takes and a run', lambda: [*[type(_mine().get(key)) is str for key in ['name', 'does', 'takes']], callable(_mine().get('run'))], [True, True, True, True])
-check('its name is a word, or words, of three letters or more', lambda: bool(re.fullmatch('[A-Za-z][A-Za-z ]{2,}', _mine().get('name', ''))))
+check('its name is a word, or words, of three letters or more, with a space, a _ or a - between words', lambda: bool(re.fullmatch('[A-Za-z][A-Za-z _-]{2,}', _mine().get('name', ''))))
 check('its does is a sentence of four different words or more, not a list of words to match', lambda: _sentence(_mine().get('does', '')))
 check('a question about a day goes to it, and one call answers', lambda: len(_results('Is the shop open on thursday?')), 1)
 check('that one result has the two hours of thursday in it, 9 and 19, and no other day’s', lambda: _hours(' '.join(_results('Is the shop open on thursday?')[:1])), [9, 19])
+check('thursday opens at 9 and closes at 19, and not the other way round', lambda: _opens_closes('Is the shop open on thursday?'), [9, 19])
 check('monday has its own two hours, 9 and 17', lambda: _hours(_answer('Is the shop open on monday?')), [9, 17])
 check('and saturday has 10 and 14', lambda: _hours(_answer('Is the shop open on saturday?')), [10, 14])
 check('on sunday it says closed, and gives no hours', lambda: ['closed' in _answer('Is the shop open on sunday?').lower(), _hours(_answer('Is the shop open on sunday?'))], [True, []])
 check('its error begins with "error" and names what was asked for', lambda: [_error('Funday').startswith('error'), 'funday' in _error('Funday').lower(), 'noday' in _error('Noday').lower()], [True, True, True])
 check('its error lists every day there is', lambda: [day for day in _days if day not in _error('Funday').lower()], [])
+def _day_listed_later():
+    """Whether the error lists a day that was put into HOURS just now."""
+    HOURS['feastday'] = None
+    try:
+        return 'feastday' in _error('Funday').lower()
+    finally:
+        del HOURS['feastday']
+
+
+check('the days are read from HOURS: a day that is put into it later is listed too', _day_listed_later, True)
 check('whatever else is no day in HOURS, as holiday or nothing at all, is an error too', lambda: [_error('holiday').startswith('error'), _error('').startswith('error')], [True, True])
 check('Sundays is mended to sunday by the error', lambda: 'closed' in _answer('When is the shop open on Sundays?').lower())
 check('and Saturdays to saturday', lambda: _hours(_answer('When is the shop open on Saturdays?')), [10, 14])
@@ -1201,6 +1324,117 @@ QUESTIONS = [
     'When is the shop open on Sundays?',
 ]
 for question in QUESTIONS:
+    for one in run(question, TOOLS):
+        print(f'{one["from"]}: {one["text"]}')
+    print()
+```
+```python answer named-in-two-words
+import re
+
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
+HOURS = {
+    'monday': [9, 17],
+    'tuesday': [9, 17],
+    'wednesday': [9, 17],
+    'thursday': [9, 19],
+    'friday': [9, 17],
+    'saturday': [10, 14],
+    'sunday': None,
+}
+
+
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
+
+
+def hours(day):
+    if day not in HOURS:
+        return f'error: no day "{day}". The days are {", ".join(HOURS)}'
+    if HOURS[day] is None:
+        return 'closed'
+    return f'closes at {HOURS[day][1]}, opens at {HOURS[day][0]}'
+
+
+TOOLS = [
+    {
+        'name': 'price',
+        'does': 'says the cost of a thing in cents',
+        'takes': 'thing',
+        'run': price,
+    },
+    {
+        'name': 'opening_hours',
+        'does': 'says when the shop is open on a day',
+        'takes': 'a day, as monday',
+        'run': hours,
+    },
+]
+
+SMALL = ['what', 'is', 'the', 'in', 'on', 'a', 'an', 'of', 'does', 'do', 'are', 'there']
+
+
+def words_of(text):
+    return [one for one in re.findall('[a-z0-9]+', text.lower()) if one not in SMALL]
+
+
+def shared(question, tool):
+    said = words_of(f'{tool["name"]} {tool["does"]} {tool["takes"]}')
+    return len([one for one in words_of(question) if one in said])
+
+
+FINDS = {
+    'thing': 'does an? ([A-Za-z0-9_]+) cost',
+    'day': r'\bon ([A-Za-z0-9_]+)',
+}
+
+
+def near(typed, error, tried):
+    words = [word for word in re.findall('[A-Za-z]+', error) if word not in tried]
+    fits = [word for word in words if typed.lower().startswith(word.lower())]
+    return max(fits, key=len, default=None)
+
+
+def model(talk, tools):
+    question = talk[0]['text']
+    last = talk[-1]
+    if last['from'] == 'tool' and not last['text'].startswith('error'):
+        return {'say': f'The answer is: {last["text"]}'}
+    best = None
+    most = 0
+    for tool in tools:
+        if shared(question, tool) > most:
+            best = tool
+            most = shared(question, tool)
+    if best is None:
+        return {'say': 'I have no tool for that.'}
+    known = [name for name in FINDS if name in words_of(best['takes'])]
+    found = re.search(FINDS[known[0]], question) if known else None
+    typed = found[1] if found else question
+    if last['from'] == 'person':
+        return {'call': best['name'], 'input': typed}
+    tried = [one['text'].split(' ')[-1] for one in talk if one['from'] == 'model']
+    word = near(typed, last['text'], tried)
+    if word:
+        return {'call': best['name'], 'input': word}
+    return {'say': 'I could not find it.'}
+
+
+def run(question, tools):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(5):
+        said = model(talk, tools)
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        tool = [one for one in tools if one['name'] == said['call']][0]
+        talk.append({'from': 'tool', 'text': str(tool['run'](said['input']))})
+    talk.append({'from': 'program', 'text': 'The rounds ran out.'})
+    return talk
+
+
+for question in ['Is the shop open on thursday?', 'When is the shop open on Sundays?']:
     for one in run(question, TOOLS):
         print(f'{one["from"]}: {one["text"]}')
     print()

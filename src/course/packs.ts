@@ -42,14 +42,17 @@ const lessonId = (one: unknown): one is string => words(one) && /^[a-z0-9-]{1,38
 
 /** A lesson or a step as it was packed, before it is read. */
 type Raw = Partial<ProgramLab> & { id: string; title: string; lesson: string; start: string; file: string; group?: Group; steps?: unknown; examples?: unknown; figures?: unknown };
-/** Whether a lesson or a step has a program in a language that is known here, and works on nothing that is not. */
-const runs = (one: Partial<Raw>): boolean => words(one?.start) && words(one.file) && (endingOf(one.file) in LANGUAGES || endingOf(one.file) in OWN) && (one.hall === undefined || isNeed(one.hall));
+/** Whether a step goes on from the one above and adds nothing of its own: it begins as the learner's code there, so its start is empty. */
+const addsNothing = (step: Partial<Raw>): boolean => step?.on === true && step.start === '';
+/** Whether a lesson or a step has a program in a language that is known here, and works on nothing that is not. `bare` where it may have no
+ *  code of its own. */
+const runs = (one: Partial<Raw>, bare = false): boolean => (words(one?.start) || bare) && words(one.file) && (endingOf(one.file) in LANGUAGES || endingOf(one.file) in OWN) && (one.hall === undefined || isNeed(one.hall));
 /** A lesson or a step as a lab: a shader or a recipe by the ending of its file, else a program with its checks. */
 function labOf(one: Raw): ProgramLab | ShaderLab | RecipeLab {
-  const { group: _, steps: __, examples: ___, figures: ____, was: _____, earlier: ______, ever: _______, ...rest } = one;
-  const on = one.on === true ? { on: true as const } : {};
-  if (!(endingOf(one.file) in OWN)) return { ...(rest as ProgramLab), kind: 'program' as const, ...on };
-  const lab = { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file, ...on };
+  const { group: _, steps: __, examples: ___, figures: ____, was: _____, earlier: ______, ever: _______, hints, ...rest } = one;
+  const more = { ...(one.on === true ? { on: true as const } : {}), ...(Array.isArray(hints) && hints.length && hints.every(words) ? { hints: [...hints] } : {}) };
+  if (!(endingOf(one.file) in OWN)) return { ...(rest as ProgramLab), kind: 'program' as const, ...more };
+  const lab = { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file, ...more };
   return lab.kind === 'shader' ? { ...lab, kind: 'shader', ...shaderCheckOf(one) } : { ...lab, kind: 'recipe' };
 }
 
@@ -85,10 +88,10 @@ export function packsOf(said: unknown): Pack[] {
                 // What a lesson of the factory works on is given to every program of it.
                 const hall = one.hall ? { hall: one.hall } : {};
                 // A step after the first is a lab of its own, with the lesson's words: one that cannot be read is left out, not the lesson.
-                const mine = (step: Raw) => typeof step?.id === 'string' && step.id.startsWith(`${one.id}--`) && /^[a-z0-9-]{1,64}$/.test(step.id) && runs(step);
-                const steps = (Array.isArray(one.steps) ? (one.steps as Raw[]) : []).filter(mine).map((step, at) => labOf({ ...step, ...hall, title: `${one.title}, step ${at + 2}`, lesson: one.lesson }));
+                const mine = (step: Raw, bare = false) => typeof step?.id === 'string' && step.id.startsWith(`${one.id}--`) && /^[a-z0-9-]{1,64}$/.test(step.id) && runs(step, bare);
+                const steps = (Array.isArray(one.steps) ? (one.steps as Raw[]) : []).filter((step) => mine(step, addsNothing(step))).map((step, at) => labOf({ ...step, ...hall, title: `${one.title}, step ${at + 2}`, lesson: one.lesson }));
                 // An example is a file of the lesson that is run and never judged: whatever checks it came with are left out.
-                const examples = (Array.isArray(one.examples) ? (one.examples as Raw[]) : []).filter(mine).map(({ id, file, start }) => ({ ...labOf({ id, file, start, ...hall, title: `${one.title}, ${file}`, lesson: one.lesson }), example: true as const }));
+                const examples = (Array.isArray(one.examples) ? (one.examples as Raw[]) : []).filter((each) => mine(each)).map(({ id, file, start }) => ({ ...labOf({ id, file, start, ...hall, title: `${one.title}, ${file}`, lesson: one.lesson }), example: true as const }));
                 const files = [...steps, ...examples];
                 // A figure is a picture it came with, whole: nothing is fetched for it.
                 const figures = Object.fromEntries(Object.entries(typeof one.figures === 'object' && one.figures ? (one.figures as Record<string, unknown>) : {}).filter(([src, at]) => isOwnFigure(src) && isFigureAddress(at)));
@@ -109,7 +112,8 @@ export function packsOf(said: unknown): Pack[] {
 export function standsOf(said: unknown): Record<string, Stand> {
   for (const [ending, { language } = {}] of Object.entries((said ?? {}) as Record<string, { language?: Language } | undefined>).map(([ending, one]) => [ending, one ?? {}] as const))
     if (/^[a-z]{1,8}$/.test(ending) && words(language?.id) && words(language.name) && words(language.colours)) speak(ending, { id: language.id, name: language.name, colours: language.colours });
-  const good = (one: Stand): boolean => words(one?.says) && typeof one.before === 'string' && (one.after === undefined || typeof one.after === 'string') && one.as in LANGUAGES && Array.isArray(one.swap) && one.swap.every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every((each) => typeof each === 'string'));
+  const isEnd = (after: unknown): boolean => after === undefined || typeof after === 'string';
+  const good = (one: Stand): boolean => words(one?.says) && typeof one.before === 'string' && isEnd(one.after) && (one.page === undefined || (words(one.page?.says) && isEnd(one.page.after))) && one.as in LANGUAGES && Array.isArray(one.swap) && one.swap.every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every((each) => typeof each === 'string'));
   return Object.fromEntries(Object.entries((said ?? {}) as Record<string, Stand>).filter(([ending, one]) => ending in LANGUAGES && good(one)));
 }
 

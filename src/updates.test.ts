@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
-import { RIGHT, rightIn } from './progress.ts';
+import { DONE, markDone, markRight, RIGHT, rightIn } from './progress.ts';
 import type { ProgramLab } from './labs.ts';
 import type { Pack } from './course/packs.ts';
 import { Bench } from './bench.ts';
@@ -90,6 +90,30 @@ test('where both changed a lesson theirs stays, the lesson says an update is the
   ships('u4', { ...A, lesson: 'Newer words.', title: '01 · A, renamed' }, { ...B, start: 'print("newer")' });
   const third = new Tree(kept, 'u4', true);
   assert.deepEqual([third.get('f-u4-a')!.name, third.words('l-u4-a'), third.update('u4-a')], ['01 · A, renamed', 'My words.', []]);
+});
+
+test('a lesson that ships, deleted and put back, has its marks and what was taken of it as they were: an update that waited waits still', () => {
+  const [A, B, C] = abc('u4b');
+  ships('u4b', A, B, C);
+  const whole = store();
+  const kept = keptIn(whole, 'u4b');
+  const first = new Tree(kept, 'u4b', true);
+  first.write('l-u4b-b', 'My words.');
+  markRight(kept, 'u4b-b');
+  markDone(whole, 'u4b:l-u4b-b');
+  ships('u4b', A, { ...B, lesson: 'Newer words.' }, C);
+  // The part is not open: each time it is looked at it is read anew, and merged with what ships.
+  const tree = () => new Tree(kept, 'u4b', true);
+  const said = () => [shape(tree()), tree().words('l-u4b-b'), tree().update('u4b-b'), tree().markOf(tree().get('f-u4b-b')!), kept.read(RIGHT), whole.read(DONE), kept.read('moonforge.taken')];
+  const was = said();
+  assert.deepEqual(was[2], [{ field: 'words', mine: 'My words.', theirs: 'Newer words.' }]);
+  const taken = tree().remove('f-u4b-b');
+  assert.ok(typeof taken !== 'string');
+  const mine = tree().add('program', 'mine.py', null);
+  tree().putBack(taken);
+  assert.ok(tree().get(mine.id), 'what was made since stays');
+  tree().remove(mine.id);
+  assert.deepEqual(said(), was);
 });
 
 test('a lesson both renamed, or both moved, is an update too, and Take theirs puts it as it ships', () => {
@@ -362,6 +386,16 @@ test('taken, the earlier text can be gone back to; kept, the line goes and does 
   assert.deepEqual(open().update, [], 'and it does not come again for that version');
   ships('u31', { ...A, lesson: 'Newest words.', start: 'print("newer")' }, B);
   assert.deepEqual(open().update.map((one) => [one.field, one.mine, one.theirs]), [['words', 'My words.', 'Newest words.']], 'a newer version that changes the same again says so again');
+});
+
+test('each text an update puts in, and each its Undo puts back, is told to what is not drawn from the bench', () => {
+  const bench = bothChanged('u36').open();
+  const told: [string, string][] = [];
+  bench.onWritten = (id, text) => void told.push([id, text]);
+  const back = bench.settleUpdate(true)!;
+  assert.deepEqual(told.splice(0).filter(([id]) => id === 'u36-a'), [['u36-a', 'print("newer")']]);
+  back();
+  assert.deepEqual(told.filter(([id]) => id === 'u36-a'), [['u36-a', 'my code']]);
 });
 
 test('a lesson with nothing to settle has no line', () => {

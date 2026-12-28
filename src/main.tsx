@@ -10,7 +10,8 @@
 //   tree.ts    a project as its tree of components, which all that is seen is one of
 //   projects.tsx that tree, drawn
 //   engine/    rocketfactory's engine: its recipes, the worker it runs in, and what is seen of it
-//   panels.tsx what each panel draws             shader.ts  the live shader       skies.ts  what is behind it all
+//   runner/    what runs a program in the page: a frame that reaches nothing, a worker for each run, and what stops one
+//   panels.tsx what each panel draws            shader.ts  the live shader       skies.ts  what is behind it all
 //   tabbed.ts  the page's tabs as plain values   tabbing.ts  those tabs at work, each with a lesson of its own
 //   pagetabs.tsx what those tabs draw
 //   pageindex.ts the index beside the page      placecommands.ts  workspaces, projects, parts and what is in them, by command
@@ -50,6 +51,7 @@ import { classic, info } from './info.ts';
 import { isBlank, isPage, LEVEL, PAGE, PAGE_PANELS, pageDock, pagesOf } from './page.ts';
 import { pageTabs, type PageTabs } from './pagetabs.tsx';
 import { keptTabs } from './tabbed.ts';
+import { landOn, repeatsOn } from './keyboard.ts';
 import { placeCommands } from './placecommands.ts';
 import { pageIndex } from './pageindex.ts';
 import { pageChrome } from './pagechrome.ts';
@@ -57,6 +59,7 @@ import { pageOpening } from './opening.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
+import { noticesStandClear } from './noticeplace.ts';
 import { savingSaid, UNDO_MS, wayBack } from './notices.ts';
 import { drawer, IndexButton, NarrowBar, narrowing } from './narrow.tsx';
 import { DraftSeen } from './draftview.tsx';
@@ -66,14 +69,17 @@ import { hallHere } from './hall/here.tsx';
 import { panelsWith } from './hall/stand.ts';
 import type { Part } from './places.ts';
 import { FIRST, keptIn, Places, shipped, treeIn } from './places.ts';
-import { isProgress } from './progress.ts';
+import { DONE, doneIn, isProgress } from './progress.ts';
+import { lineOf } from './dropping.ts';
+import { backSaid, waitsSaid } from './steps.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
-import { ASKS_FIRST, changesFreely, changesOn } from './changing.ts';
-import { drivesOn, simulationSaid } from './driving.ts';
+import { ASKS_FIRST, changesFreely, changesOn, takenBack } from './changing.ts';
+import { drivesOn, noHint, showsHint, simulationSaid } from './driving.ts';
 import { askChange } from './offerview.tsx';
 import { lessonNamed } from './tidy.ts';
 import type { Code, Component, Kind } from './tree.ts';
-import { CODES, isCode, isOwn, labNamed, teach } from './tree.ts';
+import { CODES, isCode, isOwn, labNamed, noteTalk, teach } from './tree.ts';
+import { undoSaid } from './undoing.ts';
 import { titleOf } from './names.ts';
 import type { Leans } from './visualsview.tsx';
 import { Projects } from './projects.tsx';
@@ -85,7 +91,7 @@ import { answerOf, LANGUAGES, languageNamed } from './program.ts';
 import { ToolPacks } from './toolpacks.ts';
 import { Output, ProgramCode } from './programview.tsx';
 import { Picture } from './shader.ts';
-import { actsOn, screenOf, seenPages } from './seen.ts';
+import { actsOn, aheadSaid, besideSaid, lessonInSight, screenOf, seenPages, sightOf, simulationNow } from './seen.ts';
 import { sharedHere } from './shared.ts';
 import { Artifacts } from './artifactsview.tsx';
 import { Graphics } from './graphicsview.tsx';
@@ -96,6 +102,10 @@ import { ownName } from './meanings.ts';
 import { paintCode } from './painted.ts';
 import { nameWidgets, withWidgets } from './widgets.ts';
 import { carryHere } from './renamed.ts';
+import { carried } from './runner/carried.ts';
+import { frameOn, PageRunner } from './runner/page.ts';
+import { turned } from './runner/turned.ts';
+import { byItsRoom } from './under.ts';
 
 // What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
 // What this browser or window kept under the id Moonforge had before is under its own first, before anything reads it.
@@ -110,6 +120,10 @@ const panels = panelsWith(info.panels, factory?.roles ?? null) as Template['pane
 /** The one panel this window is of, where it is no whole one. */
 const SEE = seeing(panels);
 teach(courses, known);
+/** The languages the build brought a runner for, which the page then runs itself. Without one they run on the computer. */
+const inBuild = arrived.how === 'in' ? await carried() : {};
+/** The languages the build brought a translator for, which the page then runs itself. Without one they run on the computer. */
+const translators = arrived.how === 'in' ? await turned() : {};
 // What ships now is merged with what was taken of it and what the person made (updates.ts); a window of one panel follows another's.
 const places = new Places(kept, courses, { known: known && SEE === null });
 const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { follows: SEE !== null, ships: shipped(places.part) });
@@ -243,6 +257,7 @@ const app: Template = {
   panels: [...panels, ...pagePanels] as Template['panels'],
   ...(SEE ? { dock: () => dock(group('only', [SEE])), chrome: { bar: true } } : { dock: () => (paged() ? pageDock() : classic()), main: 'notebook' }),
   parts(app, _options, { bind, say }) {
+    undoSaid.add((says) => say(says));
     // The window's tabs as a browser's, all one width and cut out of a darker band (the kit's own sizing and look), unless the person chose.
     if (!('tab-sizing' in app.tokens.set())) app.tokens.apply({ 'tab-sizing': 'even' });
     if (!('tab-look' in app.tokens.set())) app.tokens.apply({ 'tab-look': 'browser' });
@@ -250,8 +265,10 @@ const app: Template = {
     const picture = new Picture(
       bench.shader ? bench.codeOf(bench.shader.id) : '',
       light,
-      (problems) => {
+      // Whoever has it drawn, what came of it is told here: so the line over the picture is true after each.
+      (problems, code) => {
         bench.shaderProblems = problems;
+        bench.tried(code, problems);
         bench.tell();
       },
     );
@@ -264,8 +281,15 @@ const app: Template = {
       waiting = setTimeout(() => void picture.write(code), 120);
     };
 
-    /** Undo of a change to a text: that change goes, and what was written since stays. */
-    const takeBack = (id: string, was: string, wrote: string) => {
+    /** Undo of a change to a text of a part, whichever is open by then: that change goes, and what was written since stays. Where it cannot be
+     *  told apart from that, the part is gone to, where it is said. */
+    const takeBack = (part: Part, id: string, was: string, wrote: string) => {
+      const still = places.partOf(part.id);
+      if (!still || !treeOf(still).get(id)) return;
+      if (still.id !== places.part.id) {
+        if (takenBack(treeOf(still), id, was, wrote)) return bench.tell();
+        places.goTo(still.id);
+      }
       const { written, text } = bench.takeBack(id, was, wrote);
       if (written && id === bench.shader?.id) void picture.write(text);
     };
@@ -376,7 +400,7 @@ const app: Template = {
     // tab in front alone, as the bench has that tab's lesson open: the others are drawn again as they come to the front.
     const lessonPage = () =>
       paged() ? (
-        <div class="pg-page">
+        <div class="pg-page" ref={byItsRoom}>
           {/* The page scrolls in a column as wide as its words, so its bar stands beside them; a wheel turned in the room either
               side of it scrolls it too. */}
           <div
@@ -406,9 +430,7 @@ const app: Template = {
     panel('markdown', () => <LessonFile bench={bench} />);
     panel('registers', () => <Registers bench={bench} />);
     panel('graphics', () => <Graphics packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />);
-    /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
-    let chosenLines: readonly string[] = [];
-    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (drawer(false), places.goTo(part), reveal(component), sections && requestAnimationFrame(() => { const page = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb'); page?.querySelector<HTMLElement>(':scope > .nb-page')?.style.removeProperty('padding-bottom'); page?.scrollTo({ top: 0 }); }))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
+    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onOpen={(part, component) => (drawer(false), places.goTo(part), reveal(component), sections && requestAnimationFrame(() => { const page = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb'); page?.querySelector<HTMLElement>(':scope > .nb-page')?.style.removeProperty('padding-bottom'); page?.scrollTo({ top: 0 }); }))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} onNew={(part, course) => void newLessons(part, course)} sections={sections} />;
     panel('projects', () => tree());
     /** Where a right answer goes on to: the next lesson of the part, as Next lesson does, else the next part; none at the very end. */
     const onward = () => {
@@ -417,7 +439,7 @@ const app: Template = {
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + 1];
       return part ? { label: 'Next part', go: () => app.run('lab.next') } : null;
     };
-    const { sectionsNow, index, tellIndex, toSection } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), held: () => tabbing.held() });
+    const { sectionsNow, index, tellIndex, toSection } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), shown: () => tabbing.shown() });
     for (const id of ['contents', 'context'] as const) {
       drawn.set(id, id === 'contents' ? () => tree({ of: sectionsNow, onSection: toSection, ...index }) : () => (
         <Context
@@ -502,10 +524,21 @@ const app: Template = {
         });
       },
     });
+    /** What is in front of the lesson or in sight beside it, for what Ask is told and lists. */
+    const sight = () => sightOf(app.dock, paged());
+    /** Whether the lesson that is open is before the person, with its hints. */
+    const isLessonSeen = () => lessonInSight(app.dock, paged(), tabbing.blank);
+    /** The first thing to be pressed in what the page has in front. */
+    const inFront = () => {
+      const view = document.getElementById(`view-${pagesOf(app.dock)?.active ?? 'notebook'}`);
+      return view && firstShownStop(view, 'button, a[href], textarea, [tabindex]');
+    };
     const openNow = () => panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
     /** The tree of a part: the one that is open as it is drawn, any other as it is kept. */
     const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
     bench.lessonAt = lessonAt(places, treeOf);
+    /** Whether a lesson of a part is among those done, by its words. */
+    const isLessonDone = (part: Part, lesson: Component) => doneIn(kept.read(DONE)).has(lineOf(part.id, lesson.id));
     // The hall, where a package brought a factory: its panel and its file's, and the lines on the pages of the lessons that build it
     // (hall/here.tsx).
     hall = hallHere({
@@ -529,9 +562,11 @@ const app: Template = {
       id: info.id,
       project: () => places.part.id,
       role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
-      screen: () => screenOf(bench, { open: openNow(), chosen, where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()), page: paged() ? focus.page : null }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
+      screen: () => screenOf(bench, { open: openNow(), chosen, where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow(), simulationNow(bench, sight())), page: paged() ? focus.page : null, ahead: aheadSaid(bench, sight().front, tabbing.blank), beside: besideSaid(bench, sight()) }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
       makes: HOW,
       asks: () => !changesFreely(kept),
+      // The conversation is kept by the server: the part itself says that there is one, for Undo of the part.
+      talks: (part) => noteTalk(keptIn(kept, part)),
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
       onAnswer: (text) => {
         const words = text.replace(/```[\s\S]*?```/g, '').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
@@ -551,16 +586,19 @@ const app: Template = {
           bench,
           ask: { sure: ({ title, says, does }) => askSure({ title, says, does, danger: does === 'Delete' }), change: askChange },
           wrote: (part, id, was, wrote) => {
-            if (part.id !== places.part.id) return;
-            if (id === bench.shader?.id) void picture.write(bench.codeOf(id));
-            const one = bench.tree.get(id);
-            if (one) app.toasts.add(`The agent’s change is in ${one.name}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(id, was, wrote) } });
+            const here = part.id === places.part.id;
+            if (here && id === bench.shader?.id) void picture.write(bench.codeOf(id));
+            const one = treeOf(part).get(id);
+            if (one) app.toasts.add(`The agent’s change is in ${one.name}${here ? '' : `, in ${part.name}`}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(part, id, was, wrote) } });
           },
           undone: (name, back) => app.toasts.add(`${name} was deleted`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
+          cameBack: (says) => app.toasts.add(`The agent put something back: ${says}`, { ms: UNDO_MS }),
           moved: (name, to, back) => app.toasts.add(`The agent moved ${name} to ${to}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           renamed: (was, now, back) => app.toasts.add(`The agent renamed ${was} to ${now}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           tidyDone: (renames, back) => app.toasts.add(`The agent renamed ${renames.length === 1 ? 'one name' : `${renames.length} names`} by Tidy names`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
+          putIn: (says, back, part) => app.toasts.add(`The agent put ${says}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => (staying(back), landOn(part, inFront)) } }),
           free: () => changesFreely(kept),
+          done: isLessonDone,
           made: () => bench.tell(),
           tidy: (only) => tidyNow(only),
           picture: () => {
@@ -574,6 +612,15 @@ const app: Template = {
           run: () => runCell(),
           simulation: playingNow,
           open: (id) => app.openView(id),
+          hinted: (says, back, file) => {
+            showsHint(file, 'agent');
+            app.toasts.add(says, { ms: UNDO_MS, action: { label: 'Undo', run: () => {
+              const why = back();
+              if (why) say(why);
+            } } });
+          },
+          undone: (was, now) => helper.undone(was, now),
+          inSight: isLessonSeen,
         }),
       ],
     });
@@ -600,16 +647,17 @@ const app: Template = {
     document.addEventListener('visibilitychange', looked);
     const called = document.title;
     helper.listen(() => (document.title = helper.unread ? `(${helper.unread}) ${document.title.replace(/^\(\d+\) /, '')}` : document.title.replace(/^\(\d+\) /, '') || called));
-    const { staying, tidyNow } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, chosenLines: () => chosenLines, returning: (go) => tabbing.returning(go), entered: () => hall?.entered() });
+    const { staying, tidyNow, newLessons } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, repeats: repeatsOn(window), returning: (go) => tabbing.returning(go), entered: () => hall?.entered() });
     // Code from an answer goes into the file of its kind that is open, or into a new one where there is none.
     const put = (kind: Code, ending?: string) => (code: string) => {
       const open = bench.shown[kind];
       const into = open && (!ending || open.name.endsWith(`.${ending}`)) ? open : bench.tree.add(kind, ending ? `program.${ending}` : '', open?.in ?? null);
+      const { part } = places;
       const was = bench.codeOf(into.id);
       reveal(into.id);
       bench.write(into.id, code);
       if (bench.shader?.id === into.id) void picture.write(code);
-      app.toasts.add(`The code is in ${into.name}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(into.id, was, code) } });
+      app.toasts.add(`The code is in ${into.name}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(part, into.id, was, code) } });
     };
     panel('ask', () => (
       <AskSection>
@@ -621,7 +669,7 @@ const app: Template = {
           { langs: ['rf', 'recipe', 'rocketfactory'], label: 'Put this in the recipe', put: put('recipe') },
           ...Object.entries(LANGUAGES).map(([ending, { id }]) => ({ langs: [id, ending, ...(ending === 'cpp' ? ['c++'] : [])], label: 'Put this in a program', put: put('program', ending) })),
         ]}
-        sees={() => seenPages(bench)}
+        sees={() => seenPages(bench, sight())}
         starters={() => {
           // What fits what is open: a blank tab in front, else the piece in focus and its line, else the lesson's words.
           const tab = frontTab();
@@ -667,13 +715,15 @@ const app: Template = {
     function AskSection({ children }: { children: ComponentChildren }) {
       useHeard(helper.listen);
       useHeard(bench.listen);
+      // Another tab in front is another thing seen.
+      useHeard((heard) => app.listen(heard));
       if (!paged()) return <>{children}</>;
       return (
         <div class="pg-ask">
           {/* What it sees heads it; its name is the top row's Ask, which opens and closes it. */}
           {helper.on && (
             <header class="pg-ask-head" aria-label="What Ask sees">
-              <Sees how={helper.how} title={helper.title} sees={seenPages(bench)} onSees={(id) => reveal(id)} />
+              <Sees how={helper.how} title={helper.title} sees={seenPages(bench, sight())} onSees={(id) => reveal(id)} />
             </header>
           )}
           <div class="pg-ask-body mg-quiet-scrolls">{children}</div>
@@ -682,19 +732,15 @@ const app: Template = {
     }
     panel('made', () => <Simulation app={app} bench={bench} />);
     if (!SEE || SEE === 'ask') helper.arrived(arrived);
-    // On the page nothing is drawn as it is typed: a shader written is marked changed, and drawn as it is run.
+    // On the page nothing is drawn as it is typed: a shader written is marked changed, and drawn as it is run. Written back to what is
+    // drawn it is not changed, and the picture is held to that text, over one that was tried or is being drawn since.
     bench.onWritten = (id, text) => {
       if (!paged()) return void (id === bench.shader?.id && picture.write(text));
-      if (id !== bench.shader?.id || bench.stale.has(id)) return;
-      bench.stale.add(id);
-      bench.tell();
+      if (bench.shaderWritten(id)) void picture.write(bench.codeOf(id));
     };
     bench.onRun = (id) => {
       if (id !== bench.shader?.id) return;
-      bench.stale.delete(id);
-      const drawn = picture.write(bench.codeOf(id));
-      bench.tell();
-      return drawn;
+      return picture.write(bench.codeOf(id));
     };
 
     /** The widget each kind of component is itself in. What a file comes to is opened by whoever wants to see it, and not with the file. */
@@ -710,6 +756,8 @@ const app: Template = {
       if (!apart && inNotebook() && (isCode(one) || one.kind === 'lesson')) return;
       // On the page a lesson is its notebook, and nothing else opens with it.
       if (!apart && paged() && (one.kind === 'lesson' || one.kind === 'folder')) return app.openView('notebook');
+      // Nor does a file open in a panel of its own there, with a simulation in front: it would be in two tabs once it is run.
+      if (!apart && isCode(one) && tabbing.showsFile(SEEN[one.kind][0]!)) return app.openView('notebook');
       // A notebook is opened as what it is, and its line in the tree says which that is.
       if (!apart && bench.tree.isBook(one)) return app.openView('notebook');
       // A lesson opens with the code beside it, and one with none, such as one in a language nothing here runs, alone.
@@ -827,20 +875,35 @@ const app: Template = {
     const fresh = () => {
       const { code } = bench;
       if (!code) return say('There is no code open.');
-      const put = (text: string) => (code.kind === 'shader' ? onCode(text) : bench.write(code.id, text));
+      const { part } = places;
+      const back = bench.backOf(code.id, bench.tree, (lesson) => isLessonDone(part, lesson));
+      if (!back) return say(waitsSaid(code.name));
       const was = bench.codeOf(code.id);
-      const came = bench.tree.came(code.id);
-      put(came);
-      app.toasts.add(`${code.name} is as it came`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(code.id, was, came) } });
+      if (code.kind === 'shader') onCode(back.text);
+      else bench.write(code.id, back.text);
+      app.toasts.add(`${code.name} is ${backSaid(back)}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(part, code.id, was, back.text) } });
     };
 
     app.commands.add({ id: 'lab.next', name: 'Next lesson', run: () => go(1) });
     app.commands.add({ id: 'lab.back', name: 'Lesson before', run: () => go(-1) });
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
+    // The next hint of the program worked on, opened and brought into sight.
+    app.commands.add({ id: 'lab.hint', name: 'Show a hint', run: () => {
+      const why = noHint(bench, isLessonSeen());
+      if (why) return say(why);
+      const { id } = bench.code!;
+      bench.showHint(id);
+      showsHint(id, 'person');
+    } });
     // A cell run and shown, with no score: the piece in focus on the page; beside the panels, the program, or the run to its end.
     app.commands.add({ id: 'cell.run', name: 'Run this cell', run: () => void (runCell() || say('There is nothing here to run.')) });
     bench.programs.stands = stands;
-    bench.programs.here = { wgsl: (code) => compute(code, card) };
+    // What the page runs itself: a card's own language by the page, and the browser's own, with those the build brought, in a frame that
+    // reaches nothing (runner/page.ts).
+    const inFrame = new PageRunner(frameOn(window, './runner.html'));
+    const ofBuild = Object.fromEntries(Object.entries({ ...inBuild, ...translators }).map(([id, one]) => [id, inFrame.language(one)]));
+    bench.programs.here = { ...ofBuild, wgsl: (code, stop) => compute(code, card, stop), javascript: inFrame.language({ by: 'the browser’s own JavaScript' }) };
+    bench.programs.ready();
     let able: Promise<string[]> | null = null;
     bench.programs.runner = arrived.how === 'in' ? {
       // Looked at anew each time the app is opened, so that what is installed meanwhile is used.
@@ -869,7 +932,11 @@ const app: Template = {
       app.openView('output');
       void bench.runProgram();
     } });
-    bind({ 'alt+r': 'program.run', 'alt+shift+y': 'panel.program', 'alt+shift+u': 'panel.output' });
+    app.commands.add({ id: 'program.stop', name: 'Stop the program', run: () => {
+      const why = bench.stopProgram();
+      if (why) say(why);
+    } });
+    bind({ 'alt+r': 'program.run', 'alt+x': 'program.stop', 'alt+shift+y': 'panel.program', 'alt+shift+u': 'panel.output' });
     app.commands.add({ id: 'lab.fresh', name: 'Put this file back as it came', run: fresh });
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
     app.commands.add({ id: 'ask.shown', name: 'What the agent is shown', run: () => (app.openView('ask'), helper.showScreen(true)) });
@@ -882,7 +949,7 @@ const app: Template = {
     playedCommands(app, say);
     bind(PLAYED_KEYS);
     app.commands.add({ id: 'transport.start', name: 'Back to the start', run: () => bench.run.timeline!.seek(0, true) });
-    bind({ 'mod+enter': 'cell.run', 'mod+shift+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
+    bind({ 'mod+enter': 'cell.run', 'mod+shift+enter': 'lab.check', 'alt+h': 'lab.hint', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
     const apart = (panel: string, way: 'window' | 'browser') => void openApart(panel, way).catch((error: Error) => app.toasts.add(error.message, { kind: 'error' }));
     const big = (panel: string) => {
       const seen = () => document.getElementById(`view-${panel}`);
@@ -1053,9 +1120,9 @@ const app: Template = {
         </TopLine>
       ),
       menus: gearOf([
-        { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove', '-', 'names.tidy'] },
-        { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
-        { name: 'Run', items: ['program.run', 'pack.install', 'pack.remove', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
+        { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove', '-', 'names.tidy', 'deleted.list'] },
+        { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.hint', 'lab.fresh'] },
+        { name: 'Run', items: ['program.run', 'program.stop', 'pack.install', 'pack.remove', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
         { name: 'View', items: ['layout.page', '-', 'see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
       ]),
     };
@@ -1065,6 +1132,7 @@ const app: Template = {
 if (SEE) document.documentElement.dataset.see = [SEE, ...(GRAPHIC.includes(SEE) ? ['graphic'] : []), ...(isDesktop() ? ['desktop'] : [])].join(' ');
 const { app: running } = mountTemplate(app, document.getElementById('root')!, { keep: !SEE });
 paintCode(document.body);
+noticesStandClear();
 nameWidgets(running, panels);
 // The page's own panels are not widgets to show or hide: the tree is in every tab, and a blank tab is closed by its ×.
 for (const { id } of pagePanels) {

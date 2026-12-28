@@ -1,10 +1,10 @@
 # Training at scale: the outline
 
-Thirteen lessons and four labs in four parts, in the order they are done. Part 1 is written, in `01-workers.md`. Parts 2 to 4 are
-outlined here and not written yet.
+Thirteen lessons and four labs in four parts, in the order they are done. Parts 1 and 2 are written, in `01-workers.md` and
+`02-large.md`. Parts 3 and 4 are outlined here and not written yet.
 
-**It needs Machine learning first**, for a model, its loss and its gradient, and Parallel patterns for reduce. Where a lesson needs
-another course, it says which. The workers are lists in one program: a lesson moves numbers between them by the rules of the
+**It needs no course first.** What a loss, a batch and a gradient are is said in a line each, and Machine learning has them in full.
+Where a lesson leans on another course, it says which. The workers are lists in one program: a lesson moves numbers between them by the rules of the
 collective it teaches, and the checks look at what each worker ends with and at how many rounds it took.
 
 Each part ends with a lab, "On your own", which gives the machine and no program, and mixes the part's ideas. Where a run should
@@ -23,16 +23,26 @@ surprise, the lesson asks first: "Decide, then run."
 
 ## 2 · A model too large for one card
 
-1. **What fills the memory.** Weights, gradients, what the optimiser keeps, and what every layer worked out on the way. *To do:* write
-   `memory(model, batch)`, and say whether it fits. Language models asks the same of a model that only runs.
-2. **Tensor parallelism: a layer cut in pieces.** Each worker holds some columns of a layer's matrix and does its part, and an
-   all-gather joins them. *To do:* cut a layer over two workers, with the same answer. *Needs:* Linear algebra, parts 1 and 2.
+1. **What fills the memory.** Weights, gradients, what the optimiser keeps, and what went into every layer, kept for the way back.
+   *To do:* write `memory(model, batch)`, and say whether it fits; then the largest batch a card takes, and what each worker holds
+   where all have a copy. Language models asks the same of a model that only runs. *Leans on:* Neural networks, for Adam and the way
+   back.
+2. **Tensor parallelism: a layer cut in pieces.** Each worker holds some rows of a layer's matrix and makes some numbers of the
+   answer, and an all-gather joins them. With columns each has a part of every sum, and an all-reduce adds them up. *To do:* cut a
+   layer both ways, with the same answer, and then two matrices with one all-reduce. *Needs:* Linear algebra, parts 1 and 2.
 3. **Pipeline parallelism: layers in a line.** Each worker holds some layers, and small batches go down the line. At both ends
-   workers stand idle. *To do:* write `idle(workers, batches)`, and draw who works when.
-4. **Which to use.** What each of the three sends, and how often. *To do:* count the bytes each sends in a step, and choose for a
-   slow link and for a fast one.
+   workers stand idle. *To do:* draw who works when, and write `idle(workers, batches)`. It counts turns, all as long, on the way
+   there, and says that it leaves out the way back and layers that take longer than others.
+4. **Which to use.** What each of the three sends, and how often. *To do:* count the bytes each sends in a step and what each worker
+   holds, and choose for a slow link and for a fast one. The bytes are those of one link. The time of a pipeline counts its sending
+   over every cut, `small + workers - 2` sendings each way. The wait each message begins with is left out, and the lesson says so.
 5. **On your own: fit this model on these cards.** The lab of this part. *To do:* with only the cards' memory and links given, say
-   how a model that does not fit on one is cut over four, what is sent in a step, and how long workers stand idle.
+   how a model that does not fit on one is cut over several, what each holds, what is sent in a step, and how long workers stand
+   idle; then find the link at which the choice turns.
+
+The outline first had columns for an all-gather to join in lesson 2. That holds where a row is multiplied from the left. In Linear
+algebra here the vector stands to the right of the matrix, so the rows are joined and the columns added up. The model and the cards
+of this part are made up, and the lessons say so.
 
 ## 3 · Faster steps
 

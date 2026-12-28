@@ -45,13 +45,35 @@ fn kind(file: &Path) -> &'static str {
     }
 }
 
+/// The one page of the app's that programs run in, held in a frame by the page: it has no origin, and reaches nothing at all.
+const RUNNER: &str = "runner.html";
+
+/// The policy sent with that page and with no other (docs/one-download.md, "The frame's policy"). The build works out the hash of its one
+/// script and writes it in the file (scripts/runner.mjs), where it is taken from: a file with none runs nothing.
+fn runner_policy(file: &[u8]) -> String {
+    let text = String::from_utf8_lossy(file);
+    let hash = text
+        .split_once("'sha256-")
+        .and_then(|(_, rest)| rest.split_once('\''))
+        .map(|(hash, _)| hash)
+        .filter(|hash| hash.len() == 44 && hash.bytes().all(|one| one.is_ascii_alphanumeric() || b"+/=".contains(&one)));
+    let script = hash.map_or_else(|| "'none'".to_string(), |hash| format!("'sha256-{hash}' blob: 'wasm-unsafe-eval'"));
+    format!(
+        "sandbox allow-scripts; default-src 'none'; script-src {script}; worker-src blob:; connect-src 'none'; frame-ancestors 'self'"
+    )
+}
+
 pub fn answer(root: &Path, path: &str) -> Answer {
-    match find(root, path).and_then(|file| Some((kind(&file), fs::read(&file).ok()?))) {
+    let runner = root.canonicalize().map(|root| root.join(RUNNER)).ok();
+    match find(root, path).and_then(|file| Some((kind(&file), fs::read(&file).ok()?, Some(file) == runner))) {
         // Asked for again each time: the app is on this machine, and a newer one is to be seen at once.
-        Some((kind, body)) => Answer::new(200, kind, body)
-            .with("content-security-policy", POLICY)
-            .with("cache-control", "no-cache")
-            .with("referrer-policy", "no-referrer"),
+        Some((kind, body, is_runner)) => {
+            let policy = if is_runner { runner_policy(&body) } else { POLICY.to_string() };
+            Answer::new(200, kind, body)
+                .with("content-security-policy", policy)
+                .with("cache-control", "no-cache")
+                .with("referrer-policy", "no-referrer")
+        }
         None => Answer::refused(404, Code::NotThere, "There is nothing here by that name."),
     }
 }

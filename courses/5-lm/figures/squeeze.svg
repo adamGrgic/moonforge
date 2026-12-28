@@ -32,7 +32,8 @@
 <circle cx="382.0" cy="84" r="5" fill="#46a8c8"/>
 <line x1="382.0" y1="89" x2="382.0" y2="106" stroke="#46a8c8" stroke-width="1.5"/>
 <text x="40" y="134" fill="currentColor" font-size="11">-1</text><text x="217" y="134" fill="currentColor" font-size="11">0</text><text x="394" y="134" fill="currentColor" font-size="11">1</text>
-<text x="40" y="188" fill="currentColor" font-weight="bold">The same, and one weight of 5 in the row: steps of 0.71</text>
+<text x="40" y="175" fill="currentColor" font-weight="bold">The same, and one weight of 5 in the row:</text>
+<text x="40" y="191" fill="currentColor" font-weight="bold">steps of 0.71</text>
 <line x1="40" y1="240" x2="400" y2="240" stroke="currentColor"/>
 <line x1="91.4" y1="233" x2="91.4" y2="247" stroke="currentColor" stroke-width="1"/>
 <line x1="220.0" y1="233" x2="220.0" y2="247" stroke="currentColor" stroke-width="2"/>

@@ -50,6 +50,8 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line over the picture goes in two, and the picture leaves room for both.
+        const head = view.width < 400 ? 17 : 0;
         const shown = (one) => (one === ' ' ? '␣' : one);
         c.font = '14px sans-serif';
         if (state.from !== null) {
@@ -59,7 +61,7 @@ simContract(
           const wide = Math.min(48, (view.width - 40) / letters.length);
           const floor = view.height - 90;
           letters.forEach((one, at) => {
-            const tall = ((floor - 40) * row[one]) / most;
+            const tall = ((floor - 48 - head) * row[one]) / most;
             c.fillStyle = one === state.drew ? view.look.accent : view.look.inks[2];
             c.fillRect(20 + at * wide + 4, floor - tall, wide - 8, tall);
             c.fillStyle = view.look.ink;
@@ -68,11 +70,15 @@ simContract(
             c.fillText(String(row[one]), 20 + at * wide + wide / 2 - 6, floor - tall - 6);
           });
           c.fillStyle = view.look.dim;
-          c.fillText(`what followed "${shown(state.from)}" in the text, and it drew "${shown(state.drew)}"`, 20, 24);
+          const said = `what followed "${shown(state.from)}" in the text,\nand it drew "${shown(state.drew)}"`;
+          (head ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 20, 24 + 17 * at));
         }
         c.fillStyle = view.look.ink;
         c.font = '16px sans-serif';
-        c.fillText(state.written.slice(-56), 20, view.height - 30);
+        // The last letters written, as many as the stage has room for.
+        let last = state.written.slice(-56);
+        while (c.measureText(last).width > view.width - 40) last = last.slice(1);
+        c.fillText(last, 20, view.height - 30);
       },
       says: (state) => `It has written ${state.written.length} letters, the last "${state.written[state.written.length - 1]}".`,
     },
@@ -118,6 +124,7 @@ print(write(model, 't', 60))
 ```
 ```python tests
 check('abab', lambda: learn('abab'), {'a': {'b': 2}, 'b': {'a': 1}})
+check('a letter keeps all that ever followed it', lambda: learn('abac'), {'a': {'b': 1, 'c': 1}, 'b': {'a': 1}})
 check('what follows h', lambda: max(learn(TEXT)['h'], key=learn(TEXT)['h'].get), 'e')
 check('nothing follows nothing', lambda: learn('a'), {})
 ```
@@ -136,9 +143,20 @@ def learn(text):
         row[next] = row.get(next, 0) + 1
     return after
 ```
+```python fails forgets-the-row
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
+
+
+def learn(text):
+    after = {}
+    for one, next in zip(text, text[1:]):
+        after[one] = {next: after.get(one, {}).get(next, 0) + 1}
+    return after
+```
 
 ## From counts to chances
-Counts say how often. A model says how likely. Divide each count in a row by the total of that row: after `t` came 26 letters, and 11 of them were `h`. So the chance of `h` after `t` is 11 in 26.
+Counts say how often. A model says how likely. Divide each count in a row by the total of that row: after `t` came 26 letters, and 11 of them were `h`. So the chance of `h` after `t` is 11 in 26. After a letter that nothing followed, every chance is 0.
 
 A whole word is as likely as its steps, multiplied: `t` to `h`, then `h` to `e`. Its first letter is given.
 
@@ -205,7 +223,7 @@ def word_chance(after, word):
 ## A longer past
 What comes after `e`? Hard to say. After `the`? Much easier: a space. The more the model sees of what came before, the better it guesses.
 
-Look back over **n letters** instead of one, and the text gets better quickly. But with 27 signs there are 27ⁿ possible pasts. For n = 10 that is more than any library holds. Nearly every past is **new**, and counting has nothing to say.
+Look back over **n letters** instead of one, and the text gets better quickly. But with 27 signs, the 26 letters and the space (this small text has 14 of them), there are 27ⁿ possible pasts. For n = 10 that is more than any library holds. Nearly every past is **new**, and counting has nothing to say.
 
 That wall is why language models do not count any more. They have to see that a new past is *like* an old one.
 
@@ -265,9 +283,9 @@ def learn(text, n):
 ```
 
 ## The wall, counted
-How often is a past new? Train on the text, then go through a sentence it never saw. At each place, take the n letters before it, and ask whether the model ever saw that past.
+How often is a past new? Train on the text, then go through a sentence it never saw. At each place, take the n letters before it, and ask whether the model ever saw that past. The places are those of `learn`: every letter that has n letters before it. In a text too short to have one, the share is 0.
 
-The sentence is made of the same words, put together otherwise: `a fat cat sat on a hat and ate the tea`. Of its pasts of 6 letters, about how many will be new? Decide, then run.
+The sentence is made of much the same words, put together otherwise: `a fat cat sat on a hat and ate the tea`. Of its pasts of 6 letters, about how many will be new? Decide, then run.
 
 > **Then.** Write `unseen(after, text, n)`: the share of the places in `text` whose past of n letters the model never saw.
 
@@ -291,7 +309,7 @@ check('one letter back, nothing is new', lambda: unseen(learn(TEXT, 1), NEW, 1),
 check('six letters back', lambda: round(unseen(learn(TEXT, 6), NEW, 6), 3), 0.697)
 ```
 ```done
-At six letters, seven places in ten are new, and there the model has nothing to say. It knows every word, only not in this order.
+At six letters, seven places in ten are new, and there the model has nothing to say. It knows most of the words, only not in this order.
 ```
 ```python answer
 TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
@@ -386,7 +404,7 @@ def guess(models, past):
 ## Perplexity
 Which of two models is better? Give both a text they have not seen, and look how surprised they are.
 
-At each place take the chance the model gave to what really came. The mean of `-log(chance)` is the loss. Raised again, `e^loss`, it is the **perplexity**: among how many equally likely pieces did it feel it was choosing?
+At each place take the chance the model gave to what really came. The mean of `-log(chance)` is the loss. `e^loss` undoes the logarithm, and is the **perplexity**: among how many equally likely pieces did it feel it was choosing?
 
 - Always sure and right: 1.
 - A blind guess among 27 signs: 27.
@@ -551,7 +569,7 @@ print('the best share of doubt:', best_share(SURE))
 ```python tests
 SURE = [0.9, 0.8, 0.95, 0.9, 0.0, 0.85, 0.9, 0.9, 0.95, 0.9]
 check('no doubt changes nothing', lambda: mixed([1.0, 0.0], 0), [1.0, 0.0])
-check('all doubt is a blind guess', lambda: mixed([1.0, 0.0], 1), [1 / 27, 1 / 27])
+check('all doubt is a blind guess', lambda: [round(one, 9) for one in mixed([1.0, 0.0], 1)], [round(1 / 27, 9)] * 2)
 check('a little of each', lambda: round(mixed([0.0, 1.0], 0.27)[0], 6), 0.01)
 check('the best for the sure model', lambda: best_share(SURE), 0.1)
 check('a model never wrong needs none', lambda: best_share([1, 1, 1]), 0)
@@ -574,6 +592,25 @@ def perplexity(chances):
 
 def mixed(chances, share):
     return [(1 - share) * one + share / 27 for one in chances]
+
+
+def best_share(chances):
+    return min(SHARES, key=lambda share: perplexity(mixed(chances, share)))
+```
+```python answer moved-towards-the-guess
+import math
+
+SHARES = [0, 0.001, 0.01, 0.03, 0.1, 0.3, 0.5, 1]
+
+
+def perplexity(chances):
+    if any(one == 0 for one in chances):
+        return math.inf
+    return math.exp(sum(-math.log(one) for one in chances) / len(chances))
+
+
+def mixed(chances, share):
+    return [one + share * (1 / 27 - one) for one in chances]
 
 
 def best_share(chances):
@@ -829,6 +866,8 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the pieces goes in two.
+        const foot = view.width < 400 ? 17 : 0;
         c.font = '15px sans-serif';
         let x = 20;
         let y = 40;
@@ -848,8 +887,8 @@ simContract(
           x += wide;
         }
         c.fillStyle = view.look.dim;
-        const said = state.done ? `No pair comes twice now: ${state.tokens.length} pieces after ${state.rounds} rounds.` : state.joined ? `Round ${state.rounds}: "${state.joined.replace(/ /g, '·')}" is one piece now, and there are ${state.tokens.length}.` : `${state.tokens.length} letters, each a piece.`;
-        c.fillText(said, 20, view.height - 20);
+        const said = state.done ? `No pair comes twice:\n${state.tokens.length} pieces after ${state.rounds} rounds.` : state.joined ? `Round ${state.rounds}: "${state.joined.replace(/ /g, '·')}" is one piece now;\n${state.tokens.length} in all.` : `${state.tokens.length} letters, each a piece.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 20, view.height - 20 - foot + 17 * at));
       },
       says: (state) => `${state.tokens.length} pieces after ${state.rounds} rounds.`,
     },
@@ -884,9 +923,15 @@ for _ in range(8):
 print(tokens)
 ```
 ```python tests
-check('the commonest', lambda: commonest(list('ababc')), ('a', 'b'))
-check('made one', lambda: merge(list('ababc'), ('a', 'b')), ['ab', 'ab', 'c'])
-check('never twice from one letter', lambda: merge(list('aaa'), ('a', 'a')), ['aa', 'a'])
+def _pair(tokens):
+    pair = commonest(tokens)
+    return tuple(pair) if isinstance(pair, list) else pair
+def _yours(*pair):
+    return list(pair) if isinstance(commonest(list('ab')), list) else pair
+check('the commonest', lambda: _pair(list('ababc')), ('a', 'b'))
+check('of pairs as common, the first one found', lambda: _pair(list('abcd')), ('a', 'b'))
+check('made one', lambda: merge(list('ababc'), _yours('a', 'b')), ['ab', 'ab', 'c'])
+check('never twice from one letter', lambda: merge(list('aaa'), _yours('a', 'a')), ['aa', 'a'])
 check('only one piece is left', lambda: commonest(['the']), None)
 check('nothing is lost', lambda: ''.join(tokens) == TEXT and len(tokens) < 36)
 ```
@@ -902,6 +947,60 @@ def commonest(tokens):
     for pair in zip(tokens, tokens[1:]):
         counts[pair] = counts.get(pair, 0) + 1
     return max(counts, key=counts.get) if counts else None
+
+
+def merge(tokens, pair):
+    out, at = [], 0
+    while at < len(tokens):
+        if tuple(tokens[at:at + 2]) == pair:
+            out.append(tokens[at] + tokens[at + 1])
+            at += 2
+        else:
+            out.append(tokens[at])
+            at += 1
+    return out
+
+
+tokens = list(TEXT)
+for _ in range(8):
+    tokens = merge(tokens, commonest(tokens))
+```
+```python answer pair-as-a-list
+TEXT = 'the thin thing is the other thing that they think of'
+
+
+def commonest(tokens):
+    counts = {}
+    for pair in zip(tokens, tokens[1:]):
+        counts[pair] = counts.get(pair, 0) + 1
+    return list(max(counts, key=counts.get)) if counts else None
+
+
+def merge(tokens, pair):
+    out, at = [], 0
+    while at < len(tokens):
+        if tokens[at:at + 2] == pair:
+            out.append(tokens[at] + tokens[at + 1])
+            at += 2
+        else:
+            out.append(tokens[at])
+            at += 1
+    return out
+
+
+tokens = list(TEXT)
+for _ in range(8):
+    tokens = merge(tokens, commonest(tokens))
+```
+```python fails last-found
+TEXT = 'the thin thing is the other thing that they think of'
+
+
+def commonest(tokens):
+    counts = {}
+    for pair in zip(tokens, tokens[1:]):
+        counts[pair] = counts.get(pair, 0) + 1
+    return sorted(counts, key=counts.get)[-1] if counts else None
 
 
 def merge(tokens, pair):
@@ -953,7 +1052,7 @@ check('nothing is lost', lambda: ''.join(BY_HAND), 'banana bandana')
 check('as the three rounds give it', lambda: BY_HAND, rounds('banana bandana', 3))
 ```
 ```done
-In the second round `b an` and `an a` came twice each, and the one found first won. Break the tie the other way, and the pieces are other ones: another tokenizer.
+In the second round `b an` and `an a` came twice each, and the one found first won. Break the tie the other way, and round two gives other pieces; here round three comes out the same. In a long text it often does not, and that is another tokenizer.
 ```
 ```python answer
 TEXT = 'the thin thing is the other thing that they think of'
@@ -1019,6 +1118,7 @@ print('king - man + woman =', nearest(there, ['king', 'man', 'woman']))
 check('the same way', lambda: alike([1, 2], [2, 4]), 1.0)
 check('nothing to do with each other', lambda: alike([1, 0], [0, 3]), 0.0)
 check('nearest to a cat', lambda: nearest(WORDS['cat'], ['cat']), 'dog')
+check('with nobody left out, a man is nearest to himself, and not to the longer king', lambda: nearest(WORDS['man']), 'man')
 check('king - man + woman', lambda: nearest([k - m + w for k, m, w in zip(WORDS['king'], WORDS['man'], WORDS['woman'])], ['king', 'man', 'woman']), 'queen')
 ```
 ```done
@@ -1039,11 +1139,26 @@ def nearest(place, leave_out=()):
     words = [word for word in WORDS if word not in leave_out]
     return max(words, key=lambda word: alike(place, WORDS[word]))
 ```
+```python fails by-the-dot-product
+import math
+
+WORDS = {'king': [0.9, 0.9, 0.1, 0.0], 'queen': [0.9, 0.1, 0.9, 0.0], 'man': [0.1, 0.9, 0.1, 0.0],
+         'woman': [0.1, 0.1, 0.9, 0.0], 'cat': [0.0, 0.4, 0.5, 0.9], 'dog': [0.0, 0.6, 0.4, 0.9]}
+
+
+def alike(a, b):
+    return sum(x * y for x, y in zip(a, b)) / (math.hypot(*a) * math.hypot(*b))
+
+
+def nearest(place, leave_out=()):
+    words = [word for word in WORDS if word not in leave_out]
+    return max(words, key=lambda word: sum(x * y for x, y in zip(place, WORDS[word])))
+```
 
 ## Near, or the same way?
 There is another way to say near: how far apart two places are, along the straight line between them.
 
-Here a `kitten` is added. Its row is the row of `cat`, a third as long: the same way, only shorter. A word that is used less often may have a shorter row like that.
+Here a `kitten` is added. Its row is the row of `cat`, three tenths as long: the same way, only shorter. A word that is used less often may have a shorter row like that.
 
 Which word is nearest to a cat by direction, and which by distance? Decide, then run.
 

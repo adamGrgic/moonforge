@@ -4,21 +4,21 @@ joins: prob | Probability and statistics
 
 # Draw from a hat
 ## End to end
-A model that writes cannot know the next word. It gives every word a **chance**, or probability: a number from 0 to 1, how often it should come. The chances add up to 1.
+A model that writes cannot know the next word. It gives every word a **chance**, or probability: a number from 0 to 1, how often it should come (in Chance in numbers, the share of all the ways). The chances add up to 1.
 
-This hat holds three words: `the` with chance 0.5, `cat` with 0.3 and `sat` with 0.2.
+This hat, a distribution, holds `the` with chance 0.5, `cat` 0.3 and `sat` 0.2.
 
-To draw one, lay the chances end to end on a line from 0 to 1. `the` covers 0 to 0.5, `cat` 0.5 to 0.8, `sat` the rest. Take a number `u`: the word it falls on is drawn. A larger chance is a longer piece, and is hit more often.
+To draw one, lay the chances end to end from 0 to 1. `the` covers 0 to 0.5, `cat` 0.5 to 0.8, `sat` the rest. Take a number `u`: the word it falls on is drawn. This is called **sampling**. A longer piece is hit more often.
 
-`random()` gives such a number, another each time. Drawing like this is called **sampling**.
+`random()` gives such a number, another each time.
 
-The bars count a thousand draws: now all are `the`.
+The bars count a thousand draws, now all `the`.
 
 ![The chances laid end to end from 0 to 1, and u = 0.62 falling on cat](figures/line.svg)
 
 **In practice.** This way of drawing is called inverse transform sampling. A simulation of a shop's queue can use it to draw how long it is until the next customer comes. Run many times, it shows how often the queue grows too long.
 
-> **Try it.** Write `pick(u)` so that the bars come out near 500, 300 and 200.
+> **Try it.** Write `pick(u)` so that the bars come near 500, 300 and 200.
 
 ```python start hat.py id=probml1-hat-py
 # Reading Python:
@@ -32,7 +32,7 @@ The bars count a thousand draws: now all are `the`.
 words = ['the', 'cat', 'sat']
 chances = [0.5, 0.3, 0.2]
 
-# A number from 0 up to 1, made from the one it gave last. The third lab says more of it.
+# A number from 0 up to 1, made from the one it gave last. Lesson 3 says more of it.
 # `global last` lets the function change the `last` out here. % is what is left over after dividing.
 last = 1
 
@@ -110,7 +110,7 @@ print('@bars draws-of-the-cat-sat', counts)
 ```
 
 ## Cut the line once
-`pick` takes the chances away from `u` one by one, every time it draws. A model draws thousands of words from one hat of fifty thousand, and does all that again for each.
+`pick` takes the chances away from `u` one by one, every time it draws. Draw thousands of words from one hat of fifty thousand, and `pick` does all that again for each.
 
 Work it out once instead: the **running total** of the chances, which says where each word's piece ends. Then a draw only looks for the first end above `u`.
 
@@ -212,7 +212,7 @@ def pick_by_edges(ends, u):
 ```
 
 ## Halve the search
-The ends only grow. So look at the middle one first. If `u` is below it, the word is in the first half, and else in the second. Each look halves what is left, as in the game of guessing a number.
+The ends only grow. So look at the middle one first. If `u` is below it, the word is that one or one before it, and else one after it. Each look halves what is left, as in the game of guessing a number.
 
 Walking along takes up to 50000 looks in a hat of 50000 words. Halving takes about 16.
 
@@ -250,6 +250,7 @@ def _looks(ends, u):
 
 
 check('a draw in the big hat, in 17 looks or fewer', lambda: _looks(big, 0.730001), [True, True])
+check('each look adds 1 to looked', lambda: (_looks(big, 0.730001), looked > 0)[1])
 check('one near the start', lambda: _looks(big, 0.00001), [True, True])
 check('one near the end', lambda: _looks(big, 0.99999), [True, True])
 check('the cat sat, either side of 0.5', lambda: [halving([0.5, 0.8, 1], 0.49), halving([0.5, 0.8, 1], 0.5)], [0, 1])
@@ -307,6 +308,73 @@ def halving(ends, u):
     while low < high:
         middle = (low + high) // 2
         looked += 1
+        if u < ends[middle]:
+            high = middle
+        else:
+            low = middle + 1
+    return low
+```
+
+```python answer the-end-before
+def edges(chances):
+    ends = []
+    total = 0
+    for chance in chances:
+        total += chance
+        ends.append(total)
+    return ends
+
+
+def pick_by_edges(ends, u):
+    for i, end in enumerate(ends):
+        if u < end:
+            return i
+    return len(ends) - 1
+
+
+big = edges([1 / 50000] * 50000)
+looked = 0
+
+
+def halving(ends, u):
+    global looked
+    low = 0
+    high = len(ends)
+    while high - low > 1:
+        middle = (low + high) // 2
+        looked += 1
+        if u < ends[middle - 1]:
+            high = middle
+        else:
+            low = middle
+    return low
+```
+```python fails looks-not-counted
+def edges(chances):
+    ends = []
+    total = 0
+    for chance in chances:
+        total += chance
+        ends.append(total)
+    return ends
+
+
+def pick_by_edges(ends, u):
+    for i, end in enumerate(ends):
+        if u < end:
+            return i
+    return len(ends) - 1
+
+
+big = edges([1 / 50000] * 50000)
+looked = 0
+
+
+def halving(ends, u):
+    low = 0
+    high = len(ends) - 1
+    while low < high:
+        middle = (low + high) // 2
         if u < ends[middle]:
             high = middle
         else:
@@ -561,18 +629,17 @@ def _as_shares():
     return one is not None and one == _rounded(shares(5000))
 
 
-def _agrees():
+def _along_the_line():
+    counts = [0, 0, 0]
     for n in range(1000):
-        u = n / 1000
-        if their_pick(u) != pick(u):
-            return u
-    return True
+        counts[their_pick((n + 0.5) / 1000)] += 1
+    return counts
 
 
 check('shares_with pick gives what shares gives', _as_shares)
 check('shares_with, a pick that always says cat', lambda: _rounded(shares_with(lambda u: 1, 10)), [0, 1, 0])
 check('the word given too often', lambda: TOO_OFTEN, 'sat')
-check('their pick, mended, agrees with pick', _agrees)
+check('their pick, mended, at a thousand numbers evenly along the line', _along_the_line, [500, 300, 200])
 ```
 ```done
 `sat` came half the time: their pick laid the pieces out of order, so each word got the next one's share. Ten draws would never have shown it. Ten thousand did.
@@ -618,6 +685,89 @@ def shares_with(f, n):
     for _ in range(n):
         counts[f(random())] += 1
     return [count / n for count in counts]
+
+
+TOO_OFTEN = 'sat'
+```
+
+```python answer the-other-word
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
+last = 1
+
+
+def random():
+    global last
+    last = (last * 1664525 + 1013904223) % 4294967296
+    return last / 4294967296
+
+
+def pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+def their_pick(u):
+    for i in range(len(chances)):
+        u -= chances[(i + 1) % len(chances)]
+        if u < 0:
+            return (i + 1) % len(chances)
+    return 0
+
+
+def shares_with(f, n):
+    counts = [0, 0, 0]
+    for _ in range(n):
+        counts[f(random())] += 1
+    return [count / n for count in counts]
+
+
+def shares(n):
+    return shares_with(pick, n)
+
+
+TOO_OFTEN = 'sat'
+```
+```python fails not-mended
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
+last = 1
+
+
+def random():
+    global last
+    last = (last * 1664525 + 1013904223) % 4294967296
+    return last / 4294967296
+
+
+def pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+def their_pick(u):
+    for i in range(len(chances)):
+        u -= chances[(i + 1) % len(chances)]
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+def shares_with(f, n):
+    counts = [0, 0, 0]
+    for _ in range(n):
+        counts[f(random())] += 1
+    return [count / n for count in counts]
+
+
+def shares(n):
+    return shares_with(pick, n)
 
 
 TOO_OFTEN = 'sat'
@@ -751,7 +901,7 @@ print('seed 5:', sentence(5, 8))
 
 With a small `m`, such as 16, that is quick to see. Some `a` and `c` give all 16 numbers before any comes again. Others fall into a short loop.
 
-> **Then.** Write `period(a, c, m, start)`: how many different numbers come before one comes again. Put in `FIT` the `a` and `c` that are fit to draw with.
+> **Then.** Write `period(a, c, m, start)`: how many different numbers come, `start` among them, before one comes again. Put in `FIT` the `a` and `c` that are fit to draw with.
 
 ```python start period.py
 # How many different numbers next = (a * last + c) % m gives from start, before one comes again.

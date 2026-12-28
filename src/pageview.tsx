@@ -11,9 +11,10 @@ import { Cells } from './cells.ts';
 import type { Piece, Ran, Standing } from './notebook.ts';
 import { standingAt } from './notebook.ts';
 import type { Beside } from './page.ts';
-import { besideOf, laidOf, NAMES, notStepped, RUN_BUTTON, shownOf, STALE_PICTURE } from './page.ts';
+import { besideOf, laidOf, NAMES, notStepped, RUN_BUTTON, shownOf, STALE_PICTURE, STOP_BUTTON } from './page.ts';
 import { explained } from './riscv.ts';
 import type { OnPage } from './seen.ts';
+import { ANSWER_AGAIN } from './steps.ts';
 import type { Code } from './tree.ts';
 
 /** What the notebook says of the piece in focus. */
@@ -250,17 +251,66 @@ export interface Onward {
 
 /** Check my answer, under the piece it judges, and what it says back under it; right, the one step on, which takes the keyboard. Of a
  *  lesson's step it is that step's file that is judged (`file`): what it said of it stays under it while another step is worked on. */
-/** Run, under a cell that runs: the kit's plain button, before Check my answer where the cell is judged, alone where it is not. */
-export function Run({ onRun }: { onRun: () => void }) {
+/** Run, under a cell that runs: the kit's plain button, before Check my answer where the cell is judged, alone where it is not. While its
+ *  program can be stopped it is Stop, the same button, so that whoever pressed it by the keyboard is on it still. */
+export function Run({ onRun, onStop }: { onRun: () => void; onStop?: () => void }) {
+  const [does, key] = onStop ? ['Stop this program', 'Alt+X'] : ['Run this cell', 'Ctrl+Enter'];
   return (
-    <button type="button" class="mg-control mg-button mf-run" aria-keyshortcuts="Control+Enter" {...tooltip('Run this cell', 'Ctrl+Enter')} onClick={onRun}>
-      {RUN_BUTTON}
+    <button type="button" class="mg-control mg-button mf-run" aria-keyshortcuts={key.replace('Ctrl', 'Control')} {...tooltip(does, key)} onClick={onStop ?? onRun}>
+      {onStop ? STOP_BUTTON : RUN_BUTTON}
     </button>
   );
 }
 
+/** Over a step that was right until its code changed as it shipped: why it is to be answered again, until it is right again. Nothing over any
+ *  other file. */
+export function Again({ bench, file }: { bench: Bench; file: string }) {
+  if (!bench.tree.toAnswerAgain.has(file)) return null;
+  return (
+    <p class="mf-again">
+      <span aria-hidden="true">◐</span> {ANSWER_AGAIN}
+    </p>
+  );
+}
+
+/** The hints of a step, under its check: the quiet button that opens the next one, which says how many are left and is gone with none, and
+ *  under it those that are open, in their order, drawn as the lesson's words are. Nothing where it has none. `onHint` is done before the
+ *  command, as a cell is gone into. */
+export function Hints({ app, bench, file, onHint }: { app: MoonGlass; bench: Bench; file: string; onHint?: () => void }) {
+  const { open, of } = bench.hintsOf(file);
+  const left = of - open.length;
+  const button = useRef<HTMLButtonElement>(null);
+  const all = useRef<HTMLDivElement>(null);
+  // Whoever opened the last one by the button is on it as it goes: the keyboard goes on from the hints, and not from the top of the page.
+  const isOn = button.current !== null && button.current === document.activeElement;
+  useEffect(() => {
+    if (isOn && !left) all.current?.focus();
+  }, [left]);
+  if (!of) return null;
+  return (
+    <div class="mf-hints" data-file={file}>
+      {left > 0 && (
+        <button ref={button} type="button" class="mg-control mg-button ghost mf-hint" aria-keyshortcuts="Alt+H" {...tooltip('Show the next hint', 'Alt+H')} onClick={() => (onHint?.(), app.run('lab.hint'))}>
+          Show a hint ({left} left)
+        </button>
+      )}
+      <div ref={all} tabIndex={-1} role="group" aria-label="Hints" aria-live="polite">
+        {open.length > 0 && (
+          <ol>
+            {open.map((one, at) => (
+              <li key={at}>
+                <Prose source={one} look="article" />
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** `right` stands under a right answer, before the way on. */
-export function Check({ app, bench, onward, file, onCheck, onRun, right }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null; file?: string; onCheck?: () => void; onRun?: () => void; right?: ComponentChildren }) {
+export function Check({ app, bench, onward, file, onCheck, onRun, onStop, right }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null; file?: string; onCheck?: () => void; onRun?: () => void; onStop?: () => void; right?: ComponentChildren }) {
   useHeard(bench.listen);
   const answer = file === undefined ? bench.answer : (bench.answers.get(file) ?? null);
   const next = answer?.right ? (onward?.() ?? null) : null;
@@ -271,7 +321,7 @@ export function Check({ app, bench, onward, file, onCheck, onRun, right }: { app
   return (
     <div class="pg-check">
       <div class="pg-check-row">
-        {onRun && <Run onRun={onRun} />}
+        {onRun && <Run onRun={onRun} onStop={onStop} />}
         <button type="button" class="mg-control mg-button mf-check" aria-keyshortcuts="Control+Shift+Enter" {...tooltip("Check my answer", "Ctrl+Shift+Enter")} onClick={() => (onCheck?.(), app.run('lab.check'))}>
           Check my answer
         </button>
@@ -289,6 +339,7 @@ export function Check({ app, bench, onward, file, onCheck, onRun, right }: { app
           {next.label} {next.sign ?? '→'}
         </button>
       )}
+      {file !== undefined && <Hints app={app} bench={bench} file={file} onHint={onCheck} />}
     </div>
   );
 }

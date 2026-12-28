@@ -328,9 +328,13 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two.
+        const foot = view.width < 400 ? 17 : 0;
         const n = state.done.length;
         const wide = Math.min(56, (view.width - 24) / n);
         const left = (view.width - wide * n) / 2;
+        // Where the threads stand closer than their words are long, the words take turns in two rows or three.
+        const rows = wide < 38 ? Math.ceil(48 / wide) : 1;
         c.font = '13px sans-serif';
         c.textAlign = 'center';
         c.fillStyle = view.look.ink;
@@ -354,13 +358,14 @@ simContract(
             c.stroke();
           }
           c.fillStyle = view.look.ink;
-          c.fillText(state.held[at] !== null && !done ? `read ${state.held[at]}` : done ? 'done' : 'waits', x, y + 36);
+          c.fillText(state.held[at] !== null && !done ? `read ${state.held[at]}` : done ? 'done' : 'waits', x, y + (rows > 1 ? 28 + 14 * (at % rows) : 36));
         });
         const finished = state.done.filter(Boolean).length;
         c.textAlign = 'left';
         c.fillStyle = view.look.dim;
         c.font = '13px sans-serif';
-        c.fillText(`${finished} of ${n} have added 1, and the box says ${state.box}: ${finished - state.box} lost.`, 12, view.height - 14);
+        const said = `${finished} of ${n} have added 1,\nand the box says ${state.box}: ${finished - state.box} lost.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 14 - foot + 17 * at));
       },
       says: (state) => `The box says ${state.box}, and ${state.done.filter(Boolean).length} threads have added to it.`,
     },

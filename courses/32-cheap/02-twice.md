@@ -115,7 +115,7 @@ Without a cache, the work for each token grows with all that came before it. So 
 | 200 | 29900 |
 | 400 | 99800 |
 
-> **Then.** Write `growth(before, n)`: how many times the work of an answer of `2n` tokens is that of one of `n`, after a prompt of `before`.
+> **Then.** Write `growth(before, n)`: the work of an answer of `2n` tokens divided by the work of one of `n`, after a prompt of `before`.
 
 ```python start growth.py on
 def growth(before, n):
@@ -195,7 +195,7 @@ The program counts both: tokens worked out, and kept results looked at.
 
 **In practice.** A language model server can keep the cache in the graphics card’s memory alongside the weights. When each conversation needs a larger cache, fewer conversations may fit on the card at once.
 
-> **Try it.** Change `write` so that it works out only the tokens that are not in `kept` yet. The answer it writes must stay the same.
+> **Try it.** Change `write` so that it works out only the tokens that have no result in `kept` yet. The answer it writes must stay the same.
 
 ```python start kept.py id=cheap2-kept-py
 worked = 0  # how many times a token was worked out
@@ -491,7 +491,7 @@ for size in [1, 2, 4, 8, 16]:
 ## Do not wait to be full
 A batch need not wait to be full. Let it start as soon as the card is free and its first request has come, taking every request that has come by then, up to its size. While the card works, the next batch gathers.
 
-Servers do much the same: a batch starts when the card comes free, and never waits for a set number.
+Some servers do much the same: a batch starts when the card comes free, full or not.
 
 > **Then.** Write `serve_free(size)`: the average wait, where each batch starts as soon as the card is free and its first request has come, and holds every request that came by then, up to `size`.
 
@@ -515,13 +515,23 @@ def _later():
         came[:] = saved
 
 
+def _apart():
+    saved = came[:]
+    try:
+        came[:] = [47 * i for i in range(len(saved))]
+        return serve_free(16)
+    finally:
+        came[:] = saved
+
+
 check('up to 16', lambda: serve_free(16), 13.75)
 check('up to 1 is as before', lambda: serve_free(1), serve(1)[1])
 check('up to 4', lambda: serve_free(4), 17.5)
 check('starting two ticks later leaves the wait unchanged', _later, 13.75)
+check('where they come 47 ticks apart, each finds the card free and waits for its own pass alone', _apart, 10.0)
 ```
 ```done
-Up to 16 at a time, and the average wait is 13.75 ticks. Even the best fixed size, five at a time, takes 14.25. The batch is as large as the queue happens to be.
+Up to 16 at a time, and the average wait is 13.75 ticks. Even the best fixed size, five at a time, takes 14.25. The batch is as large as the queue happens to be. Held to four it takes 17.5, where full fours took 16: its first batch goes with one request alone, so it needs five passes in place of four.
 ```
 ```python answer
 PASS = 10
@@ -576,9 +586,9 @@ Nothing is written for you here, and it takes all of this part.
 
 Sixteen requests come, one every 2 ticks. Each has a prompt of 50 tokens and gets an answer of 51.
 
-The card works out 10 tokens in a tick. So a pass takes a tenth of a tick for each token one answer needs worked out: each once with the cache, and all so far again for each new token without it. We assume a batch takes no longer than one request.
+The card works out 10 tokens in a tick. So a pass takes a tenth of a tick for each token one answer needs worked out: each once with the cache, but for the last written, and all so far again for each new token without it. We assume a batch takes no longer than one request.
 
-Batches start, and waits are counted, as in the last lesson.
+Each batch waits to be full. Waits are counted as in the last lesson.
 
 Decide first: without the cache, does any batch size keep the average wait within 30 ticks? Then write it and run.
 
@@ -607,7 +617,7 @@ print('without it, within 30 ticks: batches of', best(30, False))
 ```
 ```python tests
 check('with the cache, within 30 ticks', lambda: best(30, True), 16)
-check('with the cache, within 20 ticks', lambda: best(20, True), 8)
+check('with the cache, within 20 ticks, where every batch waits to be full', lambda: best(20, True), 8)
 check('with the cache, within 16 and a half', lambda: best(16.5, True), 4)
 check('with the cache, within 12: none', lambda: best(12, True), 0)
 check('without it, within 30: none', lambda: best(30, False), 0)
@@ -615,7 +625,7 @@ check('without it one answer takes 382 and a half ticks: within 400', lambda: be
 check('without it, within 390: none', lambda: best(390, False), 0)
 check('without it the least wait is 397 and a half: within 397 and a quarter, none', lambda: best(397.25, False), 0)
 check('no batch gives zero rather than False', lambda: best(12, True) is not False)
-check('exactly 16 ticks is in time', lambda: best(16, True), 4)
+check('exactly 16 ticks is in time, and a pass with the cache is 10: the last token written is not worked out', lambda: best(16, True), 4)
 ```
 ```done
 Without the cache one answer holds the card for 382 and a half ticks, and no batch brings the wait anywhere near 30. With it, all sixteen at once wait 25 ticks and use the card least. First the work is not done twice, then requests go together, and how long somebody may wait says how many.

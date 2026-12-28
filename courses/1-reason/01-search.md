@@ -172,9 +172,11 @@ def ends(plan):
             return f'{button} cannot be pressed on floor {floor}'
         floor = result(floor, button)
     return floor
-check('on the ground floor only up', lambda: actions(0), ['up'])
-check('near the top only down', lambda: actions(8), ['down'])
-check('in the middle both', lambda: actions(5), ['up', 'down'])
+check('on the ground floor only up', lambda: sorted(actions(0)), ['up'])
+check('near the top only down', lambda: sorted(actions(8)), ['down'])
+check('in the middle both', lambda: sorted(actions(5)), ['down', 'up'])
+check('up only to a floor there is: from 7 it would be 12', lambda: sorted(actions(7)), ['down'])
+check('down as far as the ground floor, from 3', lambda: sorted(actions(3)), ['down', 'up'])
 check('up and down', lambda: (result(5, 'up'), result(5, 'down')), (10, 2))
 check('the plan reaches floor 1', lambda: ends(PLAN), 1)
 ```
@@ -195,13 +197,32 @@ def result(floor, button):
 
 PLAN = ['up', 'up', 'down', 'down', 'down']
 ```
+```python answer down-first
+FLOORS = 12
+
+
+def actions(floor):
+    can = []
+    if floor >= 3:
+        can.append('down')
+    if floor + 5 < FLOORS:
+        can.append('up')
+    return can
+
+
+def result(floor, button):
+    return floor + 5 if button == 'up' else floor - 3
+
+
+PLAN = ['up', 'down', 'up', 'down', 'down']
+```
 
 ## How large is the problem?
-Before searching it helps to know how many states can be reached at all. Keep a set of the states seen and a list of those still to look past. Take one from the list, and put in every result not seen yet, until the list is empty.
+Before searching it helps to know how many states can be reached at all. Keep a set of the states seen, and a list of those whose actions are still to be tried. Take one from the list, try each action in it, and put every result not seen yet into both, until the list is empty.
 
 Four lamps can be on and off in 16 ways, and all 16 can be reached from all off. Five lamps have 32 ways.
 
-> **Then.** Before you run it, write in `GUESS` how many of the 32 you think can be reached. Then finish `reachable(start)` and run it.
+> **Then.** Before you run it, write in `GUESS` how many of the 32 you think can be reached. Then finish `reachable(start)` and run it. If you guessed wrong, change `GUESS` to what the run shows.
 
 ```python start reach.py
 def result(state, press):
@@ -262,11 +283,12 @@ GUESS = 16
 
 # One frontier, many searches
 ## The frontier
-A search keeps a **frontier**: the states it has reached and not yet looked past. It takes one out, stops if that one is the goal, and else puts in the results of its actions. Which one it takes out is all that tells one search from another.
+A search keeps a **frontier**: the states it has reached, and whose actions it has not tried yet. It takes one out, stops if that one is the goal, and else puts in the results of its actions. Which one it takes out is all that tells one search from another.
 
-Taken out **first in, first out**, the frontier is a queue, and the search is breadth-first. You met it on a maze in Data structures and algorithms. Here no maze is drawn: the states are made by `result` as they are reached.
+Taken out **first in, first out**, the frontier is a queue, and the search is breadth-first. Data structures and algorithms uses it on a maze, and you need not have read that. Here nothing is drawn beforehand: the states are made by `result` as they are reached.
 
 - Run it on the lift. It prints each floor it takes out, and what waits in the frontier after it.
+- In the picture, yellow is the start, orange the goal, and green the way it found. The grey squares there before it plays are walls.
 
 ```sim
 // One frontier on a field with walls: blue squares wait in the frontier, grey ones are taken out. Watch a queue spread in rings, and a stack run off down one corridor first.
@@ -344,7 +366,7 @@ simContract(
         box(state.goal[0], state.goal[1], view.look.tints.orange);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.way.length ? `Found in ${state.way.length - 1} moves, after taking out ${state.taken.length}.` : state.over ? `No way through: all ${state.taken.length} it could reach were taken out.` : `${state.taken.length} taken out, ${state.frontier.length} waiting in the frontier.`;
+        const said = state.way.length ? `Found in ${state.way.length - 1} moves, after taking out ${state.taken.length}.` : state.over ? `No way: all ${state.taken.length} it could reach were taken out.` : `${state.taken.length} taken out, ${state.frontier.length} waiting in the frontier.`;
         c.fillText(said, left, view.height - 12);
       },
       says: (state) => `${state.taken.length} taken out, ${state.frontier.length} waiting.`,
@@ -355,7 +377,7 @@ simContract(
 ```
 
 ```python example watch.py
-from collections import deque
+from collections import deque   # append() puts in at the end, popleft() takes from the front
 
 def actions(floor):
     return [b for b, to in (('up', floor + 5), ('down', floor - 3)) if 0 <= to < 12]
@@ -443,6 +465,7 @@ def search(start, is_goal, actions, result):
     return None, taken
 
 
+# `lambda floor: floor == 1` is a function with no name: given a floor, it says whether that is 1.
 print(search(0, lambda floor: floor == 1, actions, result))
 ```
 ```python tests
@@ -501,7 +524,7 @@ So the same search solves the lamps. Here seven lamps start as `(1, 0, 0, 1, 0, 
 - The lamps' functions need names of their own, as the lift's are still there above.
 - Breadth-first gives the fewest presses. Guessing gives a way, and seldom the shortest.
 
-> **Then.** Write `lamp_actions` and `lamp_result`, and set `FEWEST` to what `search` finds for the seven lamps.
+> **Then.** Write `lamp_actions` and `lamp_result`. The program then sets `FEWEST` to what `search` finds for the seven lamps.
 
 ```python start fewest.py on
 START = (1, 0, 0, 1, 0, 1, 1)
@@ -525,7 +548,8 @@ def lit(plan):
         state = lamp_result(state, press)
     return all(state)
 check('a press flips its neighbours', lambda: lamp_result((0, 0, 0), 1), (1, 1, 1))
-check('one lamp for each place', lambda: lamp_actions((0, 0, 0, 0)), [0, 1, 2, 3])
+check('the first lamp has a neighbour on one side only', lambda: lamp_result((0, 0, 0, 0), 0), (1, 1, 0, 0))
+check('one lamp for each place', lambda: sorted(lamp_actions((0, 0, 0, 0))), [0, 1, 2, 3])
 check('the presses light all seven', lambda: FEWEST is not None and lit(FEWEST), True)
 check('no fewer will do', lambda: len(FEWEST), 4)
 ```
@@ -588,9 +612,51 @@ def lamp_result(state, press):
 
 FEWEST, taken = search(START, all, lamp_actions, lamp_result)
 ```
+```python answer from-the-right
+from collections import deque
+
+
+def path(came, state):
+    done = []
+    while came[state] is not None:
+        state, action = came[state]
+        done.insert(0, action)
+    return done
+
+
+def search(start, is_goal, actions, result):
+    frontier = deque([start])
+    came = {start: None}
+    taken = 0
+    while frontier:
+        state = frontier.popleft()
+        taken += 1
+        if is_goal(state):
+            return path(came, state), taken
+        for action in actions(state):
+            new = result(state, action)
+            if new not in came:
+                came[new] = (state, action)
+                frontier.append(new)
+    return None, taken
+
+
+START = (1, 0, 0, 1, 0, 1, 1)
+
+
+def lamp_actions(state):
+    return range(len(state) - 1, -1, -1)
+
+
+def lamp_result(state, press):
+    return tuple(1 - lamp if abs(at - press) <= 1 else lamp for at, lamp in enumerate(state))
+
+
+FEWEST, taken = search(START, all, lamp_actions, lamp_result)
+```
 
 ## Mark it as it goes in
-Where a state is marked as seen matters. Marked only as it is **taken out**, a state can be put in again and again, once from each neighbour that reaches it first, and the frontier swells with copies.
+Where a state is marked as seen matters. Marked only as it is **taken out**, a state can be put in again and again, once by each neighbour that is taken out before it, and the frontier swells with copies.
 
 Here is an open field of 30 by 30 squares, walked from one corner to the other. This search marks a square when it takes it out, and skips the copies then. It finds the right way, and does twice the work.
 
@@ -632,8 +698,23 @@ moves, put_in = walk()
 print(moves, 'moves, and', put_in, 'squares put in')
 ```
 ```python tests
+class Counted(deque):
+    put = 0
+
+    def append(self, one):
+        Counted.put += 1
+        super().append(one)
+def really():
+    global deque
+    plain, deque, Counted.put = deque, Counted, 0
+    try:
+        walk()
+    finally:
+        deque = plain
+    return Counted.put
 check('still the shortest way', lambda: walk()[0], 58)
 check('fewer than 1,000 put in', lambda: walk()[1] < 1000, True)
+check('the copies stay out of the frontier, and not only out of the count', lambda: really() < 1000)
 ```
 ```done
 900 squares, each put in once. Twice the work is a small loss here; in a problem whose states have many neighbours, the copies are most of the work.
@@ -673,8 +754,6 @@ Take the frontier's **newest** state instead of its oldest, and the search goes 
 Here both run on an open field of 7 by 7, from the top left corner to the bottom right. The two pictures play the squares in the order each search takes them out, and end with the way it found.
 
 - One line tells them apart: `pop()` or `popleft()`.
-
-**In practice.** A chess program can use iterative deepening to play against a clock. If time runs out during a search, it can still play the best move from the last search it finished.
 
 > **Try it.** Before you run it, decide which search finds the shorter way, and which takes out fewer squares. Write `'wide'` or `'deep'` for each in `GUESS`, then run it.
 
@@ -767,7 +846,7 @@ GUESS = {'shorter way': 'wide', 'fewer taken out': 'deep'}
 ## Round and round
 Depth-first is often written as a function that calls itself, and then it needs no frontier: the calls waiting to return are its frontier. All it has to keep is the way it is on.
 
-This one keeps nothing at all. It goes right, then left, then right again, between the same two squares, until Python gives up with a `RecursionError`.
+This one keeps nothing at all. It runs right to the edge, and then goes left and right between the last two squares, until Python gives up with a `RecursionError`.
 
 - A search on a problem with loops must know where it has been. Here, it is enough to know the squares on its own way.
 
@@ -804,6 +883,10 @@ check('it ends in the far corner', lambda: WAY[-1], (SIZE - 1, SIZE - 1))
 check('no square twice', lambda: len(set(WAY)), len(WAY))
 check('each move one step', lambda: all(abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1 for a, b in zip(WAY, WAY[1:])), True)
 check('as far as it wanders', lambda: len(WAY) - 1, 48)
+def shut_in():
+    way = deep((0, 5), (0, 4), [(0, 5)])
+    return way[-1], len(way) - len(set(way))
+check('where its own way shuts it in, it turns back: the last square, and how many twice', shut_in, ((0, 4), 0))
 ```
 ```done
 48 moves: it walks every square of the field, row by row, before it comes to the corner. It never loops now, and it is no shorter for that.
@@ -829,7 +912,9 @@ def deep(square, goal, way):
 ## Deeper by degrees
 Breadth-first finds the shortest way, and holds a whole level of states at once. Depth-first holds one way, and finds whatever it meets. **Iterative deepening** has both. It runs depth-first with a limit of 0 moves, then 1, then 2, and stops at the first limit where a way is found. That way is the shortest, and it never held more than one way.
 
-It does the shallow levels again each round. That costs less than it seems, as each level is larger than all those above it.
+It does the shallow levels again each round. That costs less than it seems, as where each state leads to two new ones or more, each level is larger than all those above it together.
+
+**In practice.** A chess program can use iterative deepening to play against a clock. If time runs out during a search, it can still play the best move from the last search it finished.
 
 ```sim
 // Iterative deepening on a tree: each round searches depth first down to its limit, then begins again one level deeper. Watch the shallow levels be visited again each round, and how little that adds to the last, largest round.
@@ -873,8 +958,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const levels = state.deepest + 1;
-        const tall = (view.height - 48) / (levels - 1);
+        const tall = (view.height - 48 - foot) / (levels - 1);
         const place = (path) => {
           const across = state.b ** path.length;
           let index = 0;
@@ -908,8 +995,8 @@ simContract(
         c.stroke();
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.found ? `Found at depth ${state.deepest}: ${state.visited} visits in all, ${state.seen.length} of them in the last round.` : `Limit ${state.limit}: ${state.seen.length} visited this round, ${state.visited} in all.`;
-        c.fillText(said, 12, view.height - 12);
+        const said = state.found ? `Found at depth ${state.deepest}: ${state.visited} visits in all,\n${state.seen.length} in the last round.` : `Limit ${state.limit}: ${state.seen.length} visited this round, ${state.visited} in all.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `Limit ${state.limit}, ${state.visited} visits in all.`,
     },
@@ -918,7 +1005,7 @@ simContract(
 );
 ```
 
-> **Then.** `limited` is depth-first that stops at `limit`. Write `deepening(start, most)`, which tries every limit from 0 to `most`.
+> **Then.** `limited` is depth-first that stops at `limit`. Its `way` holds the presses so far, and `states` the states on that way, from the start on. Write `deepening(start, most)`, which tries every limit from 0 to `most`.
 
 ```python start deepen.py
 def lamp_result(state, press):
@@ -960,6 +1047,8 @@ SEVEN = (1, 0, 0, 1, 0, 1, 1)
 check('the seven lamps light', lambda: lit(SEVEN, deepening(SEVEN)), True)
 check('with the fewest presses', lambda: len(deepening(SEVEN)), 4)
 check('all lit already', lambda: deepening((1, 1, 1)), [])
+check('a limit of 0 is tried too', lambda: deepening((1, 1, 1), 0), [])
+check('and the last limit, `most` itself, is tried', lambda: deepening(SEVEN, 4) is not None)
 check('five lamps that cannot all be lit', lambda: deepening((0, 0, 0, 0, 1), 6), None)
 ```
 ```done
@@ -1093,7 +1182,13 @@ print('route', greedy('Wood', 'Harbour')[0])
 ```
 ```python tests
 check('it begins at Wood and ends at Harbour', lambda: (ORDER[0], ORDER[-1]), ('Wood', 'Harbour'))
-check('the towns greedy takes out, in order', lambda: ORDER, greedy('Wood', 'Harbour')[1])
+def in_a_row():
+    real, n = greedy('Wood', 'Harbour')[1], 0
+    while n < min(len(ORDER), len(real)) and ORDER[n] == real[n]:
+        n += 1
+    return n
+check('how many towns are right, from the first until one is not', in_a_row, len(greedy('Wood', 'Harbour')[1]))
+check('and no town after them', lambda: len(ORDER) == in_a_row())
 ```
 ```done
 Wood, Lake, Ridge, Cape, Peak, Harbour. Cape looked nearest of all, and led nowhere: greedy went back to the next best, Peak.
@@ -1142,7 +1237,7 @@ ORDER = ['Wood', 'Lake', 'Ridge', 'Cape', 'Peak', 'Harbour']
 ```
 
 ## Near-looking is not near
-Greedy found a route quickly, and looked at only six towns. But it never asked how long the roads behind it were. Lake was a little nearer Harbour than Mill was, and the road on from Lake was long.
+Greedy found a route quickly, and looked at only six towns. But it never asked how long the roads behind it were. Lake was a little nearer Harbour than Mill was, so the roads from Mill were never looked at. And the way it found ends on the long road from Peak.
 
 **In practice.** A planning program called Fast Downward offers greedy best-first search. Instead of towns and roads, it can search through the possible steps of a job, looking for a plan that reaches the goal.
 
@@ -1220,9 +1315,9 @@ SHORTER = ['Wood', 'Mill', 'Ford', 'Bay', 'Harbour']
 
 # The road behind and the road ahead
 ## Both halves
-Greedy looks only ahead. Dijkstra's search, which you met as the way through a graph whose links have lengths, looks only behind: it takes out the town with the shortest road behind it, called **g**.
+Greedy looks only ahead. Dijkstra's search looks only behind: it takes out the town with the shortest road from the start to it, of length **g**. It is `best`, below.
 
-The search called A* adds the two. It takes out the town with the least **g + h**, the road behind it and the guess **h** of the road ahead. If the guess **never says more than the truth**, the first time A* takes out the goal, its route there is the shortest.
+The search called A* adds the two. It takes out the town with the least **g + h**, the road behind it and the guess **h** of the road ahead. If the guess **never says more than the truth**, and never drops by more than the road just walked, the first time A* takes out the goal, its route there is the shortest. The straight line keeps both.
 
 ```sim
 // A* on a field with a wall in the way: the weight multiplies its guess of the steps left. At 0 it is Dijkstra's search and spreads every way; at 1 it heads for the goal and still finds the shortest way; above 1 it takes out fewer squares, and the way it finds may be longer.
@@ -1277,8 +1372,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const wide = state.rows[0].length, high = state.rows.length;
-        const size = Math.min((view.width - 24) / wide, (view.height - 40) / high);
+        const size = Math.min((view.width - 24) / wide, (view.height - 40 - foot) / high);
         const left = (view.width - size * wide) / 2;
         const taken = new Set(state.taken);
         const waiting = new Set(state.frontier.map(([, , [x, y]]) => `${x},${y}`));
@@ -1292,8 +1389,8 @@ simContract(
           }
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.way.length ? `Weight ${state.weight}: a way of ${state.way.length - 1} steps, after taking out ${state.taken.length} squares.` : `Weight ${state.weight}: ${state.taken.length} squares taken out so far.`;
-        c.fillText(said, left, view.height - 12);
+        const said = state.way.length ? `Weight ${state.weight}: a way of ${state.way.length - 1} steps,\n${state.taken.length} squares taken out.` : `Weight ${state.weight}: ${state.taken.length} squares taken out so far.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, left, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `${state.taken.length} squares taken out.`,
     },
@@ -1356,6 +1453,7 @@ print('took out', len(taken), taken)
 check('the shortest route', lambda: best('Mill', 'Harbour')[:2], (['Mill', 'Ford', 'Bay', 'Harbour'], 14))
 check('from Wood too', lambda: best('Wood', 'Harbour')[1], 19)
 check('fewer towns taken out than by the road behind alone', lambda: len(best('Mill', 'Harbour')[2]) < 10, True)
+check('and none of those that lie the wrong way', lambda: sorted({'Westgate', 'Wood', 'Lake'} & set(best('Mill', 'Harbour')[2])), [])
 ```
 ```done
 Seven towns instead of ten. Westgate, Wood and Lake lie the wrong way, and A* never had to look at them.
@@ -1474,11 +1572,11 @@ def hasty(start, goal):
 ```
 
 ## A better guess, against a count
-Of two guesses that never say too much, the **larger** is better: it tells A* more, and A* takes out fewer states. A guess of 0 is safe and tells nothing, and then A* is Dijkstra's search.
+Of two guesses that never say too much, the **larger** is better: it tells A* more, and A* mostly takes out fewer states. A guess of 0 is safe and tells nothing, and then A* is Dijkstra's search.
 
 On a grid where you move only along rows and columns, the straight line is safe, and too modest. No way from one square to another is shorter than the steps across plus the steps down.
 
-- A guess that says too much takes out fewer still, and may miss the shortest way. The check tries yours on every square.
+- A guess that says too much often takes out fewer still, and may miss the shortest way. The check tries yours on every square.
 
 > **Then.** Write a better `ahead(square)`, so that A* takes out fewer than 50 squares here and still finds the way of 15 steps.
 
@@ -1601,7 +1699,7 @@ The map is rows of letters. A road `.` costs 1 to step onto, grass `,` costs 2, 
 
 **In practice.** Robots that drive over open ground plan on a map like this one: a grid in which each square holds what crossing it costs, from its slope, rocks or mud. It is called a cost map.
 
-> **Try it.** Write `parse(rows)`, and `moves(square)`: each square next to it that can be walked, with what stepping onto it costs.
+> **Try it.** Write `parse(rows)`, and `moves(square)`: a list of pairs `(next, cost)`, one for each square beside it that can be walked, with what stepping onto that one costs.
 
 ```python start ground.py
 MAP = ['S...,,,,~~~.....',
@@ -1636,7 +1734,8 @@ check('the letters', lambda: PLACES, {'S': (0, 0), 'W': (4, 4), 'H': (15, 6)})
 check('marsh and grass', lambda: (COSTS[(8, 0)], COSTS[(4, 0)]), (5, 2))
 check('water is not walked', lambda: (1, 1) in COSTS, False)
 check('from the start', lambda: sorted(moves((0, 0))), [((0, 1), 1), ((1, 0), 1)])
-check('the well has one way in', lambda: moves((4, 4)), [((4, 5), 1)])
+check('the well has one way in', lambda: sorted(moves((4, 4))), [((4, 5), 1)])
+check('from road onto grass, the cost is that of the grass', lambda: sorted(moves((3, 0))), [((2, 0), 1), ((3, 1), 1), ((4, 0), 2)])
 ```
 ```done
 Two dictionaries, and the whole map is a problem: a square is a state, a step an action, and its cost the price of the action.
@@ -1677,7 +1776,7 @@ def moves(square):
 ## One search for every problem
 Write the search once, for any problem: a start, a goal test, a `moves` that gives each next state with its cost, and a guess. Given a guess of 0 it is Dijkstra's search, and given a good one it is A* again.
 
-It gives back three things: the cost of the cheapest way, the way itself as a list of states, and how many states it took out.
+It gives back three things: the cost of the cheapest way, the way itself as a list of states, and how many states it took out. Where no way leads to the goal, the cost is `None`.
 
 - Keep the cheapest cost found so far for each state, and put a state in again when a cheaper way to it turns up.
 - Stop when the goal is **taken out**, not when it is put in.
@@ -1703,9 +1802,16 @@ check('the cheapest way home', lambda: found[0], 21)
 check('the way runs from the start to home', lambda: (found[1][0], found[1][-1]), (PLACES['S'], HOME))
 check('and costs what it says', lambda: sum(COSTS[one] for one in found[1][1:]), 21)
 check('a way with no steps', lambda: cheapest(HOME, lambda one: one == HOME, moves, lambda one: 0)[:2], (0, [HOME]))
-check('a goal that cannot be reached', lambda: cheapest(HOME, lambda one: one == (1, 1), moves, lambda one: 0)[0], None)
+def nowhere():
+    got = cheapest(HOME, lambda one: one == (1, 1), moves, lambda one: 0)
+    return got if got is None else got[0]
+check('a goal that cannot be reached', nowhere, None)
 TINY = {'a': [('g', 10), ('b', 1)], 'b': [('g', 1)], 'g': []}
 check('the long road is put in first', lambda: cheapest('a', lambda one: one == 'g', TINY.get, lambda one: 0)[:2], (2, ['a', 'b', 'g']))
+def guided():
+    return cheapest(PLACES['S'], lambda one: one == HOME, moves, lambda one: abs(one[0] - HOME[0]) + abs(one[1] - HOME[1]))
+check('the same cost with a guess that is not 0', lambda: guided()[0], 21)
+check('states are counted, and such a guess takes out fewer', lambda: 0 < guided()[2] < found[2])
 ```
 ```done
 21, by the road along the top and down through the middle. Dijkstra's search took out 84 of the 102 squares to be sure of it.
@@ -1768,6 +1874,44 @@ def cheapest(start, is_goal, moves, guess):
 
 HOME = PLACES['H']
 ```
+```python answer nothing-where-no-way-leads
+MAP = ['S...,,,,~~~.....',
+       '.##.,,,,~~~.###.',
+       '.##....,~~~...#.',
+       '...###.,,,,,..#.',
+       ',,,#W#.....~~~..',
+       ',,,#.#.###.~~~#.',
+       '~~,,.,,,.#.....H',
+       '~~~,,,,,.#####..']
+COST = {'.': 1, ',': 2, '~': 5, 'S': 1, 'H': 1, 'W': 1}
+COSTS = {(x, y): COST[c] for y, row in enumerate(MAP) for x, c in enumerate(row) if c in COST}
+PLACES = {c: (x, y) for y, row in enumerate(MAP) for x, c in enumerate(row) if c in 'SHW'}
+
+
+def moves(square):
+    x, y = square
+    near = ((x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1))
+    return [(one, COSTS[one]) for one in near if one in COSTS]
+
+
+import heapq
+
+
+def cheapest(start, is_goal, moves, guess):
+    frontier = [(guess(start), 0, start, [start])]
+    done = set()
+    while frontier:
+        _, g, state, way = heapq.heappop(frontier)
+        if is_goal(state):
+            return g, way, len(done)
+        if state not in done:
+            done.add(state)
+            for new, cost in moves(state):
+                heapq.heappush(frontier, (g + cost + guess(new), g + cost, new, way + [new]))
+
+
+HOME = PLACES['H']
+```
 
 ## A guess for rough ground
 A guess must never say more than the truth. On this map, the fewest steps home are the steps across plus the steps down, and each step costs **at least 1**.
@@ -1794,7 +1938,7 @@ check('the same cheapest way', lambda: cheapest(PLACES['S'], lambda one: one == 
 check('fewer than 40 taken out', lambda: cheapest(PLACES['S'], lambda one: one == HOME, moves, home_guess)[2] < 40, True)
 ```
 ```done
-28 squares instead of 84, and the same 21. A guess of twice the steps takes out 47 here and still finds 21, but only by luck: on another map it would not.
+28 squares instead of 84, and the same 21. A guess of twice the steps takes out 47 here and still finds 21, but only by luck: on another map it might not.
 ```
 ```python answer
 MAP = ['S...,,,,~~~.....',
@@ -1866,7 +2010,7 @@ So a state is `(square, been)`, where `been` says whether the well is behind the
 
 - A walker who has not been yet must still reach the well, and then go home. Both stretches cost at least their steps.
 
-> **Then.** Write `errand_moves(state)` and `errand_guess(state)`, and find the cheapest errand.
+> **Then.** Write `errand_moves(state)` and `errand_guess(state)`, so that the cheapest errand is found with fewer than 120 states taken out.
 
 ```python start errand.py on
 WELL = PLACES['W']
@@ -1987,7 +2131,7 @@ def errand_guess(state):
 
 ## What this part gave you
 - A problem is four parts: states, actions, a result and a goal test. A good state holds what the future depends on.
-- One frontier, taken out in different orders: a queue goes wide, a pile goes deep, a heap goes where the guess points.
+- One frontier, taken out in different orders: a queue goes wide, a stack goes deep, a heap goes where the guess points.
 - Breadth-first gives the fewest moves; iterative deepening gives the same and holds only one way.
 - Greedy follows the guess alone, and is quick and often wrong.
 - A* adds the road behind to the guess ahead. With a guess that never says too much, it finds the cheapest way, and a larger such guess finds it sooner.

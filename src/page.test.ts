@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { hasRunBar, piecesOf, ranAll } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
+import { NARROW } from './narrowed.ts';
 import { doneIn } from './progress.ts';
 import type { Cell } from './page.ts';
 import { atLevel, bareBelow, cellName, cellStands, sectionFor, shownName, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, heldIn, holderOf, isPageTab, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, notStepped, RUN_BUTTON, STALE_PICTURE, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
@@ -115,6 +117,22 @@ test('the sections stand in the place of the open lesson’s line, the file’s 
   assert.deepEqual(withSections(nodes, 'gone', sectionsOf(piecesOf(LESSON, files))), nodes);
 });
 
+test('the open lesson keeps its own line, its sections under it, where a program that is no cell of it stands beside it', () => {
+  const nodes = [{ id: 'p', name: 'Mine', kind: 'part', children: [{ id: 'l', name: 'Lesson', kind: 'lesson' }, { id: 'L/f1', name: 'loop.s', kind: 'assembly' }, { id: 'o', name: 'mine.py', kind: 'program', loose: true, children: [{ id: 'o:output', name: 'Output', kind: 'text' }] }] }];
+  const put = withSections(nodes, 'l', sectionsOf(piecesOf(LESSON, files)), (file) => `L/${file}`);
+  assert.deepEqual(put[0]!.children!.map((one) => [one.id, one.children?.map((each) => each.id)]), [['l', [sectionLine(0), sectionLine(1)]], ['o', ['o:output']]]);
+  // A program has no mark and nothing under it, and the part is done once its lesson is.
+  const [part] = indexed(put, { done: new Set(['l']), now: 'l', reading: 0 });
+  assert.deepEqual([part!.state, part!.children!.map((one) => [one.name, one.state, one.children?.length])], ['done', [['Lesson', 'done', 2], ['mine.py', undefined, undefined]]]);
+  const [none] = indexed([{ id: 'q', name: 'Tries', kind: 'folder', children: [nodes[0]!.children[2]!] }], { done: new Set(), now: null, reading: null });
+  assert.deepEqual([none!.mark, none!.children!.map((one) => one.name)], [undefined, ['mine.py']]);
+});
+
+test('a lesson whose one cell is a file is planned with it, since that file is listed nowhere else', () => {
+  assert.deepEqual(sectionsOf(piecesOf('', files)).map((one) => one.name), ['loop.s']);
+  assert.deepEqual(sectionsOf(piecesOf('```asm\nli t0, 9\n```\n', [])), []);
+});
+
 test('a section’s line is known by its number, and no other line is a section', () => {
   assert.equal(sectionOf(sectionLine(3)), 3);
   assert.equal(sectionOf('p1/abc'), null);
@@ -136,6 +154,34 @@ test('the column beside follows the kind of piece: registers and output for asse
   assert.equal(shownOf('assembly', 'output'), 'output');
   assert.equal(shownOf('shader', 'output'), 'picture', 'a tab the piece has not falls back to its first');
   assert.equal(shownOf(null, 'output'), null);
+});
+
+test('until what the lesson comes to is put under it (under.ts), the index and the two still fit in any window wider than one column, so that no line of the output is cut off', () => {
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+  /** What a rule says last of something, as a browser takes it. */
+  const said = (rule: string, what: RegExp) => [...css.matchAll(new RegExp(`^\\.${rule} \\{([^}]*)\\}`, 'gm'))].flatMap((one) => what.exec(one[1]!)?.[1] ?? []).at(-1) ?? '';
+  const index = Number(said('pg-left', /flex: 0 0 (\d+)px/));
+  const beside = Number(said('pg-main', /min-width: min\((\d+)px, 100%\)/));
+  const least = said('pg-side', /min-width: ([^;]+);/);
+  const [most, rest] = [Number(/(\d+)px/.exec(least)![1]), Number(/100% - (\d+)px/.exec(least)?.[1])];
+  assert.ok(beside > 0 && most > 0);
+  for (const wide of [NARROW + 1, 779, 781, 820, 879, 880, 1059, 1060, 1200]) {
+    // The lesson takes no more than its room, and the output what it leaves: nothing only where it leaves nothing, until it goes under it.
+    const room = wide - index;
+    const lesson = Math.min(beside, room);
+    const side = Math.max(0, Math.min(most, Number.isNaN(rest) ? most : room - rest));
+    assert.ok(side > 0 === room > beside && index + lesson + side <= wide, `in ${wide}: ${index}, ${lesson} and ${side}`);
+  }
+  assert.match(css, /\.mf-printed \{[^}]*white-space: pre-wrap;[^}]*overflow-wrap: anywhere;/, 'and a long line is wrapped there, as where there is more room');
+});
+
+// Where the words are drawn is seen in a page alone: here it is only that they leave the heading the room the tree leaves it.
+test('the words said where a search finds nothing leave the heading of the index the same room as the tree does', () => {
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+  const [, parts = '', room] = /^\[data-page\] \.pg-left > \.mf-projects :is\(([^)]*)\) \{\s*margin-top: (\d+)px;/m.exec(css) ?? [];
+  assert.deepEqual(parts.split(', '), ['.mg-outline-tree', '.mg-outline-none']);
+  const tall = Number(/^\.mf-level \{[^}]*\n  height: (\d+)px;/m.exec(css)?.[1]);
+  assert.ok(Number(room) >= tall, `${room} px for a heading of ${tall}`);
 });
 
 test('a panel opened by its key on the page is a tab of the column where it is one', () => {
@@ -277,6 +323,8 @@ test('a cell is green only once it is completed: a step once its answer is right
     ['closing words, the lesson done', [W, J(true), W], true, null, ['done', 'done', 'done']],
     ['code no check judges is done with the lesson', [W, C], true, null, ['done', 'done']],
     ['an example is never green and has no mark', [E], true, 0, [null]],
+    ['a step right until its code changed says so, also while it is read, and its words are not done', [W, { kind: 'judged', right: false, again: true }], false, 1, ['later', 'again']],
+    ['the same in a lesson that is done', [W, { kind: 'judged', right: false, again: true }, W], true, null, ['later', 'again', 'done']],
   ];
   for (const [said, cells, done, reading, stands] of cases) assert.deepEqual(cellStands(cells, done, reading), stands, said);
 });

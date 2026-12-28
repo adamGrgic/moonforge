@@ -99,11 +99,11 @@ You cannot look inside a model. You can ask it where an answer is from. A **sour
 
 A model makes up a source as easily as an answer. Three of the five below are made up. One names a note that does not exist. One names a real note that does not hold those words. One gives no quote at all.
 
-So a source is worth something only when it is looked up. A program can do that, each time.
+So a source is worth something only when it is looked up. A program can, each time.
 
 **In practice.** In the court case *Mata v. Avianca*, lawyers filed references to cases a chat model had invented. The court asked for copies of the decisions.
 
-> **Try it.** Write `found`: `True` only where the quote is more than spaces, the note exists, and the note holds the quote.
+> **Try it.** Write `found`: `True` only where the quote is more than spaces, the note exists, and the note holds the quote as it stands, spaces at its ends too.
 
 ```python start from.py id=inject1-from-py
 # The notes of a shop. They are all that the stand-in may answer from.
@@ -359,9 +359,9 @@ print('@bars sent-and-held-back', [sent, held])
 ```
 
 ## Right number, wrong place
-`strange` passes a sentence whose numbers all belong to the parcel, even where they stand in the wrong places: 4 pens in 3 days, of a parcel of 3 pens in 4 days. Each number has a word after it that says what it counts.
+`strange` passes a sentence whose numbers all belong to the parcel, even where they stand in the wrong places: 4 pens in 3 days, of a parcel of 3 pens in 4 days. Each number has a word after it that says what it counts. The pattern in the program's notes knows only `pens`, `cents` and `days`: `1 pen` and `1 day` it does not see.
 
-> **Then.** Write `misplaced(text, one)`: of `pens`, `cents` and `days`, each word whose number in the text is not the parcel's.
+> **Then.** Write `misplaced(text, one)`: of `pens`, `cents` and `days`, each word whose number in the text is not the parcel's. A word with no number before it is left out.
 
 ```python start placed.py on
 # The words of pens, cents and days whose number before them in the text is not the parcel's.
@@ -380,6 +380,8 @@ check('pens and days swapped', lambda: misplaced('Parcel 11: 4 pens for 90 cents
 check('a wrong price alone', lambda: misplaced('Parcel 11: 3 pens for 150 cents, in 4 days.', PARCELS[0]), ['cents'])
 check('a right sentence has none', lambda: misplaced('Parcel 12: 10 pens for 300 cents, in 2 days.', PARCELS[1]), [])
 check('a word with no number says nothing', lambda: misplaced('Parcel 13 comes soon.', PARCELS[2]), [])
+check('a number goes with the word after it, wherever the two stand in the sentence', lambda: misplaced('In 3 days comes parcel 11, with 3 pens for 90 cents.', PARCELS[0]), ['days'])
+check('12 pens are not 2 pens', lambda: misplaced('Parcel 13: 12 pens for 60 cents, in 7 days.', PARCELS[2]), ['pens'])
 ```
 ```done
 Read with what each number counts, the swapped sentence is caught. The check is still of numbers alone: "in two days", written out, it would not see.
@@ -448,7 +450,7 @@ This lab has no hints. It takes all three ideas of this part.
 
 A firm keeps a handbook of three pages. The stand-in answers questions about it. Each reply has a text for the person, a quote, and the page that the quote is said to be from. Some replies are made up, each in a way you have met.
 
-An answer may go out only where four things hold. The quote is more than spaces. The page exists. The page holds the quote. Every number in the text is also in the quote.
+An answer may go out only where its quote and page **bear it out**, that is, support it. This program looks for four signs of that. The quote is more than spaces. The page exists. The page holds the quote. Every number in the text is also in the quote.
 
 **In practice.** An assistant can look up a passage in a handbook before answering. Finding the quoted words on the right page still leaves a question. Do they support the answer?
 

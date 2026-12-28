@@ -3,7 +3,7 @@
 //
 // In the text a block that runs begins ```asm, ```glsl or ```rf. A block ```file holds a file's name, and stands where that file is
 // seen; a file that is named nowhere stands at the end. After any of them `anew` or `on` says whether that piece goes on from the
-// ones above, where it is not as the rest of the notebook.
+// ones above, where it is not as the rest of the notebook. One of these shown inside a longer block of code is code, and none of this.
 
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
 import type { Machine, Program } from './riscv.ts';
@@ -32,14 +32,71 @@ const FENCE = /^```(asm|glsl|rf|file)(?:[ \t]+(on|anew))?[ \t]*\n((?:(?!```)[^\n
 export const CELL_LINE = '<!-- cell -->';
 const CELL = /^<!-- cell -->[ \t]*$/gm;
 
+/** A block of code in a lesson's words, from its first line to the end of its last: one that is a cell or a file's place, with what it says
+ *  (`runs`), or one that only shows code (null). */
+interface Block {
+  from: number;
+  to: number;
+  runs: RegExpExecArray | null;
+}
+
+const lineEnd = (text: string, at: number): number => (text.indexOf('\n', at) + 1 || text.length + 1) - 1;
+
+/** The signs a line opens or closes a block of code with, and the word after them; null for any other line. */
+function fenceOf(line: string): { sign: string; word: string } | null {
+  const [, sign, word = ''] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line.trimEnd()) ?? [];
+  return sign && !(sign.startsWith('`') && word.includes('`')) ? { sign, word } : null;
+}
+
+/** Where the block that opens at `from` ends; null where it is no block. One still being written has no end yet, and must not take in what
+ *  stands below it: so none ends past a line that begins another of the same sign, with a word after it. */
+function endOf(text: string, from: number): number | null {
+  let at = lineEnd(text, from);
+  const open = fenceOf(text.slice(from, at));
+  if (!open) return null;
+  while (at < text.length) {
+    const begins = at + 1;
+    at = lineEnd(text, begins);
+    const fence = fenceOf(text.slice(begins, at));
+    if (fence?.sign.startsWith(open.sign)) return fence.word ? null : at;
+  }
+  return null;
+}
+
+/** Where the blocks of code of a lesson's words are, in their order. What stands inside one is code: no mark in it ends a cell, and no block
+ *  in it is a cell or a file's place. Whatever asks what a lesson's words hold asks this. */
+function blocksIn(text: string): Block[] {
+  const blocks: Block[] = [];
+  const [opens, runs] = [/^ {0,3}(?:```|~~~)/gm, new RegExp(FENCE.source, 'my')];
+  for (let open = opens.exec(text); open; open = opens.exec(text)) {
+    const from = (runs.lastIndex = open.index);
+    const cell = runs.exec(text);
+    const to = cell ? from + cell[0].length : endOf(text, from);
+    if (to !== null) blocks.push({ from, to, runs: cell });
+    opens.lastIndex = to ?? lineEnd(text, from);
+  }
+  return blocks;
+}
+const within = (blocks: readonly Block[], at: number): boolean => blocks.some(({ from, to }) => from <= at && at < to);
+
+/** A lesson's text as it is read whole, not cell by cell: an empty line for each line that ends a cell, so that the words to either side of
+ *  it stay apart. One inside a block of code is a line of that code and stays, and so does every other comment. */
+export function unmarked(text: string): string {
+  const blocks = blocksIn(text);
+  return text.replace(CELL, (mark, at: number) => (within(blocks, at) ? mark : ''));
+}
+
 /** Whether a lesson is a notebook: something in it runs where it stands. */
-export const isNotebook = (text: string): boolean => new RegExp(FENCE.source, 'm').test(text);
+export const isNotebook = (text: string): boolean => blocksIn(text).some((one) => one.runs);
 /** Whether code is written in a lesson's own words, not only the files it names: a lesson that ships names where the file of each of its
- *  steps stands, and is a lesson still. */
-export const writesCode = (text: string): boolean => /^```(asm|glsl|rf)(?:[ \t]+(on|anew))?[ \t]*\n/m.test(text);
+ *  steps stands, and is a lesson still. Code whose end is not written yet counts too. */
+export function writesCode(text: string): boolean {
+  const shown = blocksIn(text).filter((one) => !one.runs);
+  return [...text.matchAll(/^```(asm|glsl|rf)(?:[ \t]+(on|anew))?[ \t]*\n/gm)].some((one) => !within(shown, one.index));
+}
 
 /** The names of the files a lesson's words give a place to, in their order. */
-export const filesNamed = (text: string): string[] => [...text.matchAll(FENCE)].flatMap(([, lang, , body]) => (lang === 'file' ? [body!.trim()] : []));
+export const filesNamed = (text: string): string[] => blocksIn(text).flatMap(({ runs }) => (runs?.[1] === 'file' ? [runs[3]!.trim()] : []));
 
 export interface File {
   id: string;
@@ -51,9 +108,10 @@ export interface File {
 export function piecesOf(text: string, files: readonly File[]): Piece[] {
   const pieces: Piece[] = [];
   const seen = new Set<string>();
+  const blocks = blocksIn(text);
   // Words between two pieces of code are a text cell, or several where a line `<!-- cell -->` stands between them.
   const words = (from: number, to: number) => {
-    const ends = [...text.slice(from, to).matchAll(CELL)].map((one) => [from + one.index, from + one.index + one[0].length] as const);
+    const ends = [...text.slice(from, to).matchAll(CELL)].map((one) => [from + one.index, from + one.index + one[0].length] as const).filter(([at]) => !within(blocks, at));
     let at = from;
     for (const [begins, after] of [...ends, [to, to] as const]) {
       const said = text.slice(at, begins);
@@ -62,9 +120,9 @@ export function piecesOf(text: string, files: readonly File[]): Piece[] {
     }
   };
   let after = 0;
-  for (const match of text.matchAll(FENCE)) {
-    const [whole, lang, way = null, body] = match as unknown as [string, string, Way | undefined, string];
-    const from = match.index;
+  for (const { from, runs } of blocks) {
+    if (!runs) continue;
+    const [whole, lang, way = null, body] = runs as unknown as [string, string, Way | undefined, string];
     const begins = from + whole.indexOf('\n') + 1;
     words(after, from);
     after = from + whole.length;

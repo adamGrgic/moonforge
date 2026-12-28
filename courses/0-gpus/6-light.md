@@ -42,9 +42,11 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const scale = Math.min(view.width / 4.4, (view.height - 40) / 2.4);
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const scale = Math.min(view.width / 4.4, (view.height - 40 - foot) / 2.4);
         const ox = view.width / 2;
-        const oy = view.height - 44;
+        const oy = view.height - 44 - foot;
         const X = (x) => ox + x * scale;
         const Y = (y) => oy - y * scale;
         c.strokeStyle = view.look.line;
@@ -73,8 +75,8 @@ simContract(
         c.fill();
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.end === 'shadow' ? (state.gone < 0.01 ? 'It stopped where it began: the floor itself is in the way.' : `It met the ball after ${state.steps.length} steps: in shadow.`) : state.end === 'lit' ? `It got away after ${state.steps.length} steps: lit.` : `Step ${state.steps.length}: ${state.gone.toFixed(2)} along.`;
-        c.fillText(said, 12, view.height - 14);
+        const said = state.end === 'shadow' ? (state.gone < 0.01 ? 'It stopped where it began:\nthe floor itself is in the way.' : `It met the ball after ${state.steps.length} steps: in shadow.`) : state.end === 'lit' ? `It got away after ${state.steps.length} steps: lit.` : `Step ${state.steps.length}: ${state.gone.toFixed(2)} along.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 14 - foot + 17 * at));
       },
       says: (state) => (state.end ? `The shadow ray ends: ${state.end}, after ${state.steps.length} steps.` : `${state.steps.length} steps along the shadow ray.`),
     },
@@ -948,8 +950,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const dot = (view.width - 24) / 40;
-        const deep = view.height - 90;
+        const deep = view.height - 90 - foot;
         const Y = (depth) => 16 + (1 - depth) * deep;
         c.font = '12px sans-serif';
         c.fillStyle = view.look.dim;
@@ -966,12 +970,13 @@ simContract(
         c.lineWidth = 1;
         state.shown.forEach((hue, x) => {
           c.fillStyle = hue < 0 ? view.look.faint : view.look.inks[hue % view.look.inks.length];
-          c.fillRect(12 + x * dot + 1, view.height - 64, dot - 2, 20);
+          c.fillRect(12 + x * dot + 1, view.height - 64 - foot, dot - 2, 20);
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const left = state.shapes.length - state.at;
-        c.fillText(left ? `${state.at} shapes drawn, ${left} to come; the row below is what the eye sees.` : 'All drawn: the row is what the eye sees.', 12, view.height - 16);
+        const said = left ? `${state.at} shapes drawn, ${left} to come;\nthe row is what the eye sees.` : 'All drawn: the row is what the eye sees.';
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 16 - foot + 17 * at));
       },
       says: (state) => `${state.at} of ${state.shapes.length} shapes drawn.`,
     },
@@ -1350,9 +1355,11 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone each of the two lines under the picture goes in two, and the picture leaves room for all four.
+        const foot = view.width < 400 ? 17 : 0;
         const wide = (view.width - 24) / 12;
         const top = 24;
-        const tall = view.height - 90;
+        const tall = view.height - 90 - 2 * foot;
         state.sums.forEach((sum, at) => {
           // Shown as a grey, the true one in the middle: a mean of 2 is white, and 0 black.
           const mean = state.paths ? sum / state.paths : 0;
@@ -1367,9 +1374,11 @@ simContract(
         const means = state.sums.map((sum) => (state.paths ? sum / state.paths : 0));
         const mean = means.reduce((a, b) => a + b, 0) / means.length;
         const grain = Math.sqrt(means.reduce((a, b) => a + (b - mean) ** 2, 0) / means.length);
-        c.fillText(`${state.paths} paths for each dot; the dots differ by about ${grain.toFixed(2)}, where the true grey is 1.`, 12, view.height - 40);
+        const said = `${state.paths} paths for each dot;\nthe dots differ by about ${grain.toFixed(2)}.`;
+        const rule = 'Four times the paths, half the grain.\nThe true grey is 1.';
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 40 - 2 * foot + 17 * at));
         c.fillStyle = view.look.dim;
-        c.fillText('Four times the paths, half the grain.', 12, view.height - 18);
+        (foot ? rule.split('\n') : [rule.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 18 - foot + 17 * at));
       },
       says: (state) => `${state.paths} paths for each dot.`,
     },

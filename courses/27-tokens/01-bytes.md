@@ -6,13 +6,13 @@ joins: lm | Language models
 ## UTF-8
 A language model is a program that writes text. It never sees a letter: text reaches it as numbers. This course builds what makes those numbers, a **tokenizer**. What it hands a model is part of why models stumble on spelling and sums.
 
-It begins with **bytes**. A byte is a whole number from 0 to 255, and a computer keeps every text as a row of them. The usual rule for which bytes stand for which letter is called **UTF-8**.
+It begins with **bytes**: whole numbers from 0 to 255. A computer keeps every text as a row of them. The usual rule for which bytes stand for which letter is **UTF-8**.
 
-A plain letter takes one byte: `a` is 97, and a space is 32. There are far more letters than 256, so the others take two bytes or more.
+A plain letter takes one byte: `a` is 97, a space 32. There are far more letters than 256, so the others take two or more. Some signs are several put together, such as the flag of France.
 
 ![Four letters as UTF-8: a is one byte, é two, € three and the smiling face four; the first byte of each says how many, and each byte after it is from 128 to 191](figures/utf8.svg)
 
-The text below is 17 letters, spaces and signs. How many bytes will it be? Decide, then run.
+The text below is 17 letters, spaces and signs. How many bytes? Decide, then run.
 
 **In practice.** UTF-8 is the most widely used text encoding on the web. Many tokenizers start from its bytes, so that any text at all, in any script, can be turned into numbers.
 
@@ -142,7 +142,7 @@ def length_from(first):
 ```
 
 ## Cut in the middle
-A program that sends text in blocks of so many bytes may cut a letter in two. Cut `café` after 4 bytes, and the `é` is half there. Decoded, the half shows a sign that says "no letter here".
+A program that sends text in blocks of so many bytes may cut a letter in two. Cut `café` after 4 bytes, and the `é` is half there. Made text again, or **decoded**, the half shows a sign that says "no letter here".
 
 So cut where a letter begins: take the longest beginning of at most so many bytes that ends with a whole letter. The rest goes in the next block.
 
@@ -208,7 +208,7 @@ def cut_at(row, most):
 
 # Count the pairs
 ## Pairs of neighbours
-A text is a long row of bytes, and a longer row is more work for a model. To shorten it, look first for what comes again and again.
+In Pieces of words you joined letters: here you join bytes. The longer their row, the more work for a model. To shorten it, look for what comes again and again.
 
 Take two bytes that stand side by side: a **pair**. In `the` the pairs are `th` and `he`: each byte with the one after it.
 
@@ -314,7 +314,7 @@ With the rule, as the step before counted them, the commonest pairs of the text 
 | sa | 2 |
 | on | 2 |
 
-Count them all, spaces too. Before you run it, read the text again, and say in `SPANNING` how many of the seven commonest pairs will hold a space.
+Count them all, spaces too. Before you run it, read the text again, and say in `SPANNING` how many of the seven commonest pairs will hold a space. The seventh place is a tie: of pairs that come equally often, the one that comes first in the text has it.
 
 > **Then.** Write `count_all(row)`, which counts every pair, and say in `SPANNING` how many of the seven commonest hold a space.
 
@@ -350,7 +350,7 @@ check('at, as before', lambda: count_all(bytes_of(_text)).get((97, 116)), 9)
 check('how many of the seven hold a space', lambda: SPANNING, 4)
 ```
 ```done
-Four of the seven. Counted so, the first joins would go to the ends and starts of words, such as `e ` and ` t`. With the rule, every join goes to a piece of a word.
+Four of the seven. Counted so, the first three joins are the same, and the fourth is `the` with its space. With the rule, no piece holds a space.
 ```
 ```python answer
 TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
@@ -403,6 +403,8 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the last line goes in two.
+        const foot = view.width < 400 ? 17 : 0;
         const size = Math.min(26, (view.width - 40) / state.row.length);
         c.font = '15px sans-serif';
         c.fillStyle = view.look.dim;
@@ -414,7 +416,9 @@ simContract(
           c.fillRect(x + 1, 44, size - 2, 30);
           c.globalAlpha = 1;
           c.fillStyle = view.look.ink;
-          c.fillText(one === ' ' ? '·' : one, x + size / 2 - 4, 65);
+          c.textAlign = 'center';
+          c.fillText(one === ' ' ? '·' : one, x + size / 2, 65);
+          c.textAlign = 'left';
         });
         if (state.at < state.row.length) {
           c.fillStyle = view.look.accent;
@@ -431,10 +435,13 @@ simContract(
           c.fillRect(x + 1, 144, wide - 2, 30);
           c.globalAlpha = 1;
           c.fillStyle = view.look.ink;
-          c.fillText(one === ' ' ? '·' : one, x + wide / 2 - 4 * one.length, 165);
+          c.textAlign = 'center';
+          c.fillText(one === ' ' ? '·' : one, x + wide / 2, 165);
+          c.textAlign = 'left';
           x += wide;
         });
-        c.fillText(state.at >= state.row.length ? `Done: ${state.row.length} letters went in, ${state.out.length} pieces came out.` : state.joined ? 'The pair was here: one piece out, and two stepped over.' : 'No pair here: the letter goes out as it is.', 20, view.height - 20);
+        const said = state.at >= state.row.length ? `Done: ${state.row.length} letters went in,\n${state.out.length} pieces came out.` : state.joined ? 'The pair: one piece out,\nand two stepped over.' : 'No pair here: the letter\ngoes out as it is.';
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 20, view.height - 20 - foot + 17 * at));
       },
       says: (state) => `${state.out.length} pieces out, at place ${state.at}.`,
     },
@@ -515,7 +522,7 @@ _given = [1, 2, 3]
 check('the row it was given stays as it was', lambda: (join(_given, 1, 2, 9), _given)[1], [1, 2, 3])
 ```
 ```done
-73 bytes are 64 pieces now, and the text is all still there. The next lab is yours alone: one whole round.
+73 bytes are 64 pieces now, and the text is all still there. After two more steps comes a lab that is yours alone: one whole round.
 ```
 ```python answer
 TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
@@ -567,7 +574,8 @@ _row = bytes_of('aaabaab')
 for _a, _b, _new in [(97, 97, 256), (97, 98, 257), (256, 98, 258)]:
     _row = join(_row, _a, _b, _new)
 check('written down', lambda: len(BY_HAND) > 0)
-check('as the three joins give it', lambda: BY_HAND, _row)
+# The row may stand in round brackets or in square ones.
+check('as the three joins give it', lambda: list(BY_HAND), _row)
 ```
 ```done
 256 257 258. After the first join the third 97 was left alone, and it joined the 98 after it. One join changes what the next one finds.
@@ -594,6 +602,26 @@ def join(row, a, b, new):
 
 
 BY_HAND = [256, 257, 258]
+```
+```python answer in-round-brackets
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+BY_HAND = (256, 257, 258)
 ```
 
 ## From the left, or the right?
@@ -769,9 +797,11 @@ def one_round(text):
 ```
 
 ## In other writing
-The same round on other writing. In Russian most letters are two bytes, and in Hindi three, and the letters of one script share their first bytes.
+The same round on other writing. In Russian each letter is two bytes, and in Hindi three, and the letters of one script share their first bytes.
 
 So what will the first piece be? In `кот и кошка`, and in `मेरा नाम`, will it spell a letter, or something less? Decide, then run.
+
+`one_round` gives back the new row, and not the pair. So take what you need of it, and write it again here.
 
 > **Then.** Write `first_piece(text)`: the two numbers the round joins into piece 256, or `None` where it joins none.
 
@@ -803,7 +833,7 @@ check('in Greek, a whole letter', lambda: _piece('γάτα και γατάκι')
 check('in Hindi, the first two bytes of one', lambda: _piece('मेरा नाम'), (224, 164))
 ```
 ```done
-In Russian and Greek a whole letter. In Hindi two bytes of three, which alone spell no letter at all: nearly every Devanagari letter begins 224 164. A piece is bytes that come together, and need not be a letter.
+In Russian and Greek a whole letter. In Hindi two bytes of three, which alone spell no letter at all: most Devanagari letters begin 224 164, and some of the signs on them 224 165. A piece is bytes that come together, and need not be a letter.
 ```
 ```python answer
 SPACE = 32

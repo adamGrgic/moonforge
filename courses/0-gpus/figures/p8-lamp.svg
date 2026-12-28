@@ -15,7 +15,7 @@
 <line x1="466" y1="83" x2="443.875" y2="43" stroke="#e08a3c" stroke-width="2" stroke-dasharray="5 4"/>
 <polygon points="443.875,43 450.2,47.9 444.7,51.0" fill="#e08a3c"/>
 <text x="451.875" y="58" fill="#e08a3c">march goes on to here</text>
-<text x="502" y="200.0" fill="#46a8c8">length(to)</text>
+<text x="542" y="200.0" fill="#46a8c8">length(to)</text>
 <circle cx="150" cy="250" r="5" fill="#e08a3c"/>
 <text x="134" y="242">B</text>
 <line x1="150" y1="250" x2="241.69321267751195" y2="204.15339366124402" stroke="#e08a3c" stroke-width="2"/>

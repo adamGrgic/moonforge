@@ -4,19 +4,19 @@ joins: ai | Building with AI
 
 # Put it in front of the model
 ## In the prompt
-A **language model** is a program that writes an answer to the text it is given, its **prompt**. It can get a fact wrong, and it knows nothing of your handbook.
+A **language model** is a program that writes an answer to the text it is given, its **prompt**. It can get facts wrong, and knows nothing of your handbook.
 
-So the passages found are written into the prompt, before the question, with a line to answer from them. The model then has less need to guess. This is **retrieval-augmented generation**, or RAG.
+So the passages found are written into the prompt, before the question, with instructions to answer from them. That leaves less to guess. This is **retrieval-augmented generation**, or RAG.
 
-The passages are numbered, so an answer can name its source. Naming is not proof. Both answers printed here name passage 1, and one contradicts it. An answer is **supported** where its passage says what it claims.
+The passages are numbered, so an answer can name its source. Naming is not proof. Both answers, written by hand, name passage 1, and one contradicts it. An answer is **supported** where its passage says what it claims.
 
-No model runs here: the answers are written by hand.
+No model runs here.
 
 - The bars: every passage's score, with the two taken marked.
 
 **In practice.** A search assistant can give a numbered source beside each answer. Open the source and check whether the passage actually says what the assistant claims.
 
-> **Try it.** In `prompt_of`, add a line for each passage found: `[1] ` and what it says, then `[2] `, and so on.
+> **Try it.** In `prompt_of`, add a line for each passage found: `[1] ` and what it says, then `[2] `, and so on. Number them as they come, not by `i`.
 
 ```python start prompt.py id=ret3-prompt-py
 import math
@@ -362,6 +362,7 @@ def _name(at, floor):
 
 
 check('one that is near enough is found', lambda: _name([0.9, 0.1, 0], 0.9), 'a')
+check('and so is the last of the list, where the first is under the floor', lambda: _name([0, 1, 0], 0.9), 'b')
 check('a score of 0.71 is under a floor of 0.9', lambda: found([1, 1.01, 0], _BOTH, 0.9), None)
 check('and over a floor of 0.5', lambda: _name([1, 1.01, 0], 0.5), 'b')
 check('nothing shared, and any floor above 0', lambda: found([0, 0, 1], _BOTH, 0.1), None)
@@ -421,11 +422,11 @@ for number, one in enumerate(QUESTIONS, start=1):
 
 # Did it help?
 ## Measure it
-Every choice so far was a guess: the cosine, the size of a chunk, k, the floor. Whether a change helps is measured, on a **test set**, as in Evaluating: questions written down, each with what should come of it.
+Every choice so far was a guess: the cosine, the size of a chunk, k, the floor. Whether a change helps is measured, on a **test set**, as in Evaluating: questions, each with what should come of it.
 
-Two things are counted. **Found**: the search gave the right passage, or none where none is right. **Supported**: the passage found says what the answer claims.
+Two things are counted. **Found**: the search gave the right passage, or none where none is right. **Supported**: the passage found says what the answer claims, or the answer claims nothing.
 
-Each question here comes with the claim of an answer a model might give, written by hand. Looking for its words in the passage is a rough check of support.
+Each question here comes with the claim of an answer a model might give, written by hand. Looking for its words in the passage is a rough check.
 
 **Decide, then run.** Once your answer works: will the two scores be the same?
 
@@ -554,7 +555,7 @@ check('one passage, and a floor of 0.5', lambda: _scores([_t([1, 1, 0], 'a', 're
 check('equal names and a claim of two words', lambda: _scores([_t([1, 0, 0], ''.join(['red', 'door']), 'red door')], 0.9, [{'name': 'reddoor', 'says': 'a red door here', 'at': [1, 0, 0]}]), _both(1, 1))
 ```
 ```done
-Five of six are found, and four of six answers are supported. The question about cheap food finds the bakery, with a cosine of 1: the wrong passage. Its answer, "cakes and pies are baked here", is supported, for the passage says so, and it does not answer the question. An answer can be true to its passage and beside the point. And the floor was set by looking at one of these questions, so its score flatters it: choose on some questions, and measure on others. Evaluating is the course on this.
+Five of six are found, and four of six answers are supported. The question about cheap food finds the bakery, with a cosine of 1: the wrong passage. Its answer, "cakes and pies are baked here", is supported, for the passage says so, and it does not answer the question. An answer can be true to its passage and beside the point. We tried the floor on two of these questions, the bus fare and the bank. So the score may flatter the search. Choose the floor on some questions, and measure on others. Evaluating is the course on this.
 ```
 ```python answer
 import math

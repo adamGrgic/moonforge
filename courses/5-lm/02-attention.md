@@ -50,7 +50,8 @@ simContract(
         const shares = raised.map((one) => one / total);
         const cx = view.width * 0.28;
         const cy = view.height / 2;
-        const r = Math.min(view.height, view.width) * 0.32;
+        // On a phone the circle is smaller, so that its names keep off the edge and the numbers.
+        const r = Math.min(view.height, view.width) * (view.width < 400 ? 0.2 : 0.32);
         c.strokeStyle = view.look.line;
         c.beginPath();
         c.arc(cx, cy, r, 0, 2 * Math.PI);
@@ -82,7 +83,7 @@ simContract(
           c.fillStyle = view.look.inks[at];
           c.fillRect(left + at * wide + 4, floor - one * (floor - 40), wide - 8, one * (floor - 40));
           c.fillStyle = view.look.dim;
-          c.fillText(names[at], left + at * wide + 4, floor + 18);
+          c.fillText(names[at], left + at * wide + 4, floor + 18 + 15 * (at % 2));
           c.fillText(one.toFixed(2), left + at * wide + 4, floor - one * (floor - 40) - 6);
         });
       },
@@ -95,7 +96,7 @@ simContract(
 
 **In practice.** Attention is the heart of the transformer, the design behind today's chat models. Every word looks at every word before it, so the work grows with the square of the length, and long texts are costly.
 
-> **Try it.** Write `attend(query, keys, values)`. Divide the fits by `√(length of a key)` before the softmax, so that they do not get too large.
+> **Try it.** Write `attend(query, keys, values)`. Divide the fits by the root of how many numbers a key has, `√(len(key))`, before the softmax, so that they do not get too large.
 
 ```python start attend.py
 import math
@@ -142,11 +143,11 @@ def attend(query, keys, values):
 ```
 
 ## Why the root
-A fit is a sum over the numbers of a key, so wider keys give larger fits. And softmax of large fits is all or nothing: one share near 1, the rest near 0. Then a word hears only one other, and while it learns, a small change to a fit changes nothing at all.
+A fit is a sum over the numbers of a key, so wider keys give larger fits. Softmax of large fits is all or nothing: one share near 1, the rest near 0. Then a word hears only one other, and while it learns, a small change to a fit changes nothing.
 
-Dividing by the root keeps the fits about as large at any width.
+Dividing by the root holds that back: where a key's numbers pull both ways, the fits stay about as large at any width.
 
-Here one query meets three keys, which fit it less and less. At a width of 64, how large is the largest share, with the root and without it? Decide, then run.
+Here one query meets three keys, which fit it less and less. All their numbers pull the same way, so the fits still grow, only more slowly. At width 64, how large is the largest share, with the root and without it? Decide, then run.
 
 > **Then.** Write `largest(width, scaled)`: the largest of the three shares, with the root where `scaled` is true, and without it where it is not.
 
@@ -246,7 +247,7 @@ def masked(scores):
 ## Only so far back
 Some models let each place look back only so far: at itself and the `w - 1` places before it. This is **sliding window** attention, and the triangle becomes a band.
 
-What is out of the window is not lost. In the next layer a place hears from places that heard from further back, so the reach grows with every layer.
+What is out of the window is not lost. Layers of attention are stacked, each working on what the one before gave. In the next layer a place hears from places that heard from further back, so the reach grows with every layer.
 
 ![Six places, each row one that listens: the triangle lets each hear itself and all before it, a window of three only itself and the two before](figures/masks.svg)
 
@@ -336,7 +337,7 @@ def reach(layers, w):
 
 # Where a word stands
 ## Turning by place
-To attention, "dog bites man" and "man bites dog" are the same: a bag of words. It has to be told where each one stands.
+The dot products know nothing of places: to them, "dog bites man" and "man bites dog" are the same bag of words. It has to be told where each one stands.
 
 One way is beautiful. Think of clock hands. The word at place p turns its numbers, two at a time, by `p · speed`. Some pairs turn fast, others slowly.
 
@@ -367,13 +368,15 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const wide = view.width / state.pairs;
-        const r = Math.min(wide * 0.36, view.height * 0.3);
+        const r = Math.min(wide * 0.36, (view.height - foot) * 0.28);
         c.font = '13px sans-serif';
         for (let i = 0; i < state.pairs; i += 1) {
           const speed = 1 / state.base ** (i / state.pairs);
           const cx = wide * i + wide / 2;
-          const cy = view.height * 0.45;
+          const cy = (view.height - foot) * 0.4;
           c.strokeStyle = view.look.line;
           c.lineWidth = 1;
           c.beginPath();
@@ -390,11 +393,16 @@ simContract(
           hand((state.place - state.distance) * speed, view.look.inks[1], r * 0.95, 3);
           hand(state.place * speed, view.look.accent, r * 0.75, 4);
           c.fillStyle = view.look.dim;
-          c.fillText(`pair ${i + 1}: ${speed.toFixed(3)} a place`, cx - r, cy + r + 22);
+          c.textAlign = 'center';
+          c.fillText(`pair ${i + 1}:`, cx, cy + r + 20);
+          const each = `${speed.toFixed(3)} a place`;
+          (c.measureText(each).width > wide ? [speed.toFixed(3), 'a place'] : [each]).forEach((line, at) => c.fillText(line, cx, cy + r + 37 + 17 * at));
+          c.textAlign = 'left';
         }
         c.lineWidth = 1;
         c.fillStyle = view.look.ink;
-        c.fillText(`query at place ${state.place.toFixed(2)}, key at ${(state.place - state.distance).toFixed(2)}: the angles between stay`, 16, view.height - 16);
+        const said = `query at ${state.place.toFixed(2)}, key at ${(state.place - state.distance).toFixed(2)}:\nthe angles between stay`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 16 - foot + 17 * at));
       },
       says: (state) => `The query stands at ${state.place.toFixed(2)}, the key ${state.distance} back.`,
     },
@@ -405,7 +413,7 @@ simContract(
 
 **In practice.** Rotary position embedding is used in many open models today. Since only the distance between words counts, it is also where common tricks begin for stretching a model to texts longer than it was trained on.
 
-> **Try it.** Write `turn(v, place)`: the pair `(x, y)` at `i, i + 1` turns by `angle = place / 10000 ** (i / len(v))`.
+> **Try it.** Write `turn(v, place)`: the pair `(x, y)` at `i, i + 1` turns by `angle = place / 10000 ** (i / len(v))`. So its speed is `1 / 10000 ** (i / len(v))`: 1 for the first pair, and less for each one after it.
 
 ```python start turn.py
 import math
@@ -430,6 +438,7 @@ print('@grid fits', [[round(dot(turn(word, a), turn(word, b)), 2) for b in range
 close = lambda a, b: all(abs(x - y) < 1e-9 for x, y in zip(a, b))
 check('place 0 turns nothing', lambda: close(turn([1, 2, 3, 4], 0), [1, 2, 3, 4]))
 check('place 1, the first pair', lambda: close(turn([1, 0], 1), [math.cos(1), math.sin(1)]))
+check('place 100, the second pair of two: 100 times slower', lambda: [round(one, 4) for one in turn([0, 0, 1, 0], 100)], [0, 0, round(math.cos(1), 4), round(math.sin(1), 4)])
 check('it gets no longer', lambda: abs(math.hypot(*turn([1, 2, 3, 4], 7)) - math.hypot(1, 2, 3, 4)) < 1e-9)
 a, b = [1, 2, 3, 4], [2, 0, 1, 1]
 check('only how far apart they are counts', lambda: abs(dot(turn(a, 3), turn(b, 5)) - dot(turn(a, 103), turn(b, 105))) < 1e-9)
@@ -453,11 +462,27 @@ def turn(v, place):
 
 dot = lambda a, b: sum(x * y for x, y in zip(a, b))
 ```
+```python fails one-speed-for-all
+import math
+
+
+def turn(v, place):
+    out = []
+    for i in range(0, len(v), 2):
+        x, y = v[i], v[i + 1]
+        angle = place
+        cos, sin = math.cos(angle), math.sin(angle)
+        out += [x * cos - y * sin, x * sin + y * cos]
+    return out
+
+
+dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+```
 
 ## Find the wrong sign
 Here is `turn` as somebody else wrote it. It turns nothing at place 0, as it should. But a turn must keep an arrow as long as it was, and this one does not: the line it draws should be flat.
 
-One sign in it is wrong. Work out by hand where `(0, 1)` goes when it is turned a little, and compare.
+One sign in it is wrong. The turn goes against the clock, so `(0, 1)`, which points up, leans to the left. Work out by hand where it goes when it is turned a little, and compare.
 
 > **Then.** Run it, read the line, and mend the sign.
 
@@ -483,7 +508,7 @@ for step in range(0, 64):
 ```python tests
 close = lambda a, b: all(abs(x - y) < 1e-9 for x, y in zip(a, b))
 check('place 0 turns nothing', lambda: close(turn([1, 2, 3, 4], 0), [1, 2, 3, 4]))
-check('(0, 1) turned by 1', lambda: close(turn([0, 1], 1), [-math.sin(1), math.cos(1)]))
+check('(0, 1) turned by 1, against the clock', lambda: [round(one, 4) for one in turn([0, 1], 1)], [round(-math.sin(1), 4), round(math.cos(1), 4)])
 check('it gets no longer', lambda: abs(math.hypot(*turn([0.6, 0.8], 0.7)) - 1) < 1e-9)
 a, b = [1, 2, 3, 4], [2, 0, 1, 1]
 check('only how far apart they are counts', lambda: abs(dot(turn(a, 3), turn(b, 5)) - dot(turn(a, 103), turn(b, 105))) < 1e-9)
@@ -673,11 +698,11 @@ p1 -.-> p2
 p2 --> out[To the next block]:::0
 ```
 
-There is no more to it. Where do the numbers lie? Mostly in the second step.
+Where do the numbers lie? Mostly in the second step. Attention has 4 tables: three make query, key and value from a word's numbers, one mixes the heads.
 
 **In practice.** The size quoted for a model, its parameters, is a count like this. It largely decides how much memory the model needs.
 
-> **Try it.** Write `count(width, blocks, tokens)`. Attention has 4 tables of width × width. Thinking has two: width × 4·width, and back. Each token has a row of width numbers. Leave out biases and norms.
+> **Try it.** Write `count(width, blocks, tokens)`. Attention's 4 tables are width × width. Thinking has two: width × 4·width, and back. Each token has a row of width numbers, used again for the scores at the end: count it once. Leave out biases and norms.
 
 ```python start block.py
 def attention(width):
@@ -718,7 +743,7 @@ def count(width, blocks, tokens):
 ```
 
 ## The table of words
-The table of tokens has a row of width numbers for each of them. It grows with the width. The blocks grow with the width twice over, and with their number.
+The table of tokens has a row of width numbers for each of them. At twice the width it is twice as large. A block is then four times as large, since both sides of its tables grow with the width. And every block adds as many again.
 
 So which model gives the larger share of its numbers to that table, the small one or the huge one? Write what you think in `BIGGER` before you run it.
 

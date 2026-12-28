@@ -66,9 +66,9 @@ for sentence in ('the old woman sold the nets', 'the young girl mended the nets'
 ```
 
 ## Add one to every count
-One pair never seen, and a whole sentence is impossible. The oldest mend: **add one** to every count, seen or not. After `a`, each word that may follow has its count plus 1, out of everything that followed `a` plus one for each word there is.
+One pair never seen, and a whole sentence is impossible. The oldest mend is the add-one smoothing of the first part of this course: **add one** to every count, seen or not. After `a`, each word that may follow has its count plus 1, out of everything that followed `a` plus one for each word there is.
 
-`NEXT` is every word that can come next, `</s>` too: 22 of them. So the chance of `b` after `a` is `(count + 1) / (before[a] + 22)`. Every row still adds up to 1, and nothing is 0.
+`NEXT` is every word that can come next, `</s>` too: 22 of them. So the chance of `b` after `a` is `(count + 1) / (before[a] + 22)`. A word never seen has no `before`: take it as 0. Every row still adds up to 1, and nothing is 0.
 
 **In practice.** Adding one is named after Laplace, who used it to give a chance that the sun rises tomorrow. It is still often the first thing tried on counts that may be 0, and naive Bayes uses it too.
 
@@ -196,6 +196,7 @@ check('a fair guess, within a tenth', lambda: abs(GUESS - 21 / 30) <= 0.1)
 check('after came', lambda: unseen_share('came'), 21 / 30)
 check('after old', lambda: unseen_share('old'), 19 / 29)
 check('after the', lambda: unseen_share('the'), 14 / 49)
+check('after fish, where a sentence may end', lambda: unseen_share('fish'), 19 / 27)
 check('a word never seen gives all to the unseen', lambda: unseen_share('zebra'), 1.0)
 ```
 ```done
@@ -252,7 +253,7 @@ def unseen_share(a):
 ## Add less than one
 Add a smaller `k` in place of 1: `(count + k) / (before[a] + k · 22)`. With `k` near 0 the model trusts its counts, and with `k` large it hardly listens to them.
 
-Which `k`? Ask sentences the model never learnt from, and take the one under which they surprise it least: the lowest **perplexity**, as the first part of this course measured it, here over every word and every `</s>`.
+Which `k`? Ask sentences that were **held back**, which the model never learnt from: `HELD` in the program. Take the `k` under which they surprise it least: the lowest **perplexity**. As in the first part of this course, that is `e` to the mean of `-log(chance)`. Here it is one mean, over every word and every `</s>` of all the sentences.
 
 Choosing on the sentences it learnt from looks just as easy. It is a trap: try it both ways.
 
@@ -383,11 +384,11 @@ The perplexity of the two sets of sentences for each `k`. On what it learnt from
 
 # Mix the long and the short
 ## Two words back
-A model that looks two words back knows more. The old men of the harbour sell, and the young men mend. After `man` alone, it could be either.
+A model that looks two words back knows more. The old men of the harbour mostly sell, and the young mostly mend. After `man` alone, it could be either.
 
-Run the example. It counts three ways: what came after the last **two** words, after the last **one**, and how common each word is by **itself**. That last one has one added to each count, so it is never 0.
+Run the example. It counts three ways: what came after the last **two** words, after the last **one**, and how common each word is by **itself**. That last one has one added to each count, so it is never 0. Each sentence now begins with two `<s>`: every word needs two before.
 
-After `old man`, the long count is sure of `sold`. After `man` alone, the count hedges. After `young girl`, which no sentence had, the long count knows nothing at all.
+After `old man`, the long count mostly says `sold`. After `man` alone, the count hedges. After `young girl`, which no sentence had, the long count knows nothing at all.
 
 The first part of this course fell back from the long count to a shorter one where the long one had nothing. A better way listens to all three at once.
 
@@ -460,7 +461,7 @@ The weights are the model's only settings. They are not counted: they are chosen
 
 **In practice.** Mixes of long and short counts were the language model inside systems that turned speech into text, and inside those that translated, until neural networks took their place in the 2010s. The best known is called Kneser-Ney smoothing.
 
-> **Try it.** Write `mixed(weights, a, b, c)`, the chance of `c` after `a` and `b`, and run it with three equal weights.
+> **Try it.** Write `mixed(weights, a, b, c)`, the chance of `c` after `a` and `b`, with the weights in the order `w3`, `w2`, `w1`. Run it with three equal weights.
 
 ```python start mix.py
 TRAIN = [
@@ -620,7 +621,7 @@ def perplexity(sentences, weights):
 ```
 
 ## A past never seen
-Add up the row after `young girl`, a past no sentence had. With weights of 0.4, 0.5 and 0.1, how much does it come to? Write it in `GUESS` before you run it.
+Add up the row after `young girl`, a past no sentence had. With weights of 0.4, 0.5 and 0.1, how much does it come to? Write the sum itself in `GUESS`, and not how far it is from 1, before you run it.
 
 It should be 1. It is not: the long count gives nothing there, and its weight of 0.4 gives nothing with it. That share of the chance is lost, after every new past, and the model is worse than it need be.
 
@@ -637,7 +638,7 @@ print('held back:', perplexity(HELD, (0.4, 0.5, 0.1)))
 ```
 ```python tests
 check('guessed before it ran', lambda: GUESS is not None)
-check('what was lost, guessed', lambda: abs(GUESS - 0.6) < 0.01)
+check('what the row adds up to, guessed', lambda: abs(GUESS - 0.6) < 0.01)
 check('after a past never seen', lambda: round(sum(mixed((0.4, 0.5, 0.1), 'young', 'girl', c) for c in NEXT), 9), 1.0)
 check('after a word never seen', lambda: round(sum(mixed((0.4, 0.5, 0.1), 'the', 'zebra', c) for c in NEXT), 9), 1.0)
 check('after a past it saw, as before', lambda: mixed((0.4, 0.5, 0.1), 'old', 'man', 'sold'), 0.4 * 2 / 3 + 0.5 * 3 / 8 + 0.1 * 7 / 169)
@@ -749,9 +750,10 @@ check('it gives weights of the grid', lambda: search(HELD) in GRID)
 check('the best for the held-back sentences', lambda: search(HELD), (0.5, 0.4, 0.1))
 check('under 3', lambda: perplexity(HELD, search(HELD)) < 3)
 check('better than every other', lambda: all(perplexity(HELD, search(HELD)) <= perplexity(HELD, one) for one in GRID))
+check('for other sentences, other weights', lambda: search(TRAIN), (0.9, 0.0, 0.1))
 ```
 ```done
-2.979, against 3.125 for the best count of pairs: two words back pays, once the mix is mended. Half the weight on the long count, as much again on the short, and a tenth on the word alone, so that nothing is ever impossible.
+2.979, against 3.125 for the best count of pairs: two words back pays, once the mix is mended. Half the weight on the long count, nearly as much on the short, and a tenth on the word alone, so that nothing is ever impossible.
 ```
 ```python answer
 TRAIN = [
@@ -835,7 +837,7 @@ def search(sentences):
 ```
 
 ## Some weights side by side
-Held-back perplexity, with the mix mended, for a few of the grid's weights. The word alone is poor, the long count with no short one is worse than the short one alone, and the best lies between.
+Held-back perplexity, with the mix mended, for a few weights, all but the even thirds from the grid. The word alone is poor, the long count with no short one is worse than the short one alone, and the best lies between.
 
 | Weights (three, two, one) | Held back | Learnt from |
 |---|---:|---:|
@@ -858,7 +860,7 @@ Give every word a place in a list, the **vocabulary**. Then a text is a row of n
 across
 title: From a review to its bag
 text[Good fish. Good price.]:::7 -- small letters, no stops --> words(good fish good price):::0
-words -- count each word of the vocabulary --> bag[a 0, fish 1, good 2, price 1, ...]:::2
+words -- count each word of the vocabulary --> bag[fish 1, good 2, price 1, and 0 for every other word]:::2
 ```
  Any two texts are rows of the same length, and rows can be compared, added and learnt from.
 
@@ -886,7 +888,7 @@ A word of the text that is not in the vocabulary has no place, and is left out. 
 
 **In practice.** Bags of words sorted mail, found documents and judged reviews for decades. They are still often the first thing tried on a pile of text, as they are quick, and every number in one can be read.
 
-> **Try it.** Write `vocabulary(texts)` and `bag(text, vocab)`, using `words(text)`.
+> **Try it.** Write `vocabulary(texts)` and `bag(text, vocab)`, using `words(text)`. Keep what it gives under another name, such as `found`: a variable called `words` would hide the function.
 
 ```python start bag.py
 import re
@@ -1007,7 +1009,7 @@ The first is nearly praise, and the second is not. Do they have the same bag? Wr
 
 What a bag forgets, a bag of **pairs** keeps in part: each word with the one after it, as one entry, such as `not old`. It is the counting of pairs from the first lesson, put to another use.
 
-> **Then.** Write `pair_bag(text)`: a dictionary from each pair of neighbours, written `'a b'`, to how often it came.
+> **Then.** Write `pair_bag(text)`: a dictionary from each pair of neighbours in `words(text)`, written `'a b'`, to how often it came. Commas and stops do not part a pair.
 
 ```python start pairs.py on
 ONE = 'Not old, just cheap.'
@@ -1030,6 +1032,7 @@ check('decided before it ran', lambda: SAME is not None)
 check('the two bags', lambda: SAME, bag(ONE, vocabulary([ONE, OTHER])) == bag(OTHER, vocabulary([ONE, OTHER])))
 check('pairs', lambda: pair_bag('good fish good fish'), {'good fish': 2, 'fish good': 1})
 check('commas do not count', lambda: pair_bag('Fresh, fresh.'), {'fresh fresh': 1})
+check('nor do stops', lambda: pair_bag('Good fish. Good price.'), {'good fish': 1, 'fish good': 1, 'good price': 1})
 check('one word has no pair', lambda: pair_bag('Lovely!'), {})
 check('the pairs tell the two apart', lambda: pair_bag(ONE) != pair_bag(OTHER))
 check('not old is in the first only', lambda: ('not old' in pair_bag(ONE), 'not old' in pair_bag(OTHER)), (True, False))
@@ -1097,9 +1100,9 @@ SAME = True
 ```
 
 ## Mostly zeros
-A review has six or eight words. The vocabulary has 55, and that of a real pile of text has fifty thousand. So nearly every number in a bag is 0.
+A review here has from five to eleven words. The vocabulary has 55, and that of a real pile of text has fifty thousand. So nearly every number in a bag is 0.
 
-Nobody keeps those zeros. A bag is kept as the places that are not 0, each with its count. A text of ten words is then ten numbers, however large the vocabulary grows.
+Nobody keeps those zeros. A bag is kept as the places that are not 0, each with its count. A text of ten words is then ten entries at most, however large the vocabulary grows.
 
 > **Then.** Write `sparse(counts)`: `{place: count}` for the places that are not 0. And write `zero_share(bags)`: of all the numbers in all the bags, the share that are 0.
 
@@ -1127,7 +1130,7 @@ check('the first review', lambda: sparse(bag(REVIEWS[0][0], _vocab)), {_vocab.in
 check('the reviews', lambda: round(zero_share([bag(text, _vocab) for text, _ in REVIEWS]), 3), 0.887)
 ```
 ```done
-Nine numbers in ten are 0, and in real text more than 999 in 1,000. Bags are kept sparse, and so are the tables learnt from them.
+Nine numbers in ten are 0 here. With fifty thousand places and a text of a few hundred words, it is more than 99 in 100. Bags are kept sparse, and so are the tables learnt from them.
 ```
 ```python answer
 import re
@@ -1193,7 +1196,7 @@ def zero_share(bags):
 
 # Sorting by bags
 ## Read it before you change it
-Machine learning sorted spam with **naive Bayes**: the chance of each kind, times the chance of each word in that kind, one added to every count, all of it as logarithms. Here the same sorter is given whole, on bags of the reviews of the stalls.
+The course Machine learning sorts spam with **naive Bayes**: the chance of each kind, times the chance of each word in that kind, one added to every count. The program adds the logs of the chances, as a product of many small ones can round to 0. The kind with the larger product has the larger sum too. Here the sorter is given whole, on bags of the reviews of the stalls.
 
 Read it before you run it. `train` counts the words of each kind. `judge` adds up a review's log chances under each kind, and takes the larger. `share_right` says how many of the ten held-back reviews it sorts right.
 
@@ -1300,7 +1303,7 @@ print('right:', share_right(model, HELD))
 ```
 
 ## Once is enough
-One good review says `Good fish. Good price. Good people.` Its three `good`s count three times, and make `good` look like a word of good reviews, where `not good` is a bad one.
+One good review says `Good fish. Good price. Good people.` Its three `good`s count three times, and make `good` look like a word of good reviews, though bad ones say `not good`.
 
 For short reviews it often works better to ask only **whether** each word is there: a word counts once in each review, however often it came. Each bag is then 0s and 1s.
 
@@ -1495,7 +1498,7 @@ A bag cannot see `not` reach the word after it. An old trick lets it: after `not
 
 It is crude: `not only fresh but cheap` is turned round wrongly. On short reviews it pays all the same.
 
-> **Then.** Write `negated(text)`: the words of text, small letters, with `not_` before each word after `not` or `never`, up to the next `.`, `,`, `!`, `?`, `;` or `:`. Then sort with it.
+> **Then.** Write `negated(text)`: the words of text, small letters, with `not_` before each word after `not` or `never`, up to the next `.`, `,`, `!`, `?`, `;` or `:`. `not` and `never` themselves always stay as they are. Then sort with it.
 
 ```python start negated.py on
 def negated(text):
@@ -1512,10 +1515,11 @@ check('never, twice', lambda: negated('Never slow, never rude, always fresh.'), 
 check('a stop ends it', lambda: negated('Not good. The eel was old.'), ['not', 'not_good', 'the', 'eel', 'was', 'old'])
 check('a text with no not', lambda: negated('Fresh fish!'), ['fresh', 'fish'])
 check('a second not', lambda: negated('Not fresh and not cheap.'), ['not', 'not_fresh', 'not_and', 'not', 'not_cheap'])
+check('the other four marks end it too', lambda: [negated(f'Not old{mark} cheap') for mark in '!?;:'], [['not', 'not_old', 'cheap']] * 4)
 check('all ten held-back reviews', lambda: share_right(train(REVIEWS, True, negated), HELD, True, negated), 1.0)
 ```
 ```done
-All ten. `never slow` is now `not_slow`, a word nobody used in a bad review. A small change to the words did more than any change to the sorter.
+All ten. `slow` after `never` is now `not_slow`, a word no review used, so it is left out, and `fresh` decides. A small change to the words did more than any change to the sorter.
 ```
 ```python answer
 import math
@@ -1612,7 +1616,7 @@ def negated(text):
 ```
 
 ## The words that decide
-A model of bags can be read. For each word, how much likelier is it in a good review than in a bad one? That is the difference of its two log chances. The words with the largest differences are what the sorter goes by.
+A model of bags can be read. For each word, how many times likelier is it in a good review than in a bad one? The difference of its two log chances says so: `log(a) - log(b)` is the log of `a / b`. The words with the largest differences are what the sorter goes by.
 
 Without the trick, `fresh` is not among the six most telling words of good reviews: bad reviews used it too, as in `not fresh`. With it, will `fresh` be among the six? Write `True` or `False` in `FRESH` before you run it.
 
@@ -1633,11 +1637,11 @@ print('bad, with not: ', telling({'good': turned['bad'], 'bad': turned['good']},
 ```
 ```python tests
 check('decided before it ran', lambda: FRESH is not None)
-check('fresh, with not', lambda: FRESH, 'fresh' in telling(train(REVIEWS, True, negated), 6))
 check('good, plain', lambda: telling(train(REVIEWS, True), 6), ['lovely', 'fair', 'friendly', 'quick', 'best', 'clean'])
 check('good, with not', lambda: telling(train(REVIEWS, True, negated), 6), ['lovely', 'fair', 'fresh', 'friendly', 'quick', 'best'])
 check('the bad side', lambda: telling({'good': train(REVIEWS, True, negated)['bad'], 'bad': train(REVIEWS, True, negated)['good']}, 3), ['high', 'slow', 'rude'])
 check('none', lambda: telling(train(REVIEWS, True), 0), [])
+check('fresh, with not', lambda: FRESH, True)
 ```
 ```done
 With `not` marked, `fresh` moves up to third, and `not_good` is a word of bad reviews. Reading the most telling words is the quickest check that a sorter learnt what you meant, and not a quirk of its examples.
@@ -1756,7 +1760,7 @@ Each change was to what the sorter reads, not to how it judges.
 ## Rules that make sentences
 Counts know which words come together. They do not know that `the man with the glass` is one thing, which can stand wherever `the man` can. A **grammar** does.
 
-A grammar is rules. Each makes one symbol from others: a sentence `S` is a noun phrase `NP` and then a verb phrase `VP`. A noun phrase is `the` and a noun, or a noun phrase with a `PP` after it, such as `with the glass`. The words say which symbols they can be. A symbol may be made from itself, so the rules make sentences of any length.
+A grammar is rules. Each makes one symbol from others: a sentence `S` is a noun phrase `NP` and then a verb phrase `VP`. A noun phrase is `the` and a noun, or a noun phrase with a `PP` after it, such as `with the glass`. `Det` is `the` or `a`, `N` a noun, `V` a verb, and `P` a word such as `with`. A symbol may be made from itself, so the rules make sentences of any length.
 
 Run the example: it makes sentences by choosing rules at random. Every one is well formed, and few make sense. A grammar says what is a sentence, not what is true.
 
@@ -1797,7 +1801,7 @@ for _ in range(6):
 Going the other way is **parsing**: given words, find whether the rules could have made them. Every rule here makes one symbol from exactly two, so a quick way works. Fill a table of the pieces of the sentence, the shortest first.
 
 - A piece of one word can be what the word can be.
-- A longer piece, from `i` to `j`, is cut in two at every place between. Where a rule makes `X` from what the left half can be and what the right half can be, the piece can be `X`.
+- A longer piece, `(i, j)`, begins with word `i`, counted from 0, and ends just before word `j`: the whole of five words is `(0, 5)`. It is cut in two at every place between. Where a rule makes `X` from what the left half can be and what the right half can be, the piece can be `X`.
 
 The words are a sentence if the whole of them can be `S`.
 
@@ -1852,10 +1856,10 @@ check('no end to it', lambda: recognise('the girl saw'), False)
 check('a word it does not know', lambda: recognise('the girl saw a zebra'), False)
 check('nothing at all', lambda: recognise(''), False)
 check('a piece in the middle', lambda: chart('the girl saw a boat'.split())[2, 5], {'VP'})
-check('a piece that is nothing', lambda: chart('the girl saw a boat'.split())[1, 3], set())
+check('a piece that is nothing', lambda: chart('the girl saw a boat'.split()).get((1, 3), set()), set())
 ```
 ```done
-Every piece is cut at every place, with every rule: for n words the work grows as n³, whatever the sentence. Twice the words is eight times the work.
+Every piece is cut at every place, with every rule: for n words the work grows as n³, whatever the sentence. For long sentences, twice the words is about eight times the work.
 ```
 ```python answer
 RULES = [                      # each: what it makes, from two that stand side by side
@@ -1887,6 +1891,38 @@ def chart(words):
                 for made, first, second in RULES:
                     if first in table[i, cut] and second in table[cut, j]:
                         table[i, j].add(made)
+    return table
+
+
+def recognise(sentence):
+    words = sentence.split()
+    return bool(words) and 'S' in chart(words).get((0, len(words)), set())
+```
+```python answer keeps-what-is-something
+RULES = [
+    ('S', 'NP', 'VP'), ('NP', 'Det', 'N'), ('NP', 'NP', 'PP'),
+    ('VP', 'V', 'NP'), ('VP', 'VP', 'PP'), ('PP', 'P', 'NP'),
+]
+WORDS = {
+    'the': {'Det'}, 'a': {'Det'},
+    'girl': {'N'}, 'man': {'N'}, 'boat': {'N'}, 'net': {'N'}, 'harbour': {'N'}, 'glass': {'N'},
+    'saw': {'V'}, 'mended': {'V'}, 'sold': {'V'},
+    'with': {'P'}, 'in': {'P'}, 'near': {'P'},
+}
+
+
+def chart(words):
+    n = len(words)
+    table = {}
+    for i, word in enumerate(words):
+        table[i, i + 1] = set(WORDS.get(word, set()))
+    for length in range(2, n + 1):
+        for i in range(n - length + 1):
+            j = i + length
+            for cut in range(i + 1, j):
+                for made, first, second in RULES:
+                    if first in table.get((i, cut), set()) and second in table.get((cut, j), set()):
+                        table.setdefault((i, j), set()).add(made)
     return table
 
 
@@ -1943,9 +1979,11 @@ simContract(
       draw(c, state, view) {
         const n = state.words.length;
         const wide = (view.width - 24) / n;
-        const tall = Math.min(34, (view.height - 60) / n);
-        const floor = view.height - 30;
         c.font = '12px sans-serif';
+        // Where a word is longer than its place, every second one stands lower.
+        const lower = state.words.slice(0, -1).some((word) => c.measureText(word).width + 4 > wide) ? 14 : 0;
+        const tall = Math.min(34, (view.height - 60 - lower) / n);
+        const floor = view.height - 30 - lower;
         for (let length = 1; length <= n; length += 1)
           for (let i = 0; i + length <= n; i += 1) {
             const made = state.table[`${i},${i + length}`];
@@ -1961,7 +1999,7 @@ simContract(
             }
           }
         c.fillStyle = view.look.dim;
-        state.words.forEach((word, i) => c.fillText(word, 12 + i * wide + 4, floor + 16));
+        state.words.forEach((word, i) => c.fillText(word, Math.min(12 + i * wide + 4, view.width - 3 - c.measureText(word).width), floor + 16 + lower * (i % 2)));
         const whole = state.table[`0,${n}`];
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
@@ -1994,7 +2032,7 @@ check('every piece that is something', lambda: BY_HAND, {piece: what for piece, 
 check('girl saw is nothing', lambda: (1, 3) not in BY_HAND)
 ```
 ```done
-Four pieces of fifteen are something: two noun phrases, a verb phrase, and the sentence. The rest stay empty, and the empty ones are most of the work.
+Of the ten pieces of two words or more, four are something: two noun phrases, a verb phrase, and the sentence. The other six stay empty, and they are cut at every place all the same.
 ```
 ```python answer
 RULES = [                      # each: what it makes, from two that stand side by side
@@ -2060,7 +2098,7 @@ np3 --> pp2(PP: with the glass):::3
 
 Each more `PP` can hang on more places. With one, there are two trees. Add `in the boat`, and there are five. Add `near the harbour` too: how many? Write it in `GUESS` before you run it.
 
-> **Then.** Write `parses(sentence)`: how many trees make the sentence. Keep a count in each piece of the chart, in place of a set: the ways each symbol can make it. A rule's ways are the left half's ways times the right half's.
+> **Then.** Write `parses(sentence)`: how many trees make the sentence. Keep a count in each piece of the chart, in place of a set: the ways each symbol can make it. For a piece of one word that is 1. A rule's ways are the left half's ways times the right half's.
 
 ```python start trees.py on
 GUESS = None
@@ -2077,13 +2115,14 @@ for more in ('', ' in the boat', ' near the harbour', ' near the harbour', ' wit
 ```
 ```python tests
 check('decided before it ran', lambda: GUESS is not None)
-check('the guess', lambda: GUESS, parses('the girl saw the man with the glass in the boat near the harbour'))
 check('one tree', lambda: parses('the girl saw a boat'), 1)
 check('who had the glass', lambda: parses('the girl saw the man with the glass'), 2)
 check('in the boat too', lambda: parses('the girl saw the man with the glass in the boat'), 5)
 check('three pieces after it', lambda: parses('the girl saw the man with the glass in the boat near the harbour'), 14)
 check('no sentence', lambda: parses('girl the saw'), 0)
 check('a piece on the subject', lambda: parses('the man in the boat saw a girl'), 1)
+check('something, and no sentence', lambda: parses('the man with the glass'), 0)
+check('the guess', lambda: GUESS, 14)
 ```
 ```done
 2, 5, 14, 42, 132: each piece more multiplies the trees, and by more each time. A parser cannot just find a tree: it has to choose one, and the grammar alone cannot say which. Chances learnt from text, or meaning, have to.
@@ -2169,16 +2208,16 @@ Nothing else is given. Everything in it is yours.
 <!-- cell -->
 ## What to write
 - `NEXT`: every word of both logs, and `</s>`.
-- `model(lines)`: the counts of pairs of words, each line between `<s>` and `</s>`, in any form you like.
+- `model(lines)`: the counts of word pairs, each line between `<s>` and `</s>`, in any form.
 - `perplexity(m, line)`: under the model `m`, one added to every count, over each word and the `</s>`.
 - `by_pairs(line)`: `'A'` or `'B'`, whose model is less surprised.
-- `by_bag(line)`: naive Bayes on bags, each word once in a line, one added, over both logs' words. Other words are left out, the keepers are equally likely, and a tie goes to `'A'`.
+- `by_bag(line)`: naive Bayes on bags, each word once in a line, one added, over both logs' words. Other words are left out; the keepers are equally likely. As in `by_pairs`, a tie goes to `'A'`.
 - `share_right(judge, lines)`: the share of `(line, keeper)` that `judge` gets right.
-- `muddled(lines)`: the lines the bags sort wrong and the pairs right.
+- `muddled(lines)`: the text of each line the bags sort wrong and the pairs right.
 
 **In practice.** Telling writers apart by their habits with words is called stylometry. It often counts small words, such as "the" and "of", that writers use without thinking: they change little with the subject.
 
-> **Try it.** Write all seven. Before you run it, decide which of the two ways will sort `oil low` right.
+> **Try it.** Write all seven. Before you run it, decide which way will sort `oil low` right.
 
 ```python start keepers.py
 # The two logs and the held-back lines are given. Write NEXT, model, perplexity, by_pairs, by_bag,
@@ -2212,13 +2251,19 @@ check('the first keeper, sea calm', lambda: round(perplexity(model(LOG_A), 'sea 
 check('the second keeper, sea calm', lambda: round(perplexity(model(LOG_B), 'sea calm'), 6), 37.182927)
 check('a line of the first keeper', lambda: by_pairs('sea calm'), 'A')
 check('a line of the second keeper', lambda: by_pairs('calm sea'), 'B')
+check('how often a pair came, and not only whether', lambda: by_pairs('wind'), 'B')
 check('gulls are the first keeper\'s', lambda: by_bag('gulls'), 'A')
 check('ships are the second\'s', lambda: by_bag('two ships'), 'B')
+check('a word twice in a line counts once', lambda: by_bag('two and two from the south'), 'A')
+check('one added to every count', lambda: by_bag('two loud ships on rocks'), 'B')
+check('both logs\' words, for each keeper', lambda: by_bag('the lamp lit at dusk and sea calm and wind light and oil low'), 'A')
 check('a bag does not see the order', lambda: by_bag('oil low') == by_bag('low oil'))
 check('a tie goes to A', lambda: by_bag('zebra'), 'A')
 check('by pairs, held back', lambda: share_right(by_pairs, HELD), 1.0)
 check('by bags, held back', lambda: share_right(by_bag, HELD), 0.6)
-check('the pairs have to be right', lambda: muddled([('oil low', 'B')]), [])
+check('a share of however many lines', lambda: share_right(lambda line: 'A', HELD[:5]), 0.6)
+check('where the bags are right, nothing', lambda: muddled([('oil low', 'B')]), [])
+check('the pairs have to be right', lambda: muddled([('gulls', 'B')]), [])
 check('where the bags cannot tell', lambda: muddled(HELD), ['wind light and sea calm', 'rain heavy at dawn', 'sea rough and fog thick', 'oil low'])
 ```
 ```done
@@ -2301,9 +2346,9 @@ def muddled(lines):
 ```
 
 ## A grammar for each keeper
-The pairs knew the keepers' habits only by counting. A grammar can say them outright. The first keeper's lines are `S → N Adj`, and one `S` may follow another after `and`. The second keeper's are the same, but `S → Adj N`.
+The pairs knew the keepers' habits only by counting. A grammar can say them outright. The first keeper's lines are `S → N Adj`, made from a noun and then an adjective, such as `calm`: `('S', 'N', 'Adj')` in the program. One `S` may follow another after `and`: `And` is that word, and `More` is `and` with the `S` after it. The second keeper's are the same, but `S → Adj N`.
 
-`KINDS` says what each word can be. Lines with other words, such as `at dawn`, are said by neither grammar.
+`KINDS` says what each word can be. An empty line, and lines with other words, such as `at dawn`, are said by neither grammar.
 
 > **Further.** Write `accepts(rules, line)`: whether the rules make the whole line, with a chart as in the lesson on grammars. Then write `grammar_says(line)`: `'A'` where only the first grammar makes it, `'B'` where only the second does, and `None` otherwise.
 
@@ -2326,6 +2371,7 @@ check('not the second\'s', lambda: accepts(RULES_B, 'wind light and sea calm'), 
 check('two words', lambda: (grammar_says('oil low'), grammar_says('low oil')), ('A', 'B'))
 check('three parts', lambda: grammar_says('fog thick and rain heavy and sea rough'), 'A')
 check('both ways in one line', lambda: grammar_says('sea calm and light wind'), None)
+check('the other way in the middle', lambda: grammar_says('sea calm and light wind and rain heavy'), None)
 check('a word neither knows', lambda: grammar_says('rain heavy at dawn'), None)
 check('a line that ends too soon', lambda: grammar_says('sea calm and'), None)
 check('nothing', lambda: grammar_says(''), None)

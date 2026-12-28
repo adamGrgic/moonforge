@@ -10,7 +10,7 @@ Chances are never below 0, and add up to 1. Would dividing each score by their s
 
 **Softmax** does it in two steps:
 
-1. Put each score through `math.exp`. It gives a number above 0 for any score, and a larger one for a larger score: each 1 more of score makes it 2.718 times as large. That number is called **e**.
+1. Put each score through `math.exp`. It gives a number above 0 for any score, and a larger one for a larger score: each 1 more of score makes it 2.718 times as large. That 2.718 is called **e**.
 2. Divide each of these by their sum. Now they add up to 1.
 
 The order stays. The highest score gets the highest chance.
@@ -149,7 +149,7 @@ check('the gap between two scores', lambda: _gap(scores_for([0.7, 0.2, 0.1])), _
 check('the chances are left as they were', _kept, [0.6, 0.4])
 ```
 ```done
-The logarithm of each chance will do, and so will the same with any number added to all. A model's scores are such logarithms, with an unknown number added, which is why they are called logits.
+The logarithm of each chance will do, and so will the same with any number added to all. A model's scores are such logarithms, with an unknown number added.
 ```
 ```python answer
 import math
@@ -342,7 +342,7 @@ check('a tie, cold', lambda: _two(TIE), [0.5, 0.5, 0, 0])
 check('and the dial agrees', lambda: [_two(with_temperature(scores, 0.01)), _two(with_temperature(scores, 1000)), _two(with_temperature([2, 2, 0, -1], 0.01))] == [_two(COLD), _two(HOT), _two(TIE)])
 ```
 ```done
-Near 0, the likeliest word every time, shared where two tie. Far above 1, every word alike, whatever the scores said. A model offered at temperature 0 takes its top word, every time.
+Near 0, the likeliest word every time, shared where two tie. Far above 1, every word alike, whatever the scores said. A model offered at temperature 0 is meant to take its top word every time.
 ```
 ```python answer
 import math
@@ -606,7 +606,7 @@ check('one score alone', lambda: _rounded(log_sum_exp([3])), 3.0)
 check('the scores are left as they were', _kept, [1, 3, 2])
 ```
 ```done
-1000.69 and -999.31, where the plain sum stopped Python, and in the tools that models are trained with gives infinity and minus infinity. Softmax and this sum stand together in every loss of a model, and both take the largest away first.
+1000.69 and -999.31, where the plain sum stopped Python, and in the tools that models are trained with gives infinity and minus infinity. Softmax and this sum stand together in the loss of every model that gives its chances by softmax, and both take the largest away first.
 ```
 ```python answer
 import math
@@ -883,7 +883,7 @@ simContract(
           c.font = '13px sans-serif';
           c.fillText(`${words[at]} ${count}`, x, bottom + 18);
         });
-        c.fillText(`temperature ${state.t}, top ${state.k}: ${state.counts.reduce((a, b) => a + b, 0)} words drawn`, 12, view.height - 12);
+        c.fillText(`temperature ${Number(state.t.toFixed(2))}, top ${state.k}: ${state.counts.reduce((a, b) => a + b, 0)} words drawn`, 12, view.height - 12);
       },
       says: (state) => `${state.counts.reduce((a, b) => a + b, 0)} words drawn.`,
     },

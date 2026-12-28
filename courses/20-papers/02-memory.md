@@ -18,7 +18,7 @@ c -- the read gate --> out(What it shows):::2
 
 **The paper:** [*Long Short-Term Memory*](https://deeplearning.cs.cmu.edu/S20/document/readings/LSTM.pdf), 1997. **Rests on:** Neural networks, part 5.
 
-**In practice.** Networks of such cells, **LSTMs**, carried speech recognition and machine translation for years, until the Transformer of lesson 11. PyTorch and Keras each still have a layer called `LSTM`, used where readings come one step at a time.
+**In practice.** Networks of such cells, **LSTMs**, carried speech recognition and machine translation for years, until the Transformer, in part 3. PyTorch and Keras each still have a layer called `LSTM`, used where readings come one step at a time.
 
 > **Try it.** Write `cell`: add `x` times the write gate to what it holds, and show that times the read gate. Here the program sets the gates.
 
@@ -124,7 +124,8 @@ print('The cell with a keep gate shows', round(shown, 3))
 check('open, it keeps what it held', lambda: round(cell3(0.7, 0.0, -20, -20, 20)[0], 6), 0.7)
 check('shut, it empties', lambda: round(cell3(0.7, 0.0, -20, -20, -20)[0], 6), 0.0)
 check('shut, with the write gate open: the new in place of the old', lambda: round(cell3(0.7, 0.2, 20, -20, -20)[0], 6), 0.2)
-check('all three half open', lambda: cell3(1.0, 1.0, 0, 0, 0), (1.0, 0.5))
+check('all three half open', lambda: cell3(1.0, 3.0, 0, 0, 0), (2.0, 1.0))
+check('keep and write both open: the new is added to the old', lambda: round(cell3(0.5, 0.25, 20, -20, 20)[0], 6), 0.75)
 check('it shows what it holds through the read gate', lambda: round(cell3(0.5, 0.0, -20, 20, 20)[1], 6), 0.5)
 check('0.2 at the end, and not the two added', lambda: round(shown, 4), 0.2)
 ```
@@ -168,7 +169,7 @@ for t in range(STEPS):
 
 **The problem:** models that count which word follows which meet sentences they never read, and a count of nothing says nothing. "The cat is walking" teaches them nothing about "a dog was running".
 
-**What changed:** give each word a **place**, its **embedding**: a few numbers, learned (the paper says a *feature vector*). A network takes the last words' places and gives every next word a chance. The blame goes back into the places. Words used alike drift together, and what is learned of one holds for its neighbours.
+**What changed:** give each word a **place**, its **embedding**: a few numbers, learned (the paper says a *feature vector*). A network takes the last words' places and gives every next word a chance. The blame goes back into the places. Words used alike can drift together, and what is learned of one helps its neighbours.
 
 ```diagram
 across
@@ -223,7 +224,7 @@ for turn in range(301):
     loss = 0.0
     for a, b, came in THREES:
         p = chances(a, b)
-        loss -= math.log(p[came])
+        loss -= math.log(p[came])        # an error here: slope sends the places the wrong way
         x = C[a] + C[b]
         move = slope(p, came)
         for j in range(len(WORDS)):
@@ -264,7 +265,7 @@ check('"a dog runs" was never read, and has a fair chance', lambda: chances(AT['
 check('cat lies nearer to dog than to "the"', lambda: math.dist(C[AT['cat']], C[AT['dog']]) < math.dist(C[AT['cat']], C[AT['the']]))
 ```
 ```done
-A model that only counts, with nothing put by for what it never read, gives "a dog runs" no chance at all. A softmax gives every word some chance, so what matters is how large it is: here about a fifth. What this shows: places and a network that were learned, from eleven made-up sentences. The paper's network also has a middle layer, and read millions of words.
+A model that only counts, with nothing put by for what it never read, gives "a dog runs" no chance at all. A softmax gives every word some chance, so what matters is how large it is: here about a fifth. Before `slope` was written it was 0.17 already, since the scores learn too: this one number does not show what learning the places adds. Nor did `cat` and `dog` drift together: they began close by chance, and so few sentences left them further apart. What this shows: places and a network that were learned, from eleven made-up sentences. The paper's network also has a middle layer, and read millions of words.
 ```
 ```python answer
 import math
@@ -319,7 +320,7 @@ for turn in range(301):
 
 ```diagram
 across
-title: One thread for each number of c, walking along a row of a and down a column of b. The threads are arranged in blocks of 16 by 16
+title: One thread for each number of c, walking along a row of a and down a column of b. The threads are arranged in blocks, groups of 16 by 16
 row[A row of a]:::0 --> t(One thread):::1
 col[A column of b]:::0 --> t
 t -- the sum of their products --> n[One number of c]:::2
@@ -329,7 +330,7 @@ t -- the sum of their products --> n[One number of c]:::2
 
 **In practice.** Libraries such as cuBLAS provide matrix multiplication. One way to speed it up is to bring small blocks of both matrices into fast shared memory, where many threads can reuse them. This is called tiled matrix multiplication.
 
-> **Try it.** Write the kernel's loop, and read the two times. With no CUDA compiler the processor stands in, and they say nothing.
+> **Try it.** Write the kernel's loop, and read the two times. With no CUDA compiler the page stands in: its times mean nothing.
 
 ```cuda start product.cu
 #include <cuda_runtime.h>
@@ -436,7 +437,7 @@ int main() {
 0 of 777 numbers are wrong, with a of 37 by 50 and b of 50 by 21
 ```
 ```done
-Nothing in the sum changed, only how many are done at once. The paper puts another change first: the neuron `max(0, x)`, ReLU, from Neural networks part 1. Networks with it "train several times faster". What this shows: one matrix product worked out in parallel, and the time of the kernel alone. It does not show how much faster their network trained. And where the processor stood in for the card, the two times say nothing about a card.
+Nothing in the sum changed, only how many are done at once. The paper puts another change first: the neuron `max(0, x)`, ReLU, from Neural networks part 1. Networks with it "train several times faster". What this shows: one matrix product worked out in parallel, and the time of the kernel alone. It does not show how much faster their network trained. And where something stood in for the card, the two times say nothing about a card.
 ```
 ```cuda answer
 #include <cuda_runtime.h>
@@ -536,7 +537,7 @@ int main() {
 ## Only the places
 **When and where:** 2013, at Google in California. **Who:** Tomas Mikolov, Kai Chen, Greg Corrado and Jeffrey Dean.
 
-**The problem:** Bengio's places for words were good, and dear. The network over them was slow, so the texts it read stayed small.
+**The problem:** Bengio's places for words were good, but costly. The network over them was slow, so the texts it read stayed small.
 
 **What changed:** throw the network away. **Skip-gram** keeps only the places, and each word's place learns to predict the words around it. That is cheap enough to read 1.6 thousand million words in a day. And the places turned out to have directions that mean something: king less man plus woman lands nearest queen.
 
@@ -622,7 +623,7 @@ check('the same word at two places is two pairs', lambda: pairs(['a', 'a'], 1), 
 check('king less man plus woman', lambda: analogy('man', 'king', 'woman'), 'queen')
 check('man less king plus queen', lambda: analogy('king', 'man', 'queen'), 'woman')
 PLACE = {'low': [1, 0], 'high': [1, 2], 'far': [4, 0], 'both': [4, 2], 'east': [3, 0.2], 'none': [-1, -1]}
-WORDS = list(PLACE)
+WORDS, D = list(PLACE), 2
 check('by hand: low is to high as far is to both', lambda: analogy('low', 'high', 'far'), 'both')
 check('and far is to both as low is to high', lambda: analogy('far', 'both', 'low'), 'high')
 check('the three are left out, also where one of them is nearest', lambda: analogy('low', 'both', 'low'), 'east')

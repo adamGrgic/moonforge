@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { ProgramLab } from './labs.ts';
 import { keptIn, Places } from './places.ts';
-import { renamedIn, stepNames, STEPS_NAMED } from './restepped.ts';
-import { DONE, doneIn, RIGHT, rightIn } from './progress.ts';
+import { carryIn, renamedIn, stepNames, STEPS_NAMED } from './restepped.ts';
+import { AGAIN, againOf, askAgain, DONE, doneIn, markRight, RIGHT, rightIn } from './progress.ts';
 import { SETS, teach, Tree } from './tree.ts';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
@@ -30,6 +30,19 @@ test('a step put in before another leaves what a person wrote, and what was righ
   assert.deepEqual([...rightIn(kept.read(RIGHT))], ['r1-a--s-b', 'r1-a--s-c'], 'and nothing is right that was not answered');
 });
 
+test('a step that goes on and adds nothing is put into a part that ships, also beside code of theirs, and what was right and done stays', () => {
+  const kept = store();
+  const without = { ...lesson('r6-a'), lesson: 'Words.\n\n```file\na.py\n```\n\nThen.\n\n```file\nb.py\n```' };
+  ships('r6', without);
+  new Tree(kept, 'r6', true).write('r6-a', 'mine');
+  kept.write(RIGHT, JSON.stringify(['r6-a']));
+  kept.write(DONE, JSON.stringify(['c:r6:l-r6-a']));
+  ships('r6', { ...without, steps: [{ ...step('r6-a--s-b', 'b.py', ''), on: true }] });
+  const tree = new Tree(kept, 'r6', true);
+  assert.deepEqual(tree.children('f-r6-a').map((one) => one.id), ['l-r6-a', 'r6-a', 'r6-a--s-b']);
+  assert.deepEqual([tree.words('r6-a'), [...rightIn(kept.read(RIGHT))], [...doneIn(kept.read(DONE)!)]], ['mine', ['r6-a'], ['c:r6:l-r6-a']]);
+});
+
 test('a step whose code changed as it shipped is no longer marked right, and one that did not change still is', () => {
   const kept = store();
   ships('r2', lesson('r2-a', [step('r2-a--s-b', 'b.py'), step('r2-a--s-c', 'c.py')]));
@@ -38,6 +51,93 @@ test('a step whose code changed as it shipped is no longer marked right, and one
   ships('r2', lesson('r2-a', [step('r2-a--s-b', 'b.py', 'print("another")'), step('r2-a--s-c', 'c.py')]));
   new Tree(kept, 'r2', true);
   assert.deepEqual([...rightIn(kept.read(RIGHT))], ['r2-a', 'r2-a--s-c']);
+});
+
+const READS = 'ASK = """Read it.\n# Rules\n"""\nfor n in [3]:\n    # what it says\n    print(ASK, n)  # said\n';
+/** Someone who was right in both files of a lesson of part `of`, whose second then ships as `now`: as the app has it once it is read anew. */
+const shipsAgain = (of: string, now: string, { mine = null as string | null, more = {} as Partial<ProgramLab> } = {}) => {
+  const kept = store();
+  const [one, two] = [`${of}-a`, `${of}-a--s-b`];
+  ships(of, lesson(one, [step(two, 'b.py', READS)]));
+  const first = new Tree(kept, of, true);
+  if (mine !== null) first.write(two, mine);
+  markRight(kept, one, two);
+  kept.write(DONE, JSON.stringify([`c:${of}:l-${one}`]));
+  ships(of, { ...lesson(one, [{ ...step(two, 'b.py', now), ...more } as ProgramLab]), lesson: 'Newer words.' });
+  new Tree(kept, of, true);
+  return { kept, one, two, tree: new Tree(kept, of, true) };
+};
+
+test('a step that was right stays right where only its comments, an empty line or a space at a line’s end changed as it shipped', () => {
+  const same: [string, string][] = [
+    ['another comment', READS.replace('# what it says', '# what it asks for')],
+    ['another comment after code', READS.replace('# said', '# printed')],
+    ['a comment more', `# First of all.\n${READS}`],
+    ['an empty line more', READS.replace('for n', '\nfor n')],
+    ['a space at a line’s end', READS.replace('[3]:', '[3]: ')],
+  ];
+  for (const [at, [what, now]] of same.entries()) {
+    const { kept, one, two, tree } = shipsAgain(`r7${at}`, now);
+    assert.deepEqual([...tree.right], [one, two], what);
+    assert.deepEqual([[...tree.toAnswerAgain], kept.read(AGAIN)], [[], null], what);
+    assert.equal(tree.words(two), now, 'and it reads as it ships now');
+  }
+});
+
+test('a step whose code changed as it shipped is to be answered again, which is said until it is right again, also once all is read anew', () => {
+  const other: [string, string][] = [
+    ['another number', READS.replace('[3]', '[4]')],
+    ['another name', READS.replaceAll('n in', 'm in').replace(', n)', ', m)')],
+    ['another indent', READS.replace('    print', 'print')],
+    ['a # line between three quotes', READS.replace('# Rules', '# The rules')],
+  ];
+  for (const [at, [what, now]] of other.entries()) {
+    const { kept, one, two, tree } = shipsAgain(`r8${at}`, now);
+    assert.deepEqual([[...tree.right], [...tree.toAnswerAgain]], [[one], [two]], what);
+    assert.deepEqual([...doneIn(kept.read(DONE))], [`c:r8${at}:l-${one}`], 'a lesson that is done stays done');
+    markRight(kept, two);
+    const anew = new Tree(kept, `r8${at}`, true);
+    assert.deepEqual([[...anew.right], [...anew.toAnswerAgain], kept.read(AGAIN)], [[one, two], [], '[]'], what);
+  }
+});
+
+test('a step that was never right is not said to have been, however its code changed', () => {
+  const kept = store();
+  ships('r9', lesson('r9-a', [step('r9-a--s-b', 'b.py')]));
+  new Tree(kept, 'r9', true);
+  ships('r9', lesson('r9-a', [step('r9-a--s-b', 'b.py', 'print(4)')]));
+  assert.deepEqual([...new Tree(kept, 'r9', true).toAnswerAgain], []);
+});
+
+test('a step whose checks alone changed as it shipped stays right: a check that was mended is no fault of the learner’s', () => {
+  const { one, two, tree } = shipsAgain('r10', READS, { more: { tests: 'check(4)' } });
+  assert.deepEqual([[...tree.right], [...tree.toAnswerAgain]], [[one, two], []]);
+});
+
+test('the first program of a lesson stays right where its code changed, as it was', () => {
+  const kept = store();
+  ships('r11', lesson('r11-a'));
+  new Tree(kept, 'r11', true);
+  markRight(kept, 'r11-a');
+  ships('r11', { ...lesson('r11-a'), start: 'print("another")' });
+  const tree = new Tree(kept, 'r11', true);
+  assert.deepEqual([[...tree.right], [...tree.toAnswerAgain]], [['r11-a'], []]);
+});
+
+test('what a learner wrote in a step is never touched, and the newer version is offered them, also where only its comments changed', () => {
+  for (const [of, now, right] of [['r12', READS.replace('# said', '# printed'), true], ['r13', READS.replace('[3]', '[4]'), false]] as const) {
+    const { two, tree } = shipsAgain(of, now, { mine: 'mine = 1  # so' });
+    assert.equal(tree.words(two), 'mine = 1  # so');
+    assert.deepEqual(tree.update(`${of}-a`).map((one) => [one.step, one.mine, one.theirs]), [[two, 'mine = 1  # so', now]]);
+    assert.deepEqual([tree.right.has(two), tree.toAnswerAgain.has(two)], [right, !right]);
+  }
+});
+
+test('a step that is to be answered again under its old name is so under its new one', () => {
+  const kept = store();
+  askAgain(kept, 'x-a--2');
+  carryIn(kept, new Map([['x-a--2', 'x-a--s-b']]));
+  assert.deepEqual([...againOf(kept)], ['x-a--s-b']);
 });
 
 test('an id is renamed only as a whole word, in what is kept as JSON and in a line of the lessons done', () => {

@@ -4,7 +4,9 @@ import { blocksOf, inShort } from './ask/helper.ts';
 import { Bench } from './bench.ts';
 import { PAGE_WAY, ranAll } from './notebook.ts';
 import type { OnPage } from './seen.ts';
-import { actsOn, cellsIn, screenOf, seenIn, seenPages, seenParts } from './seen.ts';
+import { actsOn, aheadSaid, besideSaid, cellsIn, sightOf, screenOf, seenIn, seenPages, seenParts, simulationNow } from './seen.ts';
+import { activate, dock, group, type Dock, split } from '../../moonglass/src/core/dock.ts';
+import { openOnPage, pageDock } from './page.ts';
 
 const bench = () => {
   const held = new Map<string, string>();
@@ -54,6 +56,132 @@ test('the screen says the lab, the step, the line that runs next and every regis
   assert.match(said, /\| t1 \| the sum so far \| 9 \| 12 \|/);
 });
 
+test('a program that is a cell of no lesson is named with its id, whichever lesson is open, and act=go opens it', () => {
+  const on = bench();
+  const mine = on.tree.add('program', 'mine.py', null, { text: 'print(1)' });
+  const wrote = on.tree.addLesson({ title: 'My lesson', text: 'Mine to read.', files: [] });
+  for (const lesson of ['l-loop', wrote.id]) {
+    on.open(lesson);
+    for (const page of [null, pageOf(on)]) assert.ok(screenOf(on, { ...about, page }).includes(`- mine.py (program, id ${mine.id})`), `with ${lesson} open`);
+  }
+  const done: string[] = [];
+  act(on, 'go', { id: mine.id }, done);
+  assert.deepEqual(done, [`go ${mine.id}`]);
+});
+
+test('a simulation the agent made is named with its id in the tree it is told, and act=go opens it', () => {
+  const on = bench();
+  const made = on.tree.add('simulation', 'Bouncing ball', null, { from: 'made', text: '<p>' });
+  on.open('l-loop');
+  for (const page of [null, pageOf(on)]) assert.ok(screenOf(on, { ...about, page }).includes(`- Bouncing ball (simulation, id ${made.id})`));
+  const done: string[] = [];
+  act(on, 'go', { id: made.id }, done);
+  assert.deepEqual(done, [`go ${made.id}`]);
+});
+
+test('with a program, a simulation, a kept output or nothing in front, the agent is told that, and not that they are at a lesson', () => {
+  const on = bench();
+  on.open('l-loop');
+  const blank = () => true;
+  assert.equal(aheadSaid(on, 'notebook', blank), null);
+  assert.match(screenOf(on, { ...about, page: pageOf(on) }), /They work on the lesson on one page, with cell[\s\S]*## The lesson on their page: 1 · Add up with a loop/);
+  assert.match(screenOf(on, { ...about, ahead: aheadSaid(on, 'blank-1', blank) }), /They work on nothing yet: the tab in front is empty, and no lesson is in sight\.[\s\S]*## The lesson open behind it, which they do not see now: 1 · Add up/);
+  assert.equal(aheadSaid(on, 'blank-1', () => false), null, 'a tab opened by + with a lesson in it shows that');
+  const made = on.tree.add('simulation', 'Bouncing ball', null, { from: 'made', text: '<p>' });
+  on.open(made.id);
+  assert.ok(screenOf(on, { ...about, ahead: aheadSaid(on, 'made', blank) }).includes(`They look at the simulation Bouncing ball (id ${made.id}), in a tab of its own: no lesson is in sight.`));
+  const output = on.tree.keep(on.code!, 'chart', 'Counting down', '{}');
+  on.open(output.id);
+  assert.ok(aheadSaid(on, 'artifacts', blank)!.startsWith(`They look at the kept output Counting down (id ${output.id})`));
+  const mine = on.tree.add('program', 'mine.py', null, { text: 'print(1)' });
+  const folder = on.tree.add('folder', 'Tries', null);
+  const other = on.tree.add('program', 'other.py', folder.id, { text: 'print(1)' });
+  for (const [file, title] of [[other, 'Tries'], [mine, 'mine.py']] as const) {
+    on.open(file.id);
+    assert.equal(on.folder.lesson, null);
+    const said = screenOf(on, { ...about, page: pageOf(on) });
+    assert.match(said, /They work on a page with no lesson open, with cell 1/);
+    assert.ok(said.includes(`## On their page, with no lesson open: ${title}`), title);
+    assert.ok(!said.includes('The lesson on their page'));
+  }
+});
+
+/** The page with a panel opened on it, or a tab of it pressed: it is in front. */
+const pressed = (was: Dock, view: string): Dock => activate(openOnPage(was, view), view);
+/** What Ask lists under its name, by name: with the page, or with the panels chosen in View. */
+const listed = (on: Bench, state: Dock, paged = true) => seenPages(on, sightOf(state, paged)).map((one) => one.name);
+
+test('a simulation or a kept output in front heads what Ask lists, the lesson and the file behind it after it; back on the lesson all is as before', () => {
+  const on = bench();
+  on.open('l-loop');
+  const before = listed(on, pageDock());
+  assert.ok(before.length === 2 && before.includes('loop.s'));
+  // A page that is not written to the contract says nothing of itself, and is named all the same.
+  const made = on.tree.add('simulation', 'Bouncing ball', null, { from: 'made', text: '<p>' });
+  on.open(made.id);
+  const over = pressed(pageDock(), 'made');
+  assert.deepEqual(seenPages(on, sightOf(over, true))[0], { name: 'Bouncing ball', id: made.id });
+  assert.deepEqual(listed(on, over), ['Bouncing ball', ...before]);
+  assert.deepEqual(listed(on, pressed(over, 'notebook')), before, 'the simulation’s tab is there still, behind');
+  const output = on.tree.keep(on.tree.get('loop')!, 'chart', 'Counting down', '{}');
+  on.open(output.id);
+  const kept = pressed(over, 'artifacts');
+  assert.deepEqual(listed(on, kept), ['Counting down', ...before]);
+  assert.deepEqual(listed(on, pressed(kept, 'notebook')), before);
+});
+
+test('of two tabs, one with a lesson and one with a simulation, Ask lists the simulation only while that is the one in front', () => {
+  const on = bench();
+  on.open('l-loop');
+  on.open(on.tree.add('simulation', 'Bouncing ball', null, { text: '<p>' }).id);
+  let state = pressed(pressed(pageDock(), 'blank-1'), 'made');
+  for (const [view, first] of [['made', true], ['blank-1', false], ['made', true], ['notebook', false]] as const) {
+    state = pressed(state, view);
+    const names = listed(on, state);
+    assert.deepEqual([names[0] === 'Bouncing ball', names.includes('Bouncing ball')], [first, first], view);
+  }
+});
+
+test('with the panels chosen in View, a simulation beside a program is told with it, and does not push it away', () => {
+  const on = bench();
+  on.open('l-loop');
+  const before = listed(on, pageDock());
+  const made = on.tree.add('simulation', 'Bouncing ball', null, { text: '<p>' });
+  on.open(made.id);
+  const panels = (front: string) => activate(dock(split('whole', 'row', { ratio: 0.5 }, group('code', ['assembly']), group('see', ['output', 'made']))), front);
+  assert.deepEqual(listed(on, panels('made'), false), [...before, 'Bouncing ball']);
+  assert.deepEqual(listed(on, panels('output'), false), before, 'behind another panel it is not in sight');
+  const sight = sightOf(panels('made'), false);
+  const said = screenOf(on, { ...about, ahead: aheadSaid(on, sight.front, () => true), beside: besideSaid(on, sight) });
+  assert.ok(said.includes(`They work on **loop.s** (\`loop\`). Beside it they see the simulation Bouncing ball (id ${made.id}).`));
+  assert.ok(!said.includes('behind it'));
+});
+
+test('with a simulation in front, the lesson and the file behind it are told whole, as what they do not see now', () => {
+  const on = bench();
+  on.open('l-loop');
+  const page = pageOf(on);
+  on.open(on.tree.add('simulation', 'Bouncing ball', null, { text: '<p>' }).id);
+  const ahead = aheadSaid(on, 'made', () => true);
+  // The page as it was drawn last is not told as what is in sight, should it be there still.
+  for (const drawn of [null, page]) {
+    const said = screenOf(on, { ...about, open: ['Notebook', 'Made for you'], ahead, page: drawn });
+    assert.match(said, /They look at the simulation Bouncing ball[\s\S]*## The lesson open behind it, which they do not see now: 1 · Add up[\s\S]*## The file open behind it, which they do not see now: loop\.s \(assembly, id loop\)[\s\S]*addi t0, t0, -1/);
+    assert.doesNotMatch(said, /They work on|They see it as a notebook|The lesson on their page/);
+  }
+  assert.doesNotMatch(screenOf(on, { ...about, page }), /behind it|They look at/, 'back on the lesson');
+});
+
+test('the simulation that plays is named, and said to be out of sight while something else is in front', () => {
+  const on = bench();
+  assert.equal(simulationNow(on, sightOf(pageDock(), true)), null);
+  const made = on.tree.add('simulation', 'Bouncing ball', null, { text: '<p>' });
+  on.open(made.id);
+  const over = pressed(pageDock(), 'made');
+  assert.deepEqual(simulationNow(on, sightOf(over, true)), { name: 'Bouncing ball', id: made.id, seen: true });
+  assert.deepEqual(simulationNow(on, sightOf(pressed(over, 'notebook'), true)), { name: 'Bouncing ball', id: made.id, seen: false });
+});
+
 test('it says what is wrong in the code, what is selected and how an answer went', () => {
   const on = bench();
   on.write('loop', 'ad t0, t0, t0');
@@ -74,7 +202,49 @@ test('the memory of the list is there, and the shader is its own screen', () => 
   assert.doesNotMatch(screenOf(on, about), /Register/);
 });
 
-test('what it is shown is said to the person in a few words', () => assert.equal(seenIn(bench(), 'bnez t0, loop  # not zero yet? go round again'), 'loop.s · step 0 of 17 · “bnez t0, loop # not zero…”'));
+test('the agent is told where a program runs: in the page, or on their computer behind a wall', () => {
+  const on = bench();
+  on.programs.here = { javascript: () => new Promise(() => {}) };
+  on.open(on.tree.add('program', 'one.js', null, { text: 'x' }).id);
+  assert.match(screenOf(on, about), /## Their program \(JavaScript; run in the page, with only what comes with the language: no network, no files/);
+  on.open(on.tree.add('program', 'one.py', null, { text: 'x' }).id);
+  assert.match(screenOf(on, about), /## Their program \(Python; run on their computer behind a wall, with no network/);
+});
+
+test('the agent is told that a program is running now, before what the run before it gave, beside the panels and on the page', async () => {
+  const came = (output: string) => ({ stage: 'run', output, errors: '', exit: 0, ms: 12, stopped: null });
+  const now = 'It is running now, and what this run gives is not here yet.';
+  for (const before of [null, 'before', '']) {
+    const on = bench();
+    const file = on.tree.add('program', 'one.js', null, { text: 'x' });
+    on.open(file.id);
+    const told = () => {
+      const page = pageOf(on);
+      assert.ok(page.pieces.some((one) => one.file === file.id), 'its cell is on the page');
+      return [screenOf(on, about), screenOf(on, { ...about, page })];
+    };
+    on.programs.here = { javascript: () => Promise.resolve(came(before ?? '')) };
+    if (before !== null) await on.runProgram();
+    for (const said of told()) assert.ok(!said.includes('running now'), 'nothing runs yet');
+
+    on.programs.here = { javascript: () => Promise.reject(new Error('It did not open.')) };
+    await on.runProgram();
+    for (const said of told()) {
+      assert.ok(!said.includes('running now'), 'one that was refused does not run');
+      assert.match(said, before === null ? /They have not run it yet\./ : /Its last run/);
+    }
+
+    on.programs.here = { javascript: () => new Promise(() => {}) };
+    void on.runProgram();
+    for (const said of told()) {
+      assert.equal(said.split(now).length, 2, 'it is said once');
+      if (before === null) assert.doesNotMatch(said, /Its last run|have not run it/, 'there was no run before');
+      else assert.ok(said.indexOf(now) < said.indexOf('Its last run'), 'and before what the last run gave');
+    }
+  }
+});
+
+test('what it is shown is said to the person in a few words',() => assert.equal(seenIn(bench(), 'bnez t0, loop  # not zero yet? go round again'), 'loop.s · step 0 of 17 · “bnez t0, loop # not zero…”'));
 
 test('the file it is shown is named apart from the rest of the line, with the id that goes to it, and the step stays beside it', () => {
   const on = bench();

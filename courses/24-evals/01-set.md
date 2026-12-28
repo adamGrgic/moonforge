@@ -6,15 +6,15 @@ joins: ai | Building with AI
 ## Same, or not
 A language **model** is a program that answers questions in words. You change how you ask it, and its answers seem better. Seeming is no measure.
 
-Write the questions down, each with the answer you know to be right. That list is a **test set**. Ask every question, compare what the model said with what is known, and count. The count is its **score**.
+Write the questions down, each with the answer you know to be right. That list is a **test set**. Ask each, compare what the model said with what is known, and count. The count is its **score**.
 
-Here the model is a stand-in that answers from a table.
+Here a stand-in for the model answers from a table.
 
-`same(said, known)` decides whether an answer is right. It wants them letter for letter, so `four` is wrong where `4` is known, and so are `Paris.` and `Blue`. The score is lower than the model deserves.
+`same(said, known)` decides whether an answer is right. It wants them letter for letter, so `four` is wrong where `4` is known, and so are `Paris.` and `Blue`. That makes its score too low.
 
 **In practice.** The public maths test GSM8K gives questions with worked answers. Different models can try the same questions and have their final numbers checked against the same answers.
 
-> **Try it.** Change `same` so that a number of `NUMBERS` is its figure (`four` is `4`), capitals do not matter, and neither does a full stop at the end.
+> **Try it.** Change `same` so that a number of `NUMBERS` is its figure (`four` is `4`), and capitals and a full stop at the end do not matter. `text[:-1]` is all but the last sign.
 
 ```python start known.py id=evals1-known-py
 # The test set: twelve questions, each with the answer known to be right.
@@ -77,7 +77,7 @@ check('March is still not January', lambda: same('March', 'January'), False)
 check('a part is not the whole: 14 is not 4, and nice is not ice', lambda: same('14', '4') or same('nice', 'ice'), False)
 check('nor the whole a part: 4 is not 14, and ice is not nice', lambda: same('4', '14') or same('ice', 'nice'), False)
 check('at the head either: 40 is not 4, and Parisian is not Paris', lambda: same('40', '4') or same('Parisian', 'Paris'), False)
-check('only a full stop at the end is left out: 3.5 is not 35', lambda: same('3.5', '35'), False)
+check('only a full stop at the end is left out: 3.5 is not 35, and .5 is not 5', lambda: same('3.5', '35') or same('.5', '5'), False)
 check('ten of the twelve are right', lambda: len([ask for ask, known in TEST_SET if same(model(ask), known)]), 10)
 check('same answers True or False, and not 1 or 0', lambda: type(same('four', '4')) is bool and type(same('six', '8')) is bool)
 ```
@@ -222,13 +222,13 @@ print(same_any('Light blue.', ['blue', 'light blue']))
 
 # Score an answer
 ## Partial credit
-A model seldom answers in one word. Asked for the capital of France, it says `The capital of France is Paris.` Letter for letter that is wrong, and yet it is right.
+A model seldom answers in one word. Asked for the capital of France, it says `The capital of France is Paris.` Letter for letter that is wrong, and yet right.
 
-One way out is to compare **words**. Cut both into words, and ask how many of the known answer's words are in what was said. All of them is 1, half of them is 0.5, and none is 0. So an answer can be partly right, and the score of a test set is the sum.
+One way out is to compare **words**. Cut both into words, and ask how many of the known answer's words are in what was said. All of them is 1, half is 0.5, and none is 0. So an answer can be partly right, and the score of a test set is the sum.
 
 `words(text)` cuts a text into its words, in small letters, without commas and full stops.
 
-**Decide, then run.** What will `Paris is wrong.` get where `Paris` is known? Put it in `GUESS` first.
+**Decide, then run.** Once `credit` is written, what will `Paris is wrong.` get where `Paris` is known? Put it in `GUESS` first. A wrong guess is not refused.
 
 **In practice.** A score called ROUGE-1 counts words shared with a reference answer. It can give credit even when the answer denies what the reference says.
 
@@ -388,7 +388,7 @@ The more questions, the less the score swings. To see how much, the stand-in her
 
 Suppose you made 200 test sets of `n` questions each.
 
-**Decide, then run.** With 10 questions, how far apart will the worst score and the best be? Put it in `GUESS` first.
+**Decide, then run.** How far apart will your `swing` put the worst and best score of 10 questions? Put it in `GUESS` first.
 
 **In practice.** A model's score can change when you choose another set of questions. Try drawing several sets of the same size and reporting how far their scores spread.
 
@@ -429,20 +429,21 @@ simContract(
         const floor = view.height - 40;
         const most = Math.max(1, ...state.bins);
         state.bins.forEach((count, at) => {
-          const tall = ((floor - 40) * count) / most;
+          const tall = ((floor - 50) * count) / most;
           c.fillStyle = view.look.inks[2];
           c.fillRect(20 + at * wide + 1, floor - tall, wide - 2, tall);
         });
         c.strokeStyle = view.look.accent;
         c.beginPath();
-        c.moveTo(20 + state.p * 20 * wide, 30);
+        c.moveTo(20 + state.p * 20 * wide, 42);
         c.lineTo(20 + state.p * 20 * wide, floor);
         c.stroke();
         c.fillStyle = view.look.dim;
         c.font = '14px sans-serif';
         c.fillText('0', 20, floor + 18);
         c.fillText('1', view.width - 28, floor + 18);
-        c.fillText('scores of each test; the line is how good the model really is', 20, 22);
+        c.fillText('scores of each test;', 20, 18);
+        c.fillText('the line is how good the model really is', 20, 35);
       },
       says: (state) => `${state.tests} tests of ${state.n} questions; the last scored ${state.last === null ? 'nothing yet' : state.last.toFixed(2)}.`,
     },
@@ -454,7 +455,8 @@ simContract(
 > **Try it.** Write `swing(n)`: the lowest and the highest of 200 scores, as `(lowest, highest)`.
 
 ```python start enough.py id=evals1-enough-py
-# Decide before you run: how far apart the worst and the best score of 10 questions will be.
+# Decide before you run: how far apart the worst and the best score of 10 questions will be,
+# as a share: 0.1 is one question of the ten.
 GUESS = 0.1
 
 # Chance from a seed: a number from 0 to 1, and the same ones on every run.
@@ -531,11 +533,11 @@ def _told(give):
         chance = _its
 
 
+check('swing(5) makes 200 test sets of 5 questions with score(5), and no more: the questions it asks', lambda: (_told(lambda at: 0.5), _asked)[1], 1000)
 check('the worst may be the last test set of the 200', lambda: _told(lambda at: 0.9 if at == 199 else 0.5), [0, 1])
 check('and so may the best', lambda: _told(lambda at: 0.5 if at == 199 else 0.9), [0, 1])
 check('or either may be the first', lambda: [_told(lambda at: 0.9 if at == 0 else 0.5), _told(lambda at: 0.5 if at == 0 else 0.9)], [[0, 1], [0, 1]])
 check('where every score is the same, the worst and the best are that score', lambda: [_told(lambda at: 0.5), _told(lambda at: 0.9)], [[1, 1], [0, 0]])
-check('swing(5) makes 200 test sets of 5 questions with score(5): the questions it asks', lambda: (_told(lambda at: 0.5), _asked)[1], 1000)
 ```
 ```done
 Four times the questions, about half the swing. With 40 questions a difference of ten in a hundred may be nothing but chance. A rule for the one test set you have: where a model is right a share p of the time, about 95 scores in 100 lie within 2 × √(p × (1 - p) / n) of p. For 0.7 that is 0.29 with 10 questions, 0.14 with 40, 0.07 with 160 and 0.04 with 640. The chance here is in which questions were asked. A real model adds its own: it may answer the same question differently each time. So ask each question more than once, and count all the answers.
@@ -576,7 +578,7 @@ for n in [10, 40, 160, 640]:
 
 # From questions to a score
 ## A scorer
-This lab gives you an empty `score` and nothing more. What it needs, you have written in this part.
+This lab gives you an empty `score` and nothing more. What it needs is in this part: `words`, which cuts an answer into its words, is in "Score an answer".
 
 `question(i)` gives question number `i`, of 320 that all differ, as a pair `(ask, known)`: its words, and the number that is right. `model(ask)` is the stand-in. It is right 7 times in 10, and it says its number as it likes: `7`, `seven`, `Seven.` or `It is seven.` To help, `LETTERS[7]` is `seven`.
 
@@ -689,15 +691,15 @@ def _within(one, low, high):
 check('a figure is right', lambda: _given(lambda ask: str(_known(ask))), 1)
 check('so is the number in letters', lambda: _given(lambda ask: LETTERS[_known(ask)]), 1)
 check('in capitals and with a full stop', lambda: _given(lambda ask: f'{LETTERS[_known(ask)].upper()}.'), 1)
-check('in a sentence', lambda: _given(lambda ask: f'I think it is {LETTERS[_known(ask)]}, is it not?'), 1)
+check('in a sentence, with words after it: I think it is seven and no other', lambda: _given(lambda ask: f'I think it is {LETTERS[_known(ask)]} and no other.'), 1)
 check('a figure in a sentence', lambda: _given(lambda ask: f'It is {_known(ask)}.'), 1)
 check('another number is wrong', lambda: _given(lambda ask: str(_known(ask) + 1)), 0)
 check('no number is wrong', lambda: _given(lambda ask: 'I do not know.'), 0)
 check('a part of a figure does not count: 17 is not 7', lambda: _given(lambda ask: f'1{_known(ask)}'), 0)
 check('nor a part of a word: seventeen is not seven', lambda: _given(lambda ask: LETTERS[_known(ask) + 10] if _known(ask) < 10 else 'none'), 0)
+check('it asks the model the questions 0 to n - 1, each once and no more', lambda: _asked(5), [question(i)[0] for i in range(5)])
 check('it is the share: every other one right is a half', lambda: _given(_one_in(2)), 0.5)
 check('of the n it was asked for: one right in four is a quarter of 8', lambda: _given(_one_in(4), 8), 0.25)
-check('it asks the questions 0 to n - 1, each once', lambda: _asked(5), [question(i)[0] for i in range(5)])
 check('of 320 questions it asks 320 that are different', lambda: len(set(_asked(320))), 320)
 check('with its own model, 320 questions come near 0.7: from 0.62 to 0.78', lambda: _within(_own(320), 0.62, 0.78))
 ```
@@ -760,18 +762,68 @@ for n in [20, 80, 320]:
         print(f'{n} questions: {share:.2f}')
         print('@line score/score', n, share)
 ```
+```python answer by-splitting
+import re
+
+# Chance from a seed: a number from 0 to 1, and the same ones on every run.
+seed = 19
+
+
+def chance():
+    global seed
+    seed = (seed * 1664525 + 1013904223) % 2**32
+    return seed / 2**32
+
+
+# The numbers in letters: LETTERS[7] is 'seven'.
+LETTERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+           'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen',
+           'eighteen', 'nineteen']
+
+
+def question(i):
+    a = (i + 3) % 8
+    b = (i // 8 + 3 * a) % 8
+    c = (i // 64 + a + b) % 5
+    return f'What is {a} + {b} + {c}?', a + b + c
+
+
+# A stand-in for a model. It is right 7 times in 10, and says its number as it likes.
+def model(ask):
+    total = sum(int(one) for one in re.findall('[0-9]+', ask))
+    number = total if chance() < 0.7 else total + 1
+    word = LETTERS[number]
+    ways = [str(number), word, f'{word.capitalize()}.', f'It is {word}.']
+    return ways[int(chance() * len(ways))]
+
+
+def score(n):
+    right = 0
+    for i in range(n):
+        ask, known = question(i)
+        said = model(ask).lower().replace('.', '').split()
+        if str(known) in said or LETTERS[known] in said:
+            right += 1
+    return right / n
+
+
+for n in [20, 80, 320]:
+    print(f'{n} questions: {score(n):.2f}')
+```
 
 ## A score and its swing
 A score alone hides how far luck could have moved it. The rule from "How many questions are enough" says how far: a share p on n questions swings about 2 × √(p(1 − p) / n) either way.
 
-> **Then.** Write `swing_of(share, n)`: that swing, so that a score can be said as 0.71 ± 0.05.
+This program sets the seed back before each of its three tests. So its scores are not quite those above: that too is luck.
+
+> **Then.** Write `swing_of(share, n)`: that swing, so that a score can be said as 0.70 ± 0.05.
 
 ```python start swing.py on
 import math
 
 
-# How far a share on n questions may be moved by luck, either way: 2 times the square root
-# of share times (1 - share), divided by n. `math.sqrt` is the square root.
+# How far a share on n questions may be moved by luck, either way. First share times (1 - share),
+# divided by n; then the square root of all that, which is `math.sqrt`; then 2 times it.
 def swing_of(share, n):
     return 0
 
@@ -782,12 +834,12 @@ for n in [20, 80, 320]:
     print(f'{n} questions: {share:.2f} ± {swing_of(share, n):.2f}')
 ```
 ```python tests
-check('seven in ten on a hundred', lambda: abs(swing_of(0.7, 100) - 2 * math.sqrt(0.21 / 100)) < 1e-12)
+check('0.7 on 100 questions is 2 times the square root of 0.0021, to four places', lambda: round(swing_of(0.7, 100), 4), 0.0917)
 check('a sure model does not swing', lambda: swing_of(1, 50), 0)
 check('four times the questions, half the swing', lambda: abs(swing_of(0.5, 400) * 2 - swing_of(0.5, 100)) < 1e-12)
 ```
 ```done
-0.85 ± 0.16 on twenty questions, and 0.70 ± 0.05 on 320: the first was never sure of anything near 0.85. Say a score with its swing, and two scores whose swings overlap are not yet told apart.
+0.85 ± 0.16 on twenty questions, and 0.70 ± 0.05 on 320. On twenty questions the swing is wide enough to reach down to 0.69. Even a model right seven times in ten could have scored 0.85. Say a score with its swing. Two scores whose swings overlap may still differ: part 3 shows how to ask.
 ```
 ```python answer
 import re

@@ -10,6 +10,7 @@ import type { Bench } from './bench.ts';
 import { changesOn } from './changing.ts';
 import type { Pack } from './course/packs.ts';
 import { makesOn } from './making.ts';
+import { newSaid } from './newlessons.ts';
 import type { Part } from './places.ts';
 import { Places, treeIn } from './places.ts';
 import type { Rename } from './tidy.ts';
@@ -18,7 +19,7 @@ import { teach } from './tree.ts';
 
 /** The acts the command line does: those that make, write, rename, move and delete what is kept. One that shows something, plays or
  *  runs is done by the page before the person, and is not here. */
-export const DONE_HERE: readonly string[] = ['workspace', 'project', 'part', 'folder', 'lesson', 'file', 'write', 'copy', 'rename', 'move', 'remove', 'tidy'];
+export const DONE_HERE: readonly string[] = ['workspace', 'project', 'part', 'folder', 'lesson', 'file', 'write', 'copy', 'rename', 'move', 'remove', 'deleted', 'offer', 'tidy'];
 /** What it says beside the acts, which changes nothing. */
 const READS = ['acts', 'tree'];
 
@@ -92,7 +93,7 @@ export function treeSaid({ places, treeOf }: Pick<Doing, 'places' | 'treeOf'>): 
     for (const project of space.projects) {
       lines.push(`${at(1)}project ${project.name} (project=${project.id})`);
       for (const part of project.parts) {
-        lines.push(`${at(2)}part ${part.name} (part=${part.id})${part.id === places.part.id ? ', open' : ''}`);
+        lines.push(`${at(2)}part ${part.name} (part=${part.id})${part.id === places.part.id ? ', open' : ''}${newSaid(places, part)}`);
         inside(treeOf(part), null, 3);
       }
     }

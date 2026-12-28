@@ -98,7 +98,7 @@ What if the model gave the word that came the chance 0? It said the word was imp
 
 One such word, and the surprise of a whole text is endless along with it. Training code guards against this: no chance is taken as smaller than a tiny number, such as `1e-12`.
 
-> **Then.** Write your guess in `AT_ZERO`, and then `guarded(p)`: the surprise, with that guard.
+> **Then.** Write your guess in `AT_ZERO`: a number, or `math.inf` for one without end. Then write `guarded(p)`: the surprise, with that guard.
 
 ```python start guard.py on
 # math.log2, but that it goes on at 0. However often 1 is halved it is never 0, so no number of
@@ -171,13 +171,13 @@ def guarded(p):
 ## The surprise of a whole hat
 Surprise is for one word that came. How surprising is a whole hat, before anything is drawn?
 
-Take the average. A word's surprise counts as often as the word comes, so multiply it by the word's chance, and add these up. Such an average is an **expected value**. This one is the **entropy** of the hat, in bits.
+Take the average. A word's surprise counts as often as the word comes, so multiply it by the word's chance, and add up. Such an average is an expected value, as in Chance in numbers. This one is the **entropy** of the hat, in bits.
 
 - A coin, 0.5 and 0.5: 1 bit.
 - Four words alike: 2 bits. No word is a better guess than another.
 - One word sure: 0 bits. Nothing is left to learn.
 
-Flat chances have a high entropy, and sharp ones a low one.
+Flat chances have a high entropy, sharp ones a low one.
 
 A word with chance 0 never comes, so it adds nothing. Leave it out: the computer cannot multiply 0 by its endless surprise.
 
@@ -284,7 +284,7 @@ check('the order you decided', lambda: list(ORDER), ['leaning', 'one', 'halves']
 check('and the entropies agree', lambda: sorted(ORDER, key=lambda name: entropy(hats[name]), reverse=True) == list(ORDER))
 ```
 ```done
-The halves are least unsure, at 1 bit: two words are left out entirely, and that rules out the most. A hat that leaves every word some chance stays unsure, even where it leans.
+The halves are least unsure, at 1 bit: two words are left out entirely, and that rules out the most. The other two leave every word some chance, and are less sure, though both lean.
 ```
 ```python answer
 import math
@@ -443,6 +443,14 @@ def _lowest():
     return None if None in tried else _rounded(min(tried))
 
 
+def _not_left_out():
+    try:
+        paid = cross_entropy([0.5, 0.5], [1, 0])
+    except (ValueError, ArithmeticError):
+        return True
+    return paid is not None and paid > 10
+
+
 _hat = [0.5, 0.3, 0.2]
 check('surprise, written again: 1/2, 1/8 and 0.2', lambda: _rounded([surprise(p) for p in [0.5, 0.125, 0.2]]), [1, 3, 2.3219])
 check('a model that is right has the entropy of the truth', lambda: _rounded(cross_entropy(_hat, _hat)), 1.4855)
@@ -452,6 +460,7 @@ check('the hat believed the wrong way round', lambda: _rounded(cross_entropy(_ha
 check('a coin of 0.7 believed to be 0.9', lambda: _rounded(cross_entropy([0.7, 0.3], [0.9, 0.1])), 1.103)
 check('one word sure, and given 1 chance in 8', lambda: _rounded(cross_entropy([0, 1, 0], [0.25, 0.125, 0.625])), 3.0)
 check('a word that never comes adds nothing, though the model gives it 0 too', lambda: _rounded(cross_entropy([1, 0], [1, 0])), 0.0)
+check('a word that does come is not left out where the model gives it 0', _not_left_out)
 check('of the beliefs from 0.05 to 0.95, the lowest is the entropy of the truth', _lowest, 0.8813)
 ```
 ```done
@@ -483,6 +492,46 @@ for i in range(1, 20):
     heads = i / 20
     print('@line bits/cross-entropy', heads, cross_entropy(truth, [heads, 1 - heads]))
     print('@line bits/entropy-of-the-truth', heads, entropy(truth))
+```
+
+```python answer goes-on-at-0
+import math
+
+
+def surprise(p):
+    if p == 0:
+        return math.inf
+    return -math.log2(p)
+
+
+def cross_entropy(p, q):
+    together = 0
+    for comes, believed in zip(p, q):
+        if comes > 0:
+            together += comes * surprise(believed)
+    return together
+```
+```python fails belief-of-0-left-out
+import math
+
+
+def surprise(p):
+    return -math.log2(p)
+
+
+def cross_entropy(p, q):
+    return sum([comes * surprise(believed) for comes, believed in zip(p, q) if believed > 0])
+```
+```python fails either-0-left-out
+import math
+
+
+def surprise(p):
+    return -math.log2(p)
+
+
+def cross_entropy(p, q):
+    return sum([comes * surprise(believed) for comes, believed in zip(p, q) if comes > 0 and believed > 0])
 ```
 
 ## A belief of 0
@@ -679,7 +728,7 @@ for i in range(21):
 ## Without making the chance first
 In `loss([1000, 0], 1)` the chance rounds to 0 before its logarithm is taken. `math.log(0)` stops Python with an error, and the tools that models are trained with go on: there the loss is `inf`. Yet the loss is no more than 1000: the model was sure by a score of 1000, and wrong.
 
-The logarithm undoes the `math.exp` inside softmax. So `-math.log` of the right word's chance is the logarithm of the sum of `math.exp` of every score, less the right word's score. In that sum, take the largest away first.
+The logarithm undoes the `math.exp` inside softmax, and it turns a division into a minus: `math.log(a / b)` is `math.log(a) - math.log(b)`. So `-math.log` of the right word's chance is the logarithm of the sum of `math.exp` of every score, less the right word's score. In that sum, take the largest away first, and add it back to the logarithm, as `log_sum_exp` did in From scores to chances.
 
 > **Then.** Write `stable_loss(scores, right)` that way, with no chance made.
 
@@ -702,6 +751,7 @@ def stable_loss(scores, right):
     return loss(scores, right)
 
 
+# Where this prints -0.0, it is 0, with the minus sign Python kept.
 print('sure and right:', stable_loss([1000, 0], 0))
 print('sure and wrong:', stable_loss([1000, 0], 1), ' where loss says', loss([1000, 0], 1))
 ```
@@ -820,7 +870,7 @@ print('sat cat the: knows nothing', said(loss_of(blank, odd)))
 print('sat cat the: has learned  ', said(loss_of(taught, odd)))
 ```
 ```python tests
-from math import floor as _floor, inf as _inf, isfinite as _isfinite
+from math import floor as _floor, isfinite as _isfinite
 
 
 def _rounded(one):
@@ -846,7 +896,7 @@ check('and the same on a shorter text: it is the mean, not the sum', lambda: _ro
 check('the model that has learned, on the text', lambda: _rounded(loss_of(taught, text)), 0.2649)
 check('on two words: cat, given that the came last', lambda: _rounded(loss_of(taught, [0, 1])), 0.3397)
 check('on a text it finds unlikely: sat cat the', lambda: _rounded(loss_of(taught, [2, 1, 0])), 5.02)
-check('a word that came with the chance 0 costs without end', lambda: loss_of([[1000, 0], [0, 0]], [0, 1]), _inf)
+check('a word whose chance rounds to 0 costs 1000, or without end, and stops nothing', lambda: (loss_of([[1000, 0], [0, 0]], [0, 1]) or 0) > 999)
 ```
 ```done
 This is the number a training loop prints: the mean loss for each token, in nats. Knowing nothing about four words costs log 4, which is 1.386, on any text. The model that has learned pays less only on text like what it learned from: 0.265 on the text it predicts well, and 5.020 on `sat cat the`, far more than knowing nothing. And e to the power of this loss is the **perplexity**: 4 for a model that knows nothing of four words.
@@ -892,6 +942,49 @@ print('the text:    knows nothing', said(loss_of(blank, text)))
 print('the text:    has learned  ', said(loss_of(taught, text)))
 print('sat cat the: knows nothing', said(loss_of(blank, odd)))
 print('sat cat the: has learned  ', said(loss_of(taught, odd)))
+```
+
+```python answer straight-from-the-scores
+import math
+
+text = [0, 1, 2, 0, 3, 2, 0, 1, 2]
+blank = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+taught = [[-2, 2, -2, 1], [-2, -2, 3, -2], [3, -2, -2, -2], [-2, -2, 3, -2]]
+
+
+def softmax(scores):
+    largest = max(scores)
+    raised = [math.exp(score - largest) for score in scores]
+    total = sum(raised)
+    return [one / total for one in raised]
+
+
+def loss_of(scores, text):
+    together = 0
+    for before, after in zip(text, text[1:]):
+        row = scores[before]
+        largest = max(row)
+        together += largest + math.log(sum([math.exp(score - largest) for score in row])) - row[after]
+    return together / (len(text) - 1)
+```
+```python fails stops-at-0
+import math
+
+text = [0, 1, 2, 0, 3, 2, 0, 1, 2]
+blank = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+taught = [[-2, 2, -2, 1], [-2, -2, 3, -2], [3, -2, -2, -2], [-2, -2, 3, -2]]
+
+
+def softmax(scores):
+    largest = max(scores)
+    raised = [math.exp(score - largest) for score in scores]
+    total = sum(raised)
+    return [one / total for one in raised]
+
+
+def loss_of(scores, text):
+    losses = [-math.log(softmax(scores[before])[after]) for before, after in zip(text, text[1:])]
+    return sum(losses) / len(losses)
 ```
 
 ## A model made of counts
@@ -1020,10 +1113,12 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const left = 40;
         const right = view.width - 16;
         const top = 20;
-        const bottom = view.height - 40;
+        const bottom = view.height - 40 - foot;
         const y = (v) => bottom - (v / 1.5) * (bottom - top);
         c.strokeStyle = view.look.faint;
         c.lineWidth = 1;
@@ -1051,7 +1146,8 @@ simContract(
         const now = state.path.length ? state.path[state.path.length - 1] : Math.log(4);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`step ${state.path.length}: loss ${now.toFixed(3)} nats a token; the floor is 0.239`, 12, view.height - 14);
+        const said = `step ${state.path.length}: loss ${now.toFixed(3)} nats a token;\nthe floor is 0.239`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 14 - foot + 17 * at));
       },
       says: (state) => `After ${state.path.length} steps of learning.`,
     },

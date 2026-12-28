@@ -138,9 +138,13 @@ Assembly's three labs and the first two parts of GPUs are the app's own, in `src
 
 | | Where it is run today | What says so |
 |---|---|---|
-| WGSL | The page, on the graphics card | `bench.programs.here = { wgsl: … }` at `src/main.tsx:789` |
-| Python, JavaScript, C, C++, Rust, Go, CUDA | The Mythwright Moonforge carries, with the machine's own tools, behind its wall | `src/programs.ts` (`runner`), and the runners of Mythwright 0.5.3's package `run-blocks` (`extensions/run-blocks/extension.yaml`): `python3`, `node`, `gcc`, `g++`, `rustc`, `go build`, `nvcc` |
-| CUDA where `nvcc` is missing, and LLVM's language | Their stand-ins, as C++ and as Python | `courses/stands/cu.json` and `ll.json`, read by `stoodIn` in `src/program.ts` |
+| WGSL | The page, on the graphics card | `bench.programs.here = { … }` in `src/main.tsx` |
+| JavaScript | The page, in a frame that reaches nothing | `src/runner/` |
+| Python, where the build was given its files | The page, in the same frame | `src/runner/carried.ts`, by the list the build wrote |
+| CUDA, where `nvcc` is missing | The page, in the same frame, by a translator | `src/runner/turned.ts`, by the list the build wrote |
+| Python without its files, and C, C++, Rust, Go, and CUDA where `nvcc` is | The Mythwright Moonforge carries, with the machine's own tools, behind its wall | `src/programs.ts` (`runner`), and the runners of Mythwright 0.5.3's package `run-blocks` (`extensions/run-blocks/extension.yaml`): `python3`, `gcc`, `g++`, `rustc`, `go build`, `nvcc` |
+| LLVM's language, where the build was given Python's files | The page, on that same Python, by its stand-in, a small interpreter | `page` in `courses/stands/ll.json`, read by `hereFor` in `src/programs.ts` |
+| LLVM's language without those files, and a CUDA program the page does not know all of where `nvcc` is missing | The Mythwright Moonforge carries, by their stand-ins, as Python and as C++ | `courses/stands/ll.json` and `cu.json`, read by `stoodIn` in `src/program.ts` |
 | Anything else in the page alone | Not run: "Programs are run by the app, and this is its page alone." | `src/programs.ts` |
 
 **The course check builds a CUDA lesson for the card it finds** (`nvcc -O2 -arch=native`), where `nvcc` is on its path. Built for
@@ -149,14 +153,12 @@ nvcc's default target, a program carries PTX that the driver compiles as it load
 itself, it needs no compiling at load. Every lesson of `10-cuda` and of the CUDA pack was run so on a real card on 2026-12-24.
 
 **The README said more than the code did**, until 2026-12-23. Its table *What runs with what* said the page alone runs "the 112 lessons
-written in JavaScript"; it now says they run in the Mythwright Moonforge carries. The code runs only WGSL in the page
-(`src/main.tsx:789`); a JavaScript lesson goes to the engine, and in the page alone says the sentence above. This design would run
-them in the page ([Running in the page](#4-running-in-the-page)).
+written in JavaScript"; it now says they run in the Mythwright Moonforge carries. The code runs WGSL and JavaScript in the page.
 
 ### How a lesson is held today
 
 `scripts/courses.mjs` reads a lesson as its words, one `start` block whose head names its language and file, then a `tests` block, or
-an `expect` block, an optional `done` block, and an `answer` block. The lesson's id is its part and the file's name without its ending
+an `expect` block, an optional `done` block, hints where it has any, and an `answer` block. The lesson's id is its part and the file's name without its ending
 (`tokens1-join`). `check` runs every lesson as it begins (one with no checks must run), with its tests (it must not be right), and its
 answer with its tests (it must be right). That is 1,130 runs today: once for each of the 378 lessons whose language can be run, and
 twice more for the 376 of them that have checks or lines they must print.
@@ -164,11 +166,32 @@ twice more for the 376 of them that have checks or lines they must print.
 **A lesson of several steps.** After the first program's blocks, more words and another `start` begin a step: its own file, tests,
 `expect`, `done` and `answer`, in the lesson's language. Its words end with "> **Then.**" or "> **Further.**" and one more thing to
 do, and each text cell is held to 150 words by itself. `start more.py on` begins the step as the answer of the step above, with what
-is written after it. Each step is packed as a lab of its own, named after its file (`<id>--s-more` for `more.py`), its file under
+is written after it. It prints that step's lines again before its own: where four or more are the same, Output shows them as one line that
+opens at a press, "As in the step above: 14 lines" (`src/folded.ts`). Each step is packed as a lab of its own, named after its file (`<id>--s-more` for `more.py`), its file under
 its words in the lesson's text (a `file` block), and judged by a Check my answer of its own under it. A step put in before another
 moves nothing written in it. A step whose file is renamed keeps its name with `id=` (`start better.py id=more`), and no two steps of
 a lesson may come to one name. A right step offers "Next step ↓", the last one "Next lesson
 →", and the lesson is done once every step has been right. Assembly's four labs have steps the same way, written in `src/labs.ts`.
+
+**Hints, one at a time.** Any program that is judged may have two to four `hint` blocks after it, each of at most 40 words, in the order
+they are opened. The first asks a question that points at the idea, and the last still leaves the program to be written. **Show a hint**
+stands under Check my answer (Alt+H, `lab.hint`), says how many are left, and is gone when none is. Those that were opened stay open under
+it: how many is kept with the part, by the program's id (`moonforge.hints.<id>`), so they are there at the next start, in another window,
+after the file is put back, and in a lesson that was moved. The agent opens the next one with `act=hint`, which the person can undo. It is
+told how many are open and the words of those, and never the words of one that is not. Nothing is counted against anybody, and the check is
+the same. The page holds the hints that are not open, so they are out of sight and not secret. The course check refuses one hint alone or
+more than four, one that is empty or over 40 words, one after an example or for a program with nothing to check, and one with a line of an
+`answer` in it. A line counts where it has two names or numbers or more, words of the language such as `return` left out, and where it is
+not in the program as it begins. A lesson without hints packs exactly as before.
+
+**A step that ships with other code.** A learner's done mark on a step stays where the new code is the same but for comments, empty
+lines and spaces at a line's end (`src/samecode.ts`). Spaces at the start of a line count, and so does all that is in a text, such as a
+line that begins with `#` between three quotes in Python. Where it is not certain, the two are different. A change in the step's checks
+alone keeps the mark. Where the code did change, the mark goes, and the step's line in the index, the step on the page and what the agent
+is told say so: "Done before. Its code changed since, so it is to be answered again." That is kept with the part (`moonforge.again`) and
+said until the step is right again. The lesson stays done, its first program keeps its mark, and what the learner wrote is not touched.
+All of these marks go with a lesson that is moved to another part, as its opened hints do, and its runs stay
+([0040](decisions/0040-a-lesson-is-brought-up-where-the-person-put-it.md)).
 
 **A shader's check, written down.** A GLSL step is judged by what its picture shows at a few places, each a line of its `expect`:
 `at 0.3 -0.8 dark: The floor behind the ball is in its shadow.` A place is x and y from −1 to 1, with y up. It may be `lit`, `dark`,
@@ -178,7 +201,7 @@ The words after `:` are said where the place is not so. The app draws the pictur
 and draws the places with JavaScript's numbers. So the start must be refused, the answer must pass, and a step may go `on`.
 
 **Examples, and text cells in a row.** `python example walk.py` is a program the learner runs and nobody judges: it has no `tests`,
-`expect`, `done` or `answer`, and the course check holds it to running without an error. It may stand anywhere, the first cell too.
+`expect`, `done`, `hint` or `answer`, and the course check holds it to running without an error. It may stand anywhere, the first cell too.
 The lesson's id stays with its first judged program, so an example put before it moves nobody's saved code. It is packed as
 `examples` (`<id>--e-<file>`), kept per lesson as any file, listed in the index with a quieter sign, and has no Check my answer.
 A line `<!-- cell -->` ends a text cell, so that two stand in a row, and words after the last program close the lesson. Each text
@@ -238,7 +261,8 @@ simContract(
 ````
 
 A **figure**: an image file in the course's folder, SVG best, alone on its line, its caption under it. It is packed with the
-lesson as a picture whole (`figures`, at most 512 KB each), so nothing is fetched for it, and the check finds its file.
+lesson as a picture whole (`figures`, at most 512 KB each), so nothing is fetched for it, and the check finds its file. An SVG's
+words are measured for a wide letter, since each system has its own, and `node --test scripts/figures.test.mjs` names those that do not fit.
 
 ```markdown
 ![Memory in lines of 64 bytes, and the one slot each line may sit in](figures/lines.svg)
@@ -248,8 +272,15 @@ The pilots are a diagram in Data structures' "What has to come first", a chart i
 simulation in Data structures' "Binary search", and a figure in Computer architecture's "A cache keeps what is near".
 
 The checks are written in the lesson's language, against a small `check` that `src/program.ts` puts before them (`CHECKS`: one for
-Python and one for JavaScript). Each prints `@ok` or `@no` and the check's sentence. The answer is never given to the app: `packed()`
-leaves it out of what is packed.
+Python and one for JavaScript). Each prints `@ok` or `@no` and the check's sentence. Before the first of them `@checks` is printed, which is
+never shown: it tells what the learner's program printed from what its checks do, so that the pictures after Check are the learner's own.
+After the last of them `@checked` is printed, which is never shown either: where the checks began and it did not come, the answer is not right.
+In Python each of these lines is handed over as it is printed, so that a program stopped for its time can still be told after which check it was.
+What the learner's own Python program prints on the computer is handed over line by line too, after Run and after Check, for as much as is
+kept of it, so that one that is stopped still shows it, unless it asks Python for its own lines or words (`ASKS_ITSELF`).
+Between the two no picture is printed: a line that begins with `@line`, `@dot`, `@bars`, `@grid` or `@step` is left out as it is printed, so
+that a function which draws, and is called by a check many times, does not fill what is kept of the output and push the checks out of it.
+The answer is never given to the app: `packed()` leaves it out of what is packed.
 
 ## 1. One lesson, several programs
 
@@ -536,7 +567,7 @@ what is different on the real processor." The panel does that both ways:
 
 | Language | The page alone | The app | When it cannot run, it says |
 |---|---|---|---|
-| JavaScript | Yes, with nothing added (below) | In the page too | Only what any program says now, such as "It was stopped: it ran longer than 10 seconds. Is there a loop that never ends?" |
+| JavaScript | Yes, with nothing added (below) | In the page too | Only what any program says now, such as "It was stopped: it ran longer than 10 seconds. Is there a loop that never ends, or is it too slow for so much?" |
 | Python | Once moonforge-48 carries Python in WebAssembly | The engine, with the machine's `python3`, until then | Page alone, before that: "Python is run by the app, and this is its page alone. Open Moonforge itself, or choose JavaScript, which runs here." |
 | C | Once moonforge-48 carries its small C compiler | The engine, with `gcc` | As Python, of C |
 | C++, Rust, Go | No | The engine, with `g++`, `rustc` or `go` | Page alone: as Python, of each. In the app, where the tool is missing: "This computer has no Rust compiler, so this version cannot be run. Python runs here: choose it in the program's head. Moonforge installs nothing itself." |
@@ -547,6 +578,10 @@ network, not even the app's own server. The server already serves a page under s
 `sandbox allow-scripts; default-src 'none'`), and this one only adds workers. In the page alone, the frame carries the same policy itself.
 The worker is ended after ten seconds, as the engine ends a program, so the page goes on. Where a browser makes no worker in such a
 frame, the frame runs the program itself and is removed after ten seconds: the first card proves which, with the test below.
+
+**A program that takes all the memory** ends the frame's own process, at about 2.7 GB in Chromium, and the page goes on. It says that the browser
+ended the program, most likely for the memory it took: it has that from the frame's silence, some three seconds after. Where a browser
+keeps the page and the frame in one process, such a program closes the page too. What was written is kept.
 
 The JavaScript lessons need nothing of Node: none of the nine courses uses `require`, `import`, `process`, `Buffer`, `setTimeout` or
 `await` (searched), and the checks of `src/program.ts` already use the language's own alone, "so that it runs wherever the lesson does".
