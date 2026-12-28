@@ -710,7 +710,7 @@ Run it on the large map: one island of 200 by 200 places. Python stops, about a 
 
 The cure is the one you met with trees: keep the **pile yourself**. Put the first place on it. Take one off, sink it if it is land, and put its four sides on.
 
-> **Then.** Rewrite `sink` with a pile, so the large map works, and the small one still has 4 islands.
+> **Then.** Rewrite `sink` with a pile, so the large map works, and the small one still has 4 islands. Take out `print('@grid left', map)` first: the large map is too much to print.
 
 ```python start big.py on
 BIG = [[1] * 200 for _ in range(200)]

@@ -3,14 +3,14 @@ project: dsa3 | 3 · Links, stacks and queues
 
 # A chain
 ## Each one says where the next is
-A list has to lie in one piece. A **linked list** does not: each thing says where the next one is. It is a treasure hunt.
+A list has to lie in one piece. A **linked list** does not. Each thing says where the next one is: a treasure hunt.
 
 - Putting one in costs O(1), wherever it is: two links change, nothing moves.
 - Getting to the 5,000th takes 5,000 steps, with no address to work out.
 
 Machines walk chains slowly: each step may go far in memory. Still, chains are inside everything that has to change in the middle.
 
-`Node(1)` makes a node: `self.value` is its value, 1, and `self.next` the next node, or `None`. An empty chain is `None`.
+`Node(1)` makes a node: `self.value` is 1, and `self.next` the next node, or `None`, Python's word for nothing. An empty chain is `None`.
 
 Putting 3 in after 2: the new node takes over the old link first. The dashed link is let go.
 

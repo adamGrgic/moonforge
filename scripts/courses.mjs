@@ -448,7 +448,7 @@ function keeping() {
     isCut: () => isCut,
   };
 }
-const started =([program, ...args], cwd, seconds) =>
+const started = ([program, ...args], cwd, seconds) =>
   new Promise((done) => {
     const began = performance.now();
     const child = spawn(program, args, { cwd, timeout: seconds * 1000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });

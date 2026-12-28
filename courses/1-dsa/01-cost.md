@@ -1080,7 +1080,7 @@ def moves(n):
 ```
 
 ## Giving room back
-A **stack** changes at one end: `push` puts one on, `pop` takes the last off. One that only grows never **gives room back**. This one does: when half empty, it moves to a piece half the size.
+A **stack** changes at one end: `push` puts one on, `pop` takes the last off. A piece that only grows stays large. This one **gives room back**: when half empty, it moves to a piece half the size.
 
 `class Stack` says what every stack holds and can do. `Stack()` makes one: Python runs `__init__`, and `self` is that stack, so `self.room` is its own room.
 
