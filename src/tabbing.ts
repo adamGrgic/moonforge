@@ -146,6 +146,29 @@ export function tabbingOn(on: TabbingOn): Tabbing {
     return tab;
   };
 
+  // The bench tells of everything in one word, and what it has open is the same before and after a press on the very lesson that is open.
+  // So that something was opened is known by its being asked to open it, whoever asks: the index, a key, the agent or the palette.
+  let asked = false;
+  const opens = bench.open.bind(bench);
+  bench.open = (id) => {
+    const was = asked;
+    asked = true;
+    try {
+      opens(id);
+    } finally {
+      asked = was;
+    }
+  };
+  /** The part that was open as the bench told last. */
+  let partWas = places.part.id;
+  /** Whether what the bench tells of now is that something was opened, or another part gone to. Out of a part that was deleted, here or in
+   *  another window, nobody went. */
+  const isOpened = (): boolean => {
+    const was = partWas;
+    partWas = places.part.id;
+    return asked || (was !== partWas && places.partOf(was) !== null);
+  };
+
   let ready = false;
   /** The tab in front, none with a widget there; the one last in front, also then; and where the bench was as that was gone from. */
   let last = front();
@@ -172,11 +195,13 @@ export function tabbingOn(on: TabbingOn): Tabbing {
   });
   // A lesson opened in the tab in front is that tab's, unless another tab holds it already: then that one is gone to, once what
   // opened it has been told to all who hear the bench. Where a widget has come to the front by then, as the hall does when its
-  // workspace is chosen, it stays there, and that tab is the one under it.
+  // workspace is chosen, it stays there, and that tab is the one under it. A new tab, which shows nothing of what is open, is left as it
+  // is by all else the bench tells of, also where what was open behind it gave way to something else.
   bench.listen(() => {
+    const isNews = !isOpened();
     const tab = front();
     const now = openNow();
-    if (!ready || !tab || opening) return;
+    if (!ready || !tab || opening || (isNews && !draws(tab))) return;
     if (!now) {
       none = true;
       return retitle(tab);

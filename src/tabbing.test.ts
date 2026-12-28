@@ -10,11 +10,14 @@ import { Bench } from './bench.ts';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import { isPageTab, openOnPage, pageDock, pagesOf, sectionOf } from './page.ts';
 import { keptIn, Places, shipped, treeIn, type Workspace } from './places.ts';
+import { lineOf } from './dropping.ts';
+import { isProgress, markDone } from './progress.ts';
 import { aloneIn, indexNodes, openedIn, progressOf } from './projectlines.ts';
 import { seenPages, sightOf } from './seen.ts';
 import type { Shared } from './shared.ts';
 import { added, closed, NONE, TABBED, type Tabs, tabsIn } from './tabbed.ts';
 import { tabbingOn } from './tabbing.ts';
+import type { Tree } from './tree.ts';
 
 /** What the page is headed by where nothing is open. */
 const NOTHING = 'Nothing here yet';
@@ -22,7 +25,8 @@ const NOTHING = 'Nothing here yet';
 /** The page with two workspaces of two lessons each, Factory and Road, and one with nothing in it; Factory's first lesson is open. */
 function page() {
   const held = new Map<string, string>();
-  const kept: Shared = { read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true };
+  const told = new Set<(key: string, value: string) => void>();
+  const kept: Shared = { read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true, listen: (one) => (told.add(one), () => void told.delete(one)) };
   const places = new Places(kept);
   const lesson = (space: Workspace, title: string) => treeIn(kept, space.projects[0]!.parts[0]!).addLesson({ title, text: `# ${title}`, files: [{ kind: 'assembly', text: 'li t0, 1' }] }).id;
   const [factory, road, empty] = ['Factory', 'Road', 'Empty'].map((name) => places.addWorkspace(name, false)) as [Workspace, Workspace, Workspace];
@@ -68,6 +72,7 @@ function page() {
   const front = () => pagesOf(app.dock)!.active;
   return {
     ids,
+    kept,
     places,
     titles,
     spaces: { factory, road, empty },
@@ -97,9 +102,24 @@ function page() {
     /** The page loaded again: a bench and tabs of its own, from what was kept, in the layout there was. */
     reload: () => {
       heard.clear();
+      told.clear();
       bench = begun();
       tabs = make(tabsIn(kept.read(TABBED)));
       tabs.start();
+    },
+    level: () => level,
+    /** Something done in another window: what it wrote is heard here, by the bench and as main.tsx hears it. */
+    elsewhere: (does: (its: { kept: Shared; places: Places; tree: (part: string) => Tree }) => void) => {
+      const news: [string, string][] = [];
+      const its: Shared = { ...kept, write: (key, value) => (held.set(key, value), void news.push([key, value])), listen: () => () => {} };
+      const there = new Places(its);
+      does({ kept: its, places: there, tree: (part) => treeIn(its, there.partOf(part)!) });
+      for (const [key, value] of news) {
+        for (const one of [...told]) one(key, value);
+        const tree = /^moonforge\.(?:p\.([a-z0-9]+)\.)?tree$/.exec(key);
+        if (key === 'moonforge.workspaces') places.again();
+        else if ((tree && tree[1] !== places.part.id) || isProgress(key)) bench.tell();
+      }
     },
     /** What the part that is open keeps under a name, gone, as where it was never kept. */
     forget: (key: string) => keptIn({ ...kept, write: (whole) => void held.delete(whole) }, places.part.id).write(key, ''),
@@ -591,8 +611,145 @@ test('the hall or a lesson’s own file in front leaves its lesson marked, as it
   }
 });
 
+type Page = ReturnType<typeof page>;
+/** What may be told of while the same lesson is open behind, and none of which opens anything. */
+const NEWS: Readonly<Record<string, (on: Page) => void>> = {
+  'a part is renamed here': (on) => on.places.renamePart('Renamed'),
+  'a part is renamed in another window': (on) => on.elsewhere(({ places }) => places.renamePart('Renamed', on.places.part.id)),
+  'another window goes into another project': (on) => on.elsewhere(({ places }) => places.goTo(on.spaces.road.projects[0]!.parts[0]!.id)),
+  'a lesson is finished in another window': (on) => on.elsewhere(({ kept }) => markDone(kept, lineOf(on.places.part.id, on.ids.orders))),
+  'a lesson is made in another window, in the part that is open': (on) => on.elsewhere(({ tree }) => void tree(on.places.part.id).addLesson({ title: 'Another', text: '# Another', files: [] })),
+  'the agent changes a file of the lesson behind': (on) => void on.bench().write(on.bench().code!.id, 'li t0, 2', undefined, 'agent'),
+  'the bench tells of anything at all': (on) => on.bench().tell(),
+};
+/** The ways a lesson of the part that is open is opened: in the index, by the key for the next one, and by the agent or the palette. */
+const OPENS: Readonly<Record<string, (on: Page) => void>> = {
+  'pressed in the index': (on) => on.pressed(on.spaces.factory, on.ids.check),
+  'by the key for the next lesson': (on) => on.bench().go(1),
+  'by the agent': (on) => on.reveal(on.ids.check),
+};
+/** What is in front, with the index's level and what every tab is titled. */
+const looks = (on: Page) => [on.front(), on.level(), on.titled()];
+
+test('a new tab stays in front whatever the bench tells of, with the index and the names as they were, also after a reload', async () => {
+  for (const [what, tells] of Object.entries(NEWS))
+    for (const reloaded of [false, true]) {
+      const on = page();
+      const blank = on.add();
+      if (reloaded) on.reload();
+      const was = looks(on);
+      assert.deepEqual(was, [blank, 'all', ['Read one order', 'New tab']]);
+      for (let n = 0; n < 2; n += 1) {
+        tells(on);
+        await turn();
+        assert.deepEqual(looks(on), was, `${what}${reloaded ? ', after a reload' : ''}`);
+      }
+      assert.equal(on.tabs().now().held[blank], undefined, `${what}: it holds nothing still`);
+    }
+});
+
+test('after any news, a lesson opened goes into the new tab, and the one that is open behind, pressed, brings its own tab forward', async () => {
+  /** A lesson opened in a new tab, after what is told: how the page is then. */
+  const after = async (tells: (on: Page) => void, opens: (on: Page) => void, reloaded: boolean) => {
+    const on = page();
+    const blank = on.add();
+    if (reloaded) on.reload();
+    tells(on);
+    await turn();
+    opens(on);
+    await turn();
+    assert.deepEqual([on.shown(), on.titles[blank]], [['Factory', 'Check an order', blank], 'Check an order']);
+    return looks(on);
+  };
+  for (const [what, tells] of Object.entries(NEWS))
+    for (const reloaded of [false, true]) {
+      for (const [how, opens] of Object.entries(OPENS)) assert.deepEqual(await after(tells, opens, reloaded), await after(() => {}, opens, reloaded), `${what}, then ${how}: as with no news before it`);
+      const on = page();
+      const blank = on.add();
+      if (reloaded) on.reload();
+      tells(on);
+      await turn();
+      on.pressed(on.spaces.factory, on.ids.orders);
+      await turn();
+      assert.deepEqual([on.shown(), on.level()], [['Factory', 'Read one order', 'notebook'], 'project'], what);
+      assert.equal(on.tabs().now().held[blank], undefined, `${what}: and the new tab is there still, with nothing in it`);
+      on.press(blank);
+      tells(on);
+      await turn();
+      assert.equal(on.front(), blank, `${what}: it is gone to again, and stays`);
+    }
+});
+
+test('another workspace gone to from a new tab still shows its lesson there, after news too', async () => {
+  const on = page();
+  const blank = on.add();
+  NEWS['another window goes into another project']!(on);
+  await turn();
+  on.choose(on.spaces.road);
+  await turn();
+  assert.deepEqual([on.shown(), on.titles[blank]], [['Road', 'What things cost', blank], 'What things cost']);
+});
+
+test('a new tab stays while the lesson behind it, or the part it is in, is deleted here or in another window, and what comes in its place is not put in it', async () => {
+  const gone: Readonly<Record<string, (on: Page) => void>> = {
+    'the lesson, here': (on) => void on.bench().tree.remove(on.bench().tree.get(on.ids.orders)!.in!),
+    'the lesson, in another window': (on) => on.elsewhere(({ tree }) => void tree(on.places.part.id).remove(on.bench().tree.get(on.ids.orders)!.in!)),
+    'its part, here': (on) => void on.places.removePart(),
+    'its part, in another window': (on) => on.elsewhere(({ places }) => void places.removePart(on.places.part.id)),
+  };
+  for (const [what, deletes] of Object.entries(gone)) {
+    const on = page();
+    const other = on.places.addPart('Beside it', on.places.project.id, false);
+    const beside = treeIn(on.kept, other).addLesson({ title: 'Beside', text: '# Beside', files: [] }).id;
+    const blank = on.add();
+    const was = looks(on);
+    deletes(on);
+    await turn();
+    assert.equal(on.bench().tree.get(on.ids.orders), null, what);
+    assert.deepEqual([looks(on), on.tabs().now().held[blank]], [was, undefined], what);
+    // What the bench has open in its place is opened in the new tab once it is pressed.
+    const isPart = what.startsWith('its part');
+    if (isPart) on.places.goTo(other.id);
+    on.reveal(isPart ? beside : on.ids.check);
+    await turn();
+    assert.deepEqual([on.front(), on.titles[blank]], [blank, isPart ? 'Beside' : 'Check an order'], what);
+  }
+});
+
+test('with an empty part or a program of no lesson behind it a new tab stays too, also as a lesson comes there from another window', async () => {
+  const behind: Readonly<Record<string, (on: Page) => void>> = {
+    'an empty workspace': (on) => on.choose(on.spaces.empty),
+    'a program of no lesson': (on) => on.reveal(on.bench().tree.add('program', 'loose.py', on.bench().tree.add('folder', 'Tries', null).id, { text: 'print(1)' }).id),
+  };
+  for (const [what, opens] of Object.entries(behind))
+    for (const reloaded of [false, true]) {
+      const on = page();
+      opens(on);
+      const blank = on.add();
+      if (reloaded) on.reload();
+      const was = looks(on);
+      assert.equal(was[0], blank);
+      for (const tells of [NEWS['a part is renamed here']!, NEWS['another window goes into another project']!, NEWS['the bench tells of anything at all']!]) {
+        tells(on);
+        await turn();
+        assert.deepEqual(looks(on), was, `${what}${reloaded ? ', after a reload' : ''}`);
+      }
+      // A lesson of another window's, where there was none: in the empty part, or in the program's own folder.
+      const into = on.bench().code?.in ?? null;
+      on.elsewhere(({ tree }) => void tree(on.places.part.id).add('lesson', 'Come since', into, { text: '# Come since' }));
+      await turn();
+      assert.ok(on.bench().folder.lesson, `${what}: the bench has it open`);
+      assert.deepEqual([on.front(), on.level(), on.titles[blank], on.tabs().now().held[blank]], [blank, 'all', 'New tab', undefined], what);
+      const { id } = on.bench().folder.lesson!;
+      on.reveal(id);
+      await turn();
+      assert.deepEqual([on.front(), on.tabs().now().held[blank]?.lesson], [blank, id], `${what}: pressed, it opens there`);
+    }
+});
+
 test('the page does as these tests do: a part gone to shows its lesson, by the tabs, and a workspace is chosen as one come back to', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  assert.match(read('./main.tsx'), /if \(key === 'moonforge\.workspaces'\) places\.again\(\);[\s\S]{0,200}else if \(isProgress\(key\)\) bench\.tell\(\);/);
   assert.match(read('./main.tsx'), /bench\.enter\(keptIn\(kept, open\), places\.part\.begins, shipped\(places\.part\)\);[\s\S]{0,400}if \(paged\(\)\) app\.openView\('notebook'\);/);
   assert.match(read('./main.tsx'), /returning: \(go\) => tabbing\.returning\(go\)/);
   assert.match(read('./main.tsx'), /if \(!apart && isCode\(one\) && tabbing\.showsFile\(SEEN\[one\.kind\]\[0\]!\)\) return app\.openView\('notebook'\);/);
