@@ -161,12 +161,16 @@ test('until what the lesson comes to is put under it (under.ts), the index and t
   /** What a rule says last of something, as a browser takes it. */
   const said = (rule: string, what: RegExp) => [...css.matchAll(new RegExp(`^\\.${rule} \\{([^}]*)\\}`, 'gm'))].flatMap((one) => what.exec(one[1]!)?.[1] ?? []).at(-1) ?? '';
   const index = Number(said('pg-left', /flex: 0 0 (\d+)px/));
-  const lesson = Number(said('pg-main', /min-width: (\d+)px/));
+  const beside = Number(said('pg-main', /min-width: min\((\d+)px, 100%\)/));
   const least = said('pg-side', /min-width: ([^;]+);/);
   const [most, rest] = [Number(/(\d+)px/.exec(least)![1]), Number(/100% - (\d+)px/.exec(least)?.[1])];
-  for (const wide of [NARROW + 1, 820, 879, 880, 1200]) {
-    const side = Math.min(most, Number.isNaN(rest) ? most : wide - index - rest);
-    assert.ok(side > 0 && index + lesson + side <= wide, `in ${wide}: ${index}, ${lesson} and ${side}`);
+  assert.ok(beside > 0 && most > 0);
+  for (const wide of [NARROW + 1, 779, 781, 820, 879, 880, 1059, 1060, 1200]) {
+    // The lesson takes no more than its room, and the output what it leaves: nothing only where it leaves nothing, until it goes under it.
+    const room = wide - index;
+    const lesson = Math.min(beside, room);
+    const side = Math.max(0, Math.min(most, Number.isNaN(rest) ? most : room - rest));
+    assert.ok(side > 0 === room > beside && index + lesson + side <= wide, `in ${wide}: ${index}, ${lesson} and ${side}`);
   }
   assert.match(css, /\.mf-printed \{[^}]*white-space: pre-wrap;[^}]*overflow-wrap: anywhere;/, 'and a long line is wrapped there, as where there is more room');
 });

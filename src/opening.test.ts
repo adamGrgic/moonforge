@@ -70,7 +70,7 @@ function page({ wide, index = true, calm = false, anchors = false }: World) {
     const [marks, style] = [new Set<string>(), new Map<string, string>()];
     let [top, connected] = [0, true];
     const isUnder = () => marks.has('data-under') && !narrow;
-    const width = () => (isUnder() ? Math.min(room(), parseFloat(style.get('--mf-lesson-most') ?? 'Infinity')) : narrow ? wide : Math.max(LESSON_LEAST, room() - 380));
+    const width = () => (isUnder() ? Math.min(room(), parseFloat(style.get('--mf-lesson-most') ?? 'Infinity')) : narrow ? wide : Math.max(Math.min(LESSON_LEAST, room()), room() - 380));
     const high = ({ letters, high: fixed }: (typeof LESSON)[number][number], w: number) => fixed ?? Math.ceil((letters! * 7.5) / (w - 2 * PAD)) * 22;
     /** Every cell and what is in it, each from its top to its foot, from the top of the lesson. */
     const laid = () => {
@@ -143,7 +143,8 @@ function page({ wide, index = true, calm = false, anchors = false }: World) {
       front = draws();
       byItsRoom(front.root as unknown as HTMLElement);
       slide = null;
-      [ask, drawnAt] = [has && calm ? ASK : 0, now];
+      // The first frame of a slide is drawn where the slide begins, with the page as wide as it was.
+      [ask, drawnAt] = [has && calm ? ASK : 0, now + 16];
     },
     openView: (_id: string) => {},
     closeTab: (id: string) => (app.setDock((was) => closeIn(was, id)), true),
@@ -220,7 +221,7 @@ function page({ wide, index = true, calm = false, anchors = false }: World) {
     closeAsk,
     scroll: (to: number) => void (front.nb.scrollTop = to),
     most: () => front.most(),
-    at: () => ({ ...front.first(), scroll: front.nb.scrollTop, under: front.under() }),
+    at: () => ({ ...front.first(), scroll: front.nb.scrollTop, under: front.under(), room: room() }),
     hears: (kind: string, event: object) => heard[kind]?.forEach((one) => one(event)),
   };
 }
@@ -230,7 +231,7 @@ const PLACES = [['the middle', 0.45], ['near the end', 0.93], ['the end', 1], ['
 
 test('in a small window the paragraph at the top is the same before Ask is opened, while it is open, and after it is closed', async () => {
   const wrong: string[] = [];
-  for (const wide of [780, 900, 1000, 1040, 1280])
+  for (const wide of [780, 900, 1000, 1040, 1060, 1100, 1160, 1280])
     for (const index of [true, false])
       for (const way of WAYS)
         for (const [name, share] of PLACES) {
@@ -251,6 +252,25 @@ test('in a small window the paragraph at the top is the same before Ask is opene
           if (after.paragraph !== before.paragraph || Math.abs(after.scroll - before.scroll) > 1) wrong.push(`closed: ${said}: paragraph ${before.paragraph} at ${before.scroll}, then ${after.paragraph} at ${after.scroll}`);
         }
   assert.deepEqual(wrong, []);
+});
+
+test('at no moment as Ask opens or closes is the lesson wider than its room, nor wider than both before and after', async () => {
+  for (const [index, wides] of [[true, [780, 900, 1000, 1047, 1060, 1100, 1146, 1160, 1200, 1280, 1440]], [false, [780, 800, 860, 1000, 1140]]] as const)
+    for (const wide of wides)
+      for (const way of WAYS) {
+        const one = page({ wide, index, ...way });
+        await one.goes(300);
+        one.scroll(0.6 * one.most());
+        for (const [name, does] of [['opening', one.openAsk], ['closing', one.closeAsk]] as const) {
+          const before = one.at().w;
+          const seen: { w: number; room: number }[] = [];
+          does();
+          for (let ms = 0; ms < 800; ms += 16) (await one.goes(16), seen.push(one.at()));
+          const after = seen.at(-1)!.w;
+          for (const [k, { w, room }] of seen.entries())
+            assert.ok(w <= room && w <= Math.max(before, after), `${wide} px, the index ${index ? 'open' : 'folded'}, ${JSON.stringify(way)}, ${name}, frame ${k}: ${w} in a room of ${room}, from ${before} to ${after}`);
+        }
+      }
 });
 
 test('opened and closed many times, or closed while it still slides in, the lesson does not creep', async () => {
@@ -294,7 +314,7 @@ test('whoever scrolls while Ask still slides in is not taken back', async () => 
 });
 
 test('where the two fit side by side all along, and in the page of one column, the scroll is kept as it was before: by its pixels', async () => {
-  for (const [wide, index] of [[1420, true], [1920, true], [1280, false], [1120, false], [700, true]] as const) {
+  for (const [wide, index] of [[1440, true], [1920, true], [1280, false], [1140, false], [700, true]] as const) {
     const one = page({ wide, index });
     await one.goes(300);
     one.scroll(0.4 * one.most());

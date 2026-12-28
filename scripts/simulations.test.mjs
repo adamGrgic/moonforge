@@ -25,8 +25,8 @@ const drawnAt = (step) => step <= 60 || step % 10 === 0;
 /** What a canvas can be asked that this does not follow: words drawn after it would stand elsewhere than they say. */
 const MOVES = ['translate', 'scale', 'rotate', 'transform', 'setTransform'];
 
-/** A stage that draws nothing and notes each run of words with its four edges. */
-function noting(words) {
+/** A stage that draws nothing and notes each run of words with its four edges, and each box in a list of its own. */
+function noting(words, boxes = []) {
   const kept = { font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic' };
   const saved = [];
   const size = () => parseFloat(/([\d.]+)px/.exec(kept.font)?.[1] ?? '10');
@@ -40,7 +40,10 @@ function noting(words) {
     if (![left, w, y].every(Number.isFinite)) throw new Error(`"${said}" stands at no place`);
     words.push({ said, at: `${Math.round(x)} ${Math.round(y)}`, left, right: left + w, top: y - high(said) * size(), bottom: y + deep(said) * size() });
   };
+  const box = (line) => (x, y, w, h) => void boxes.push({ left: Math.min(x, x + w) - line(), right: Math.max(x, x + w) + line(), top: Math.min(y, y + h) - line(), bottom: Math.max(y, y + h) + line() });
   const does = {
+    fillRect: box(() => 0),
+    strokeRect: box(() => (kept.lineWidth ?? 1) / 2),
     fillText: write,
     strokeText: write,
     measureText: (said) => ({ width: long(String(said)) }),
@@ -124,6 +127,19 @@ for (const size of SIZES) {
     assert.equal(wrong.length, 0, `${wrong.length} of ${simulations.length} simulations to set anew. Say it shorter, or in two lines with room made for both, or begin it further left:\n${wrong.flat().join('\n')}`);
   });
 }
+
+test('nothing of "A window sliding over a picture", its squares too, goes past the edge of a narrow stage, and where there is room its squares are as large as its height lets them be', () => {
+  const { stage, moments } = played(simulations.find(({ code }) => code.includes("title: 'A window sliding over a picture'")).code);
+  for (const [width, height, square] of [[402, 264], [332, 264], [522, 264, (264 - 52) / 10], [540, 240, (240 - 52) / 10], [900, 400, 24]])
+    for (const { state, step, how } of moments) {
+      const [words, boxes] = [[], []];
+      stage.draw(noting(words, boxes), state, { width, height, ratio: 1, step, look: LOOK });
+      const at = `${width} by ${height}, step ${step}${how}`;
+      assert.ok(boxes.length >= 164, `${at}: both grids are drawn`);
+      for (const one of [...words, ...boxes]) assert.ok(one.left >= 0 && one.right <= width && one.top >= 0 && one.bottom <= height, `${at}: ${one.said ?? 'a square'} goes from ${one.left} to ${one.right}, and from ${one.top} down to ${one.bottom}`);
+      if (square) assert.ok(Math.abs(boxes[0].right - boxes[0].left - (square - 1)) < 1e-9, `${at}: a square of ${boxes[0].right - boxes[0].left}`);
+    }
+});
 
 /** A simulation that counts its steps and draws with these words of code. */
 const drawing = (draw, params = '') => `// It counts.

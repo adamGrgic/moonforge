@@ -2,9 +2,9 @@
 // (app.css, `data-under`). It goes by the room the page has, and not by the window: the index may be folded and Ask drawn wider. A
 // container query would ask the same, but its container may hold in what is laid over the window from inside it, as the dialog of a pack is.
 
-/** The least the lesson takes side by side, which is what a line needs to be read well and a table to be seen, and the least what it comes
- *  to takes, as app.css has them. */
-export const [LESSON_LEAST, OUTPUT_LEAST] = [460, 280];
+/** The least the lesson takes side by side, which is what a line needs to be read well, a table to be seen and a simulation to have room for
+ *  its words, and the least what it comes to takes, as app.css has them. */
+export const [LESSON_LEAST, OUTPUT_LEAST] = [480, 280];
 export const fitsBeside = (room: number): boolean => room >= LESSON_LEAST + OUTPUT_LEAST;
 
 /** How long the room stays as it is before it counts as settled: longer than a frame of Ask's slide, and hardly seen. */

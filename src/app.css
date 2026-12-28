@@ -2644,13 +2644,16 @@ html:root {
 
 /* Nothing on the page scrolls sideways, Ask open or not: the column beside the notebook gives up room before the notebook does, and the
    notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). Where there is no room for the
-   notebook's 460px and the column's 280px, the column goes under the notebook (below); until it has, it is what the notebook leaves. */
+   notebook's 480px and the column's 280px, the column goes under the notebook (below); until it has, the notebook is no wider than the
+   room, and the column is what the notebook leaves, down to nothing. What is placed by itself in the column is held by it, and so cut
+   off with it. */
 .pg-side {
+  position: relative;
   flex: 0 1 380px;
-  min-width: min(280px, 100% - 460px);
+  min-width: min(280px, 100% - 480px);
 }
 .pg-main {
-  min-width: 460px;
+  min-width: min(480px, 100%);
 }
 /* Where the two do not fit side by side (under.ts, `data-under`, by the room the page has), what the lesson comes to is under it: as tall as
    it is, two fifths of the page at most, and scrolling by itself, with a line over it, as the lesson scrolls by under that line. The page
