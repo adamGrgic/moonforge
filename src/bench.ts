@@ -140,6 +140,13 @@ export class Bench {
   private kept!: Shared;
   /** A window of one panel goes wherever the others go; any other hears what was written and stays with the file it has open. */
   private readonly follows: boolean;
+  /** The code somebody opened, by itself or with its lesson: `code` may also be one that only took the place of another. */
+  private sought: string | null = null;
+  /** The file or the lesson of the box that has the keyboard, by its id: said by whoever draws the boxes (main.tsx). */
+  writes: () => string | null = () => null;
+  /** Told what was open here, or written in, and is gone from this part by another window's doing, before anything takes its place; and what
+   *  is to be opened again once it is back. Never of what goes by this window, nor in a window of one panel (lost.ts). */
+  onGone: (gone: readonly Component[], at: string | null) => void = () => {};
   /** Told the code of a file another window wrote, for what is not drawn from the bench. */
   onWritten: (id: string, text: string) => void = () => {};
   /** A file run by the person (its ▶ or Ctrl+Enter): what it makes is drawn now, from the code as it is; done once it is drawn. */
@@ -233,7 +240,7 @@ export class Bench {
     this.refusal = this.refusalOf = this.looked = null;
     const all = [this.tree.listen(() => this.changed()), kept.listen?.((key, value) => this.came(key, value)), kept.refused?.((key) => this.wasRefused(key.slice('moonforge.code.'.length)))];
     this.unheard = () => all.forEach((one) => one?.());
-    this.code = this.simulation = null;
+    this.code = this.simulation = this.sought = null;
     for (const kind of CODES) this.shown[kind] = null;
     this.cooked = null;
     this.shaderProblems = [];
@@ -286,11 +293,28 @@ export class Bench {
       if (code === this.recipe?.id) this.cook();
       this.onWritten(code, value);
     } else if (key.startsWith('moonforge.runs.')) this.runs.again(key.slice('moonforge.runs.'.length));
-    else if (key === 'moonforge.tree' || key === 'moonforge.taken') return this.tree.again();
+    else if (key === 'moonforge.tree' || key === 'moonforge.taken') return this.treeCame();
     else if (key === WHERE) this.goWhere(value);
     else if (key === 'moonforge.open' && this.follows) this.put(this.tree.get(value));
     else if (!key.startsWith('moonforge.draft.') && !isHints(key)) return;
     this.tell();
+  }
+
+  /** Another window changed the tree. */
+  private treeCame(): void {
+    const gone = this.follows ? [] : this.tree.goneFrom(this.opened);
+    const written = this.writes();
+    if (gone.length) this.onGone(gone, gone.some((one) => one.id === written) ? written : this.chosen);
+    this.tree.again();
+  }
+  /** What somebody has open here: what they write in, what was opened last, its code or the file a simulation was opened over, and the
+   *  lesson on whose page that is. What is only the first of its kind is not among them. */
+  private get opened(): Component[] {
+    const chosen = this.tree.get(this.chosen);
+    const code = this.code?.id === this.sought ? this.code : null;
+    const seen = chosen && (isCode(chosen) || chosen.kind === 'lesson') ? chosen : code;
+    const all = [this.tree.get(this.writes()), chosen, code, seen && folderOf(this.tree, seen).lesson];
+    return all.filter((one, at): one is Component => !!one && all.findIndex((each) => each?.id === one.id) === at);
   }
 
   /** The tree is another: what was shown and is gone gives way to the next there is. */
@@ -327,6 +351,8 @@ export class Bench {
       this.code = code;
       this.shown[code.kind] = code;
     }
+    // Over a lesson with no code of its own, the code opened before is not what is looked at any more; behind a simulation it is there.
+    if (isCode(code) || one?.kind === 'lesson') this.sought = code?.id ?? null;
     for (const kind of CODES) this.shown[kind] ??= this.first(kind);
     this.code ??= this.assembly ?? this.shader ?? this.recipe ?? this.source;
     // A lesson that came since it was last taken is new until it is opened.

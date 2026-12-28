@@ -16,6 +16,7 @@
 //   pagetabs.tsx what those tabs draw
 //   pageindex.ts the index beside the page      placecommands.ts  workspaces, projects, parts and what is in them, by command
 //   opening.ts how a panel opens on the page, and Ask's slide   pagechrome.ts  the band, the index's fold, the window's drag
+//   lost.ts    what another window deletes of what is open here, said with the way back
 // This file puts them together: the panels, every command with its key, the menus, and the look.
 
 import { type ComponentChildren, type ComponentType, render } from 'preact';
@@ -51,7 +52,9 @@ import { classic, info } from './info.ts';
 import { isBlank, isPage, LEVEL, PAGE, PAGE_PANELS, pageDock, pagesOf } from './page.ts';
 import { pageTabs, type PageTabs } from './pagetabs.tsx';
 import { keptTabs } from './tabbed.ts';
-import { landOn, repeatsOn } from './keyboard.ts';
+import { Deleted } from './deleted.ts';
+import { landOn, letGo, repeatsOn, writtenAt } from './keyboard.ts';
+import { sayLost } from './lost.ts';
 import { placeCommands } from './placecommands.ts';
 import { pageIndex } from './pageindex.ts';
 import { pageChrome } from './pagechrome.ts';
@@ -648,6 +651,22 @@ const app: Template = {
     const called = document.title;
     helper.listen(() => (document.title = helper.unread ? `(${helper.unread}) ${document.title.replace(/^\(\d+\) /, '')}` : document.title.replace(/^\(\d+\) /, '') || called));
     const { staying, tidyNow, newLessons } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, repeats: repeatsOn(window), returning: (go) => tabbing.returning(go), entered: () => hall?.entered() });
+    // What is open here and another window deletes is said, with the way back. A window of one panel goes where the others go, and says nothing.
+    if (!SEE) {
+      bench.writes = () => writtenAt(document.activeElement);
+      sayLost({
+        places,
+        bench,
+        deleted: new Deleted(places, treeOf),
+        notices: app.toasts,
+        letGo,
+        // The part first, as one gone back to, so that its tab stands where it was left; then the file, which takes the keyboard.
+        open: (part, at) => {
+          staying(() => (part !== places.part.id && places.goTo(part), at !== null && bench.open(at)));
+          if (at !== null && bench.tree.get(at)) reveal(at);
+        },
+      });
+    }
     // Code from an answer goes into the file of its kind that is open, or into a new one where there is none.
     const put = (kind: Code, ending?: string) => (code: string) => {
       const open = bench.shown[kind];

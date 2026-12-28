@@ -33,7 +33,7 @@ export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   const ran = bench.programs.of(source.id);
   const { name, colours } = languageNamed(source.name);
   return (
-    <div class="mf-code" data-mf-lang={languageOf(colours) ?? undefined}>
+    <div class="mf-code" data-mf-lang={languageOf(colours) ?? undefined} data-writes={source.id}>
       <div class="mf-run">
         <div class="mf-go">
           <RunOrStop bench={bench} id={source.id} onRun={() => app.run('program.run')} />

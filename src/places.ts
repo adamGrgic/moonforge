@@ -869,9 +869,24 @@ export class Places {
    *  Only a window of one panel goes along. Nothing is written by it, or two windows in two parts would answer each other for ever. */
   again(): void {
     const now = read(this.kept, this.offered);
+    const gone = this.follows ? null : this.goneIn(now);
+    // Told while this window is still where it was, so that the keyboard is out of the part before another takes its place.
+    if (gone) this.onGone(this.part, gone.name);
     this.now = this.follows ? now : goneTo(now, this.stillOpen(now));
     if (this.record) this.record = readShipped(this.kept.read(SHIPPED)) ?? this.record;
     for (const one of this.heard) one();
+  }
+
+  /** Told that the part that is open here is gone by another window's doing, and what went with it by its name: the part, or the project or
+   *  the workspace it was in. Never of what this window deletes itself, nor in a window of one panel (lost.ts). */
+  onGone: (part: Part, name: string) => void = () => {};
+  /** What went of where this window is, in what another made of it: the largest there is, or null where its part is still somewhere. */
+  private goneIn({ all }: All): { name: string } | null {
+    const { workspace, project, part } = this;
+    const projects = all.flatMap((one) => one.projects);
+    if (projects.some((one) => one.parts.some(({ id }) => id === part.id))) return null;
+    if (projects.some((one) => one.id === project.id)) return part;
+    return all.some((one) => one.id === workspace.id) ? project : workspace;
   }
 
   /** The part that is open here, by its id, in what another window made of it: this one wherever it is now, and where it was deleted the

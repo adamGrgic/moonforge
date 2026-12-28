@@ -152,6 +152,7 @@ export const BUTTONS: Readonly<Record<string, Level>> = {
   'Lines of the Projects tree dropped between the parts of a project': act('move', 'id=ID to=project at=N'),
   'Put them in and Not now, of the new lessons a line at the end of a part offers': act('offer', 'part=ID take=true, take=false'),
   'Put back, in the list under Deleted…': act('deleted', 'id=ID'),
+  'Put it back, in the notice of what another window deleted': act('deleted', 'id=ID'),
   'An artifact, in Artifacts': act('see'),
   'Install, Try again and Remove of a pack, in Output': PRESSED,
   // The hall (docs/factory.md, part 5), in an app a factory was brought to. The agent's own acts for it are a piece of work of their own.

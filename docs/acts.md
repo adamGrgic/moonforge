@@ -216,6 +216,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | Lines of the Projects tree dropped between the parts of a project | `move` (id=ID to=project at=N) |
 | Put them in and Not now, of the new lessons a line at the end of a part offers | `offer` (part=ID take=true, take=false) |
 | Put back, in the list under Deleted… | `deleted` (id=ID) |
+| Put it back, in the notice of what another window deleted | `deleted` (id=ID) |
 | An artifact, in Artifacts | `see` |
 | Install, Try again and Remove of a pack, in Output | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | Show in the hall and See the new shift, on a lesson’s page | `open` (panel=hall) |

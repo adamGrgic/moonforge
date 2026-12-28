@@ -9,7 +9,7 @@ import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
 import { beforeLine } from './before.ts';
 import { lineOf, projectLine } from './dropping.ts';
-import { chosenLines, landOn, type Landing, leaving, lineContext, menuOf, ON_LINE, repeatsOn, tellChosen, usedTree } from './keyboard.ts';
+import { chosenLines, landOn, type Landing, leaving, letGo, type Letting, lineContext, menuOf, ON_LINE, repeatsOn, tellChosen, usedTree, writtenAt } from './keyboard.ts';
 import { newLine } from './newlessons.ts';
 import { sectionLine } from './page.ts';
 
@@ -70,6 +70,108 @@ test('where the line of the part is gone or folded away, the keyboard is on what
     frames(1);
     assert.equal(has(), 'front');
   }
+});
+
+/** A page with boxes, each a file's or a lesson's by its id, or Ask's with none, and what comes in: the keys, the pointer and the keyboard. */
+function boxes() {
+  const body = { name: 'body' };
+  let has: object = body;
+  let time = 0;
+  const heard = new Map<string, Set<(event: object) => void>>();
+  const tell = (what: string, event: object) => [...(heard.get(what) ?? [])].forEach((one) => one(event));
+  const box = (name: string, owner: string | null) => {
+    const one: { name: string; tagName: string; isConnected: boolean; focus: () => void; blur: () => void; matches: () => boolean; getAttribute: () => null; closest: (which: string) => object | null; onBlur?: () => void } = {
+      name,
+      tagName: 'TEXTAREA',
+      isConnected: true,
+      matches: () => true,
+      getAttribute: () => null,
+      closest: (which) => (which === '[data-writes]' ? (owner === null ? null : { getAttribute: () => owner }) : one),
+      focus: () => void (has === one || ((has = one), tell('focusin', { target: one }))),
+      blur: () => void (has === one && (one.onBlur?.(), (has = body))),
+    };
+    return one;
+  };
+  const letting = {
+    page: { get activeElement() { return has; }, body },
+    hears: { addEventListener: (what: string, one: (event: object) => void) => void heard.set(what, (heard.get(what) ?? new Set()).add(one)), removeEventListener: (what: string, one: (event: object) => void) => void heard.get(what)?.delete(one) },
+    now: () => time,
+  } as unknown as Letting;
+  return {
+    box,
+    letGo: (gone: readonly string[] | null) => letGo(gone, letting),
+    has: () => (has as { name: string }).name,
+    /** A key pressed: whether it does what it would. */
+    key: (key: string, more: object = {}) => {
+      let does = true;
+      tell('keydown', { key, ctrlKey: false, altKey: false, metaKey: false, ...more, preventDefault: () => void (does = false), stopImmediatePropagation: () => {} });
+      return does;
+    },
+    pointer: () => tell('pointerdown', {}),
+    later: (ms: number) => void (time += ms),
+    hears: () => [...heard.values()].reduce((sum, one) => sum + one.size, 0),
+  };
+}
+
+test('where what is written in is gone, the keyboard is out of it, and the page that opens beside it does not get it, however long one types on', () => {
+  const { box, letGo, has, key, later, hears } = boxes();
+  const [gone, next] = [box('two.py', 'two'), box('one.py', 'one')];
+  gone.focus();
+  letGo(['two']);
+  assert.equal(has(), 'body');
+  for (let n = 0; n < 8; n += 1) {
+    // The page opens what is beside it, and the kit gives the keyboard to the first thing there.
+    next.focus();
+    assert.equal(has(), 'body');
+    for (const one of ['a', ' ', 'Enter', 'Backspace']) assert.equal(key(one), false, `${one} presses nothing`);
+    assert.equal(key('Shift'), true);
+    later(600);
+  }
+  later(500);
+  next.focus();
+  assert.equal(has(), 'one.py', 'after a second with no key it is as ever');
+  assert.equal(hears(), 0);
+});
+
+test('the person puts the keyboard where they want it at once: by the pointer, by Tab, and by a key of the app', () => {
+  for (const how of ['pointer', 'Tab', 'Escape', 'ctrl', 'alt']) {
+    const { box, letGo, has, key, pointer, hears } = boxes();
+    const [gone, next] = [box('two.py', 'two'), box('one.py', 'one')];
+    gone.focus();
+    letGo(null);
+    if (how === 'pointer') pointer();
+    else assert.equal(how === 'ctrl' ? key('k', { ctrlKey: true }) : how === 'alt' ? key('a', { altKey: true }) : key(how), true);
+    next.focus();
+    assert.equal(has(), 'one.py', how);
+    assert.equal(hears(), 0, how);
+  }
+});
+
+test('Ask’s box, and a box of another file that is there still, keep the keyboard and every key, and a word half composed is written before its box lets go', () => {
+  for (const [owner, gone] of [[null, null], [null, ['two']], ['one', ['two']]] as const) {
+    const { box, letGo, has, key } = boxes();
+    const [mine, next] = [box('mine', owner), box('next', 'three')];
+    mine.focus();
+    letGo(gone);
+    next.focus();
+    assert.equal(has(), 'mine');
+    for (const one of ['a', ' ', 'Enter']) assert.equal(key(one), true);
+  }
+  const { box, letGo, has } = boxes();
+  const composed = box('two.py', 'two');
+  let wrote = '';
+  composed.onBlur = () => void (wrote = 'a word');
+  composed.focus();
+  letGo(null);
+  assert.deepEqual([has(), wrote], ['body', 'a word']);
+});
+
+test('what is written in is said by the box that has the keyboard, and by nothing that takes no letters', () => {
+  const { box } = boxes();
+  const asElement = (one: object) => one as unknown as Element;
+  assert.equal(writtenAt(asElement(box('two.py', 'two'))), 'two');
+  assert.equal(writtenAt(asElement(box('ask', null))), null);
+  assert.equal(writtenAt(null), null);
 });
 
 test('code that is being written keeps the keyboard, and after a second nothing is waited for', () => {
