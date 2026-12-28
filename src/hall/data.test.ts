@@ -235,9 +235,12 @@ test('the page sends a lesson’s program with its data, by Run and by Check, an
   await bench.runFile({ id: 'hl-judge', name: 'judge.py' });
   const came = await bench.runProgram(true);
   const { first, second } = dataLines(CAR, CARS);
-  assert.deepEqual(sent.slice(0, 2), [`${first}\n${lab.start}`, `${first}\n${lab.start}`]);
-  assert.ok(sent[2]!.startsWith(`${first}\n${lab.start}\n`) && sent[2]!.includes(`\n${second}\ncheck("one", 1, 1)`));
-  assert.equal(sent[2], prepared(lab.start, lab, true, dataLines(CAR, CARS)).text, 'as the check of the courses sends it');
+  // On the computer the line of the data begins with what has Python hand over what it prints line by line.
+  const begun = sent[0]!.slice(0, sent[0]!.indexOf(first));
+  assert.match(begun, /^[^\n]*line_buffering=True[^\n]*; $/);
+  assert.deepEqual(sent.slice(0, 2), [`${begun}${first}\n${lab.start}`, `${begun}${first}\n${lab.start}`]);
+  assert.ok(sent[2]!.startsWith(`${begun}${first}\n${lab.start}\n`) && sent[2]!.includes(`\n${second}\ncheck("one", 1, 1)`));
+  assert.equal(sent[2], `${begun}${prepared(lab.start, lab, true, dataLines(CAR, CARS)).text}`, 'but for that, as the check of the courses sends it');
   assert.match(came!.errors, /line 2, in <module>/);
   for (const [key, value] of held) assert.doesNotMatch(value, /HALL|_UNSEEN|loads/, key);
 });

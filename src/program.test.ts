@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { lessonOf } from './lessons.ts';
 import type { ProgramLab } from './labs.ts';
 import type { Came } from './program.ts';
-import { answerOf, endingFor, GONE, GONE_TOO, joined, languageNamed, lateSaid, linesOf, MOST_SEEN, placeSaid, readOutput, seenOf, stepsOf, STOPPED, stoodIn, stopSaid, timeSaid, wrongLines } from './program.ts';
+import { answerOf, endingFor, GONE, GONE_TOO, joined, languageNamed, lateSaid, linesOf, MOST_SEEN, placeSaid, prepared, readOutput, seenOf, stepsOf, STOPPED, stoodIn, stopSaid, timeSaid, wrongLines } from './program.ts';
 import { standsOf } from './course/packs.ts';
 import { FIRST, keptIn } from './places.ts';
 import { Programs, went } from './programs.ts';
@@ -370,6 +370,106 @@ test('a Python program that is ended for its time has handed over what it printe
   assert.match(answerOf(lab, timeSaid(came({ output: stdout, stopped: overOnComputer('2 seconds'), exit: null }))).says, /^It was stopped: it ran longer than 2 seconds, after the check “the first”\. /);
 });
 
+/** What a Python file is sent as where the computer runs it, by Run, and what is made of what comes back. */
+const onComputer = (code: string) => {
+  const ready = prepared(code, { file: 'x.py' }, false);
+  return ready.there ?? ready;
+};
+/** What came of a text that is run by the computer's Python, with nothing that has it hand over each line by itself. */
+const inPython = (text: string): Came => {
+  const { status, stdout, stderr, error } = spawnSync('python3', ['-'], { input: text, env: { ...process.env, PYTHONUNBUFFERED: '' }, encoding: 'utf8', maxBuffer: 1 << 26 });
+  assert.equal(error, undefined, 'python3 runs what is sent: put it on the PATH and run the tests again');
+  return came({ output: stdout, errors: stderr, exit: status });
+};
+
+test('a Python program that is ended after Run has handed over every line it printed, whatever the learner called print or sys', async () => {
+  for (const code of [
+    'print("hello")\nwhile True:\n    pass\n',
+    'def print(*all):\n    __import__("builtins").print("hello")\nsys = None\nprint("not this")\nwhile True:\n    pass\n',
+    'import sys\nsys.stdout.write("hello\\n")\nsys = print = "mine"\nwhile True:\n    pass\n',
+  ]) {
+    // It is ended once its line has come, and not by the clock: a busy machine may take seconds to begin it.
+    const python = spawn('python3', ['-c', onComputer(code).text], { env: { ...process.env, PYTHONUNBUFFERED: '' }, stdio: ['ignore', 'pipe', 'inherit'] });
+    const late = setTimeout(() => python.kill('SIGKILL'), 30_000);
+    let stdout = '';
+    python.stdout.setEncoding('utf8').on('data', (more: string) => {
+      stdout += more;
+      if (stdout.includes('hello\n')) python.kill('SIGKILL');
+    });
+    await new Promise((end) => python.on('close', end));
+    clearTimeout(late);
+    assert.equal(stdout, 'hello\n', code);
+  }
+});
+
+test('a Python program that ends by itself says on the computer what it said before, letter for letter, and an error at the same line', () => {
+  for (const code of [
+    'print("one")\nprint("two", end="")\n',
+    'a = 1\n\nprint(b)\n',
+    'print(b)',
+    '__import__("json").loads("")\n',
+    'def f(n):\n    return n / 0\n\n\nprint("before")\nf(2)\n',
+    'a = 1\nb = (2\n',
+    'a = 1\nif a:\nprint(a)\n',
+    'a = 1\nb = """never\nclosed\n\n\n',
+    'a = 1\nb = "\\d"\n1 / 0\n',
+    '  a = 1\n',
+    'def f(n):\n    print(n)\n    f(n + 1)\n\n\nf(0)\n',
+    'print("\\ud800")\n',
+    'import sys\nprint("one")\nsys.stdout.close()\nprint("two")\n',
+    'for n in range(70000):\n    print(n)\nprint("the last", end="")\n',
+    'for n in range(70000):\n    print()\nprint("told", flush=True)\n__import__("os")._exit(0)\n',
+    'print(\'  File "mine.txt", line 3\')\n',
+    'print(sorted(name for name in globals() if name[1] != "_"))\n',
+    // These ask Python for their own lines or words, so they are sent as they are.
+    '"""What it does."""\nprint(__doc__)\n',
+    'from __future__ import annotations\nprint("one")\n',
+    'import sys\nprint(sys._getframe().f_lineno)\n',
+    'import traceback\ntry:\n    1 / 0\nexcept ZeroDivisionError:\n    print(traceback.format_exc())\n',
+    'import dis\ndis.dis(lambda: 1)\n',
+  ]) {
+    const { text, said } = onComputer(code);
+    assert.deepEqual(said(inPython(text)), inPython(code), code);
+  }
+});
+
+test('Python on the computer is sent with a line before it, by Run and by Check, and in the page and in any other language as it was', async () => {
+  const lab = { file: 'x.py', tests: 'check("one", a, 1)' };
+  const code = 'a = 1\nprint(b)\n';
+  for (const checked of [false, true]) {
+    const { text, there } = prepared(code, lab, checked);
+    assert.equal(text, checked ? joined(code, lab) : code, 'what the page is sent');
+    assert.equal(there!.text.slice(there!.text.indexOf('\n') + 1), text);
+    assert.match(there!.said(inPython(there!.text)).errors, /line 2, in <module>/);
+  }
+  assert.equal(prepared('let a', { file: 'x.js' }, false).there, undefined);
+  // What a lesson is given to work on stands on the same line, so that the learner's lines are where they were.
+  const given = { first: 'import json; HALL = json.loads("[1]")', second: '_UNSEEN = __import__("json").loads("[2]")' };
+  const [page_, there_] = [prepared(code, lab, true, given), prepared(code, lab, true, given).there!];
+  assert.equal(there_.text.split('\n').length, page_.text.split('\n').length);
+  assert.deepEqual(there_.said(inPython(there_.text)), page_.said(inPython(page_.text)));
+  // A file that belongs to no lesson is sent so too.
+  const programs = new Programs(() => {}, () => () => {});
+  programs.enter(yesTo('python'));
+  const sent: string[] = [];
+  const page: string[] = [];
+  programs.runner = { ready: () => Promise.resolve(true), ask: () => Promise.resolve(true), send: ({ code: one }) => (sent.push(one), Promise.resolve({ run: { outcome: inPython(one) } })) };
+  assert.match((await programs.run({ id: 'f', name: 'f.py' }, code))!.errors, /line 2, in <module>/);
+  assert.deepEqual(sent, [onComputer(code).text]);
+  programs.here = { python: (one) => (page.push(one), Promise.resolve(came())) };
+  await programs.run({ id: 'f', name: 'f.py' }, code);
+  assert.deepEqual([page, sent.length], [[code], 1]);
+});
+
+test('a Python program that prints a great deal hands over by line only as much as is kept, so that it is not made slow', () => {
+  // As it ends, Python is asked whether it still hands over each line.
+  const isByLine = (lines: number) => inPython(onComputer(`for n in range(${lines}):\n    print()\nimport sys\nprint(sys.stdout.line_buffering, end="")\n`).text).output.trim();
+  assert.deepEqual([1000, 65_000, 66_000].map(isByLine), ['True', 'True', 'False']);
+  // Ended with no chance to hand over the rest: all 65,536 lines that are kept had gone.
+  const { output } = inPython(onComputer('for n in range(65536):\n    print()\n__import__("os")._exit(0)\n').text);
+  assert.ok(output.length >= 65_535, `${output.length} lines`);
+});
+
 test('a run with neither mark is judged by the checks that came, and a break, a hand and the browser are told as they were', () => {
   const lab = { file: 'x.py', tests: 'check()', done: 'Well done.' };
   for (const more of [{}, { cut: true }]) assert.equal(answerOf(lab, came({ output: '@ok one\n', ...more })).right, true, 'one kept from before');
@@ -717,10 +817,10 @@ test('what Mythwright asks first is asked, and a no runs nothing', async () => {
 
 test('a run that another has overtaken says nothing', async () => {
   const programs = new Programs(() => {}, () => () => {});
-  programs.enter(yesTo('python'));
+  programs.enter(yesTo('c'));
   const waiting: (() => void)[] = [];
   programs.runner = { ready: () => Promise.resolve(true), ask: () => Promise.resolve(true), send: ({ code }) => new Promise((done) => waiting.push(() => done({ run: { outcome: came({ output: code }) } }))) };
-  const both = [programs.run({ id: 'f', name: 'f.py' }, 'old'), programs.run({ id: 'f', name: 'f.py' }, 'new')];
+  const both = [programs.run({ id: 'f', name: 'f.c' }, 'old'), programs.run({ id: 'f', name: 'f.c' }, 'new')];
   waiting[1]!();
   await both[1];
   waiting[0]!();

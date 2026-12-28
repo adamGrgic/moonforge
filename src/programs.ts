@@ -14,7 +14,7 @@
 
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { By, Came, Prepared, Read, Stand } from './program.ts';
-import { endingOf, inPageOf, isUnknown, LANGUAGES, languageNamed, placeSaid, readOutput, stepsOf, stoodIn, stopSaid, timeSaid, wrongLines } from './program.ts';
+import { endingOf, inPageOf, isUnknown, LANGUAGES, languageNamed, placeSaid, prepared, readOutput, stepsOf, stoodIn, stopSaid, timeSaid, wrongLines } from './program.ts';
 import { Playhead } from './playhead.ts';
 import type { Shared } from './shared.ts';
 
@@ -216,8 +216,9 @@ export class Programs {
     return null;
   }
 
-  /** Runs a file, made ready (`prepared`) where more than its code is sent. Null where nothing came of it. */
-  async run({ id, name }: { id: string; name: string }, code: string, { text: whole, said: theirs }: Prepared = { text: code, said: (came) => came }): Promise<Came | null> {
+  /** Runs a file, made ready (`prepared`) for Run unless it is told otherwise. Null where nothing came of it. */
+  async run({ id, name }: { id: string; name: string }, code: string, ready: Prepared = prepared(code, { file: name }, false)): Promise<Came | null> {
+    const { text: whole, said: theirs } = ready;
     const { held, kept, runner } = this;
     const turn = (this.runs.get(id) ?? 0) + 1;
     this.runs.set(id, turn);
@@ -263,7 +264,8 @@ export class Programs {
     const allow: string[] = [];
     try {
       const stood = stand && !(await runner.ready(own)) ? stand : null;
-      const sent = { code: stood ? stoodIn(whole, name, stood) : whole, language: stood ? LANGUAGES[stood.as]!.id : own };
+      const there = ready.there ?? ready;
+      const sent = { code: stood ? stoodIn(whole, name, stood) : there.text, language: stood ? LANGUAGES[stood.as]!.id : own };
       for (;;) {
         const said = await runner.send({ ...sent, allow });
         if (said.asks && !allow.includes(said.asks)) {
@@ -275,9 +277,9 @@ export class Programs {
         if (!outcome) return refuse('Nothing came of it.');
         // A card is what ran it only where Mythwright says which one did.
         const by: By = { name: stood ? LANGUAGES[stood.as]!.name : called, where: outcome.gpu ? 'card' : 'machine', ...(allow.some((one) => one !== CARD) ? { open: true as const } : {}) };
-        const there = theirs(timeSaid({ ...outcome, ...(stood ? { stood: stood.says } : {}), by }));
+        const real = (stood ? theirs : there.said)(timeSaid({ ...outcome, ...(stood ? { stood: stood.says } : {}), by }));
         if (over()) return null;
-        const came = unknown && there.stage === 'build' && there.exit !== 0 ? unknown : there;
+        const came = unknown && real.stage === 'build' && real.exit !== 0 ? unknown : real;
         this.keep(id, code, came);
         return came;
       }

@@ -436,16 +436,46 @@ export interface Given {
 export interface Prepared {
   text: string;
   said(came: Came): Came;
+  /** The same for the computer's own Python, where that is sent something else than the page's. */
+  there?: Prepared;
 }
+/** Has Python hand over what it prints line by line, as the page's does by itself (runners/python/python.mjs): where nobody watches it keeps
+ *  what is printed until there is enough of it, and a program that is ended loses that. Every line costs a little, so after 65,536 of them
+ *  it is as it was before. A line is a byte at least, and no more than the first 65,536 bytes are kept, so nothing that is shown is lost.
+ *  The lines are counted by the steps there are to take as each is handed over, and by nothing written in Python: that would be one call
+ *  more within `print`, and a program that calls itself without end would break at another line. */
+const BY_LINE = `
+from functools import partial
+from itertools import chain, repeat
+from operator import methodcaller
+from sys import stdout
+flush = stdout.buffer.flush
+steps = chain(repeat(flush, 65536), [partial(stdout.reconfigure, line_buffering=False)], repeat(flush))
+stdout.buffer.flush = map(methodcaller("__call__"), steps).__next__
+stdout.reconfigure(line_buffering=True)
+`;
+/** The same as one line, which stands before the program, so that nothing the learner names is in its way. It leaves no name behind. */
+const HANDED = `from builtins import exec as _handed; _handed(${JSON.stringify(BY_LINE)}, {}); del _handed`;
+/** A program that asks Python for its own lines or its own words, or that has to begin with its own first line. One more line before it would
+ *  change what it prints, or break it, so it is sent as it is. */
+const ASKS_ITSELF = /^\uFEFF|__(?:future|doc|file)__|lineno|^\s*(?:import|from)\b.*\b(?:cProfile|dis|doctest|inspect|linecache|logging|profile|trace|traceback)\b/m;
 /** A program made ready for Run, for Check and for the check of the courses, so that the three cannot differ: with what looks at its answer
  *  after it where it is `checked`, and with what its lesson works on where that is `given`, and then with `_result` beside `check`. The
  *  second line stands after the checks' own code, and not right after the program: of a program that is not whole Python shows the line
- *  that comes next. */
+ *  that comes next. For Python on the computer HANDED stands before it too, on the line of what is given where there is one. */
 export function prepared(code: string, lab: Pick<ProgramLab, 'file' | 'tests'>, checked: boolean, given: Given | null = null): Prepared {
   const whole = checked ? joined(code, given && lab.tests ? { ...lab, tests: `${HANDS_OVER}\n${given.second}\n${lab.tests}` } : lab) : code;
-  if (!given) return { text: whole, said: (came) => came };
-  const theirs = (text: string) => linesTheirs(text, code.trimEnd().split('\n').length, given);
-  return { text: `${given.first}\n${whole}`, said: (came) => ({ ...came, output: theirs(came.output), errors: theirs(came.errors) }) };
+  const isHanded = languageNamed(lab.file).id === 'python' && !ASKS_ITSELF.test(code);
+  if (!given) {
+    // What it printed is let be: a program that prints lines of its own code itself asks for them, and is not sent so.
+    const said = (came: Came): Came => ({ ...came, errors: linesTheirs(came.errors, Infinity, { first: HANDED, second: HANDED }) });
+    return { text: whole, said: (came) => came, ...(isHanded ? { there: { text: `${HANDED}\n${whole}`, said } } : {}) };
+  }
+  const after = (first: string): Prepared => {
+    const theirs = (text: string) => linesTheirs(text, code.trimEnd().split('\n').length, { ...given, first });
+    return { text: `${first}\n${whole}`, said: (came) => ({ ...came, output: theirs(came.output), errors: theirs(came.errors) }) };
+  };
+  return { ...after(given.first), ...(isHanded ? { there: after(`${HANDED}; ${given.first}`) } : {}) };
 }
 
 /** The files Python names that are its own: under its library, or nowhere, as `<frozen os>` is. */
