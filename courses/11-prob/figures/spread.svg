@@ -10,7 +10,7 @@
 <path d="M41.4 264 H170.0 M41.4 259 v10 M170.0 259 v10" stroke-width="2"/>
 <g fill="currentColor" stroke="none">
 <text x="20" y="19">Steady: 100 every day</text>
-<text x="105.7" y="145" text-anchor="middle" font-size="11" fill-opacity="0.75">100</text>
+<text x="105.7" y="133" text-anchor="middle" font-size="11" fill-opacity="0.75">100</text>
 <text x="20" y="154">Risky: 0 on nine days, 1000 on the tenth</text>
 <text x="84.3" y="280" text-anchor="middle" font-size="11" fill-opacity="0.75">0</text>
 <text x="298.6" y="280" text-anchor="middle" font-size="11" fill-opacity="0.75">1000</text>

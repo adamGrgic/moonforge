@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 400" width="440" height="400" font-family="sans-serif" font-size="12" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -36 440 436" width="440" height="436" font-family="sans-serif" font-size="12" fill="none">
 <title>Two weights: the loss alone is least at the centre of the ovals; the price on large weights is least at 0; as the strength grows, the best place slides from one towards the other</title>
 <line x1="26.0" y1="330" x2="422.0" y2="330" stroke="currentColor" stroke-opacity="0.5"/>
 <line x1="70" y1="374.0" x2="70" y2="22.0" stroke="currentColor" stroke-opacity="0.5"/>
@@ -22,6 +22,6 @@
 <circle cx="99.7" cy="311.2" r="4.5" fill="currentColor"/>
 <text x="107.7" y="321.2" fill="currentColor">10</text>
 <text x="62" y="346" text-anchor="end" fill="currentColor" fill-opacity="0.7">0</text>
-<text x="20" y="24" fill="currentColor" fill-opacity="0.8">ovals: the loss on the examples, least at their centre</text>
-<text x="20" y="42" fill="currentColor" fill-opacity="0.8">dashed circles: the price, least at 0</text>
+<text x="20" y="-16" fill="currentColor" fill-opacity="0.8">ovals: the loss on the examples, least at their centre</text>
+<text x="20" y="2" fill="currentColor" fill-opacity="0.8">dashed circles: the price, least at 0</text>
 </svg>

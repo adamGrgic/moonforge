@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 300" width="320" height="300" font-family="sans-serif" font-size="13" fill="none" stroke="currentColor">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 317" width="320" height="317" font-family="sans-serif" font-size="13" fill="none" stroke="currentColor">
 <title>Least squares: each miss is the side of a square, and the line is the one whose squares add up to the least</title>
 <path d="M40 260 H300 M40 260 V20" stroke-opacity="0.45"/>
 <path d="M40 251 L300 41" stroke-width="2.5"/>
@@ -23,6 +23,7 @@
 <circle cx="200" cy="132" r="4"/>
 <circle cx="240" cy="76" r="4"/>
 <circle cx="280" cy="66" r="4"/>
-<text x="20" y="290" fill-opacity="0.7">A point twice as far off makes a square four times as large.</text>
+<text x="20" y="290" fill-opacity="0.7">A point twice as far off makes</text>
+<text x="20" y="307" fill-opacity="0.7">a square four times as large.</text>
 </g>
 </svg>
