@@ -2,7 +2,7 @@
 
 ## Status
 
-proposed
+accepted
 
 ## Date
 
@@ -55,7 +55,9 @@ of them all the same. Two browsers, or a computer and a phone, share neither a w
 
 - With one whole window an act takes one short request more. With one panel alone it takes half a second more.
 - Where the window it is for is closed the act is done 2 seconds later, and the next one at once.
-- **An act is lost where its window ends between being given it and doing it**, or where no window is open. The first is the time of one answer.
+- **An act is lost where its window is closed between being given it and having sent what it changed**, or where no window is open. The first
+  was measured with real windows: about 80 to 130 ms. Of 28 windows closed as an act came or up to 0.4 s after, 3 lost it with another window open.
+- **Where its window is closed up to 0.35 s after an act**, the act is done and the agent is not told so. It could do it again.
 - An act that shows something, done by another window than the one the agent was shown, is done there only where the same part is open.
 - While the person is in one window and the agent works for another, the agent is shown the one they are in once 10 seconds have gone by with no act,
   and what it does then is done there.
