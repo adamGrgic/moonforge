@@ -1277,6 +1277,8 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two.
+        const foot = view.width < 400 ? 17 : 0;
         const r = Math.min(view.width, view.height) / 2 - 50;
         const cx = view.width / 2;
         const cy = view.height / 2 - 10;
@@ -1295,7 +1297,8 @@ simContract(
           }
         });
         c.fillStyle = view.look.ink;
-        c.fillText(`${state.said}. ${state.held} held, the first at place ${state.first}`, 20, view.height - 14);
+        const said = `${state.said}.\n${state.held} held, the first at place ${state.first}`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 20, view.height - 14 - foot + 17 * at));
       },
       says: (state) => `${state.held} held; the first at place ${state.first}.`,
     },

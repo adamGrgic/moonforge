@@ -939,13 +939,15 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line over the picture goes in two, and the picture leaves room for both.
+        const head = view.width < 400 ? 17 : 0;
         const left = 80;
         const turns = state.workers + state.batches - 1;
         const wide = Math.min(56, (view.width - left - 12) / turns);
-        const high = Math.min(44, (view.height - 80) / state.workers);
+        const high = Math.min(44, (view.height - 80 - head) / state.workers);
         c.font = '13px sans-serif';
         for (let at = 0; at < state.workers; at += 1) {
-          const y = 34 + at * high;
+          const y = 34 + head + at * high;
           c.fillStyle = view.look.dim;
           c.fillText(`worker ${at + 1}`, 12, y + high / 2 + 5);
           for (let turn = 1; turn <= state.turn; turn += 1) {
@@ -964,7 +966,8 @@ simContract(
           }
         }
         c.fillStyle = view.look.dim;
-        c.fillText('the turns go to the right; a number is the small batch', 12, 20);
+        const said = 'the turns go to the right;\na number is the small batch';
+        (head ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, 20 + 17 * at));
         c.fillStyle = view.look.ink;
         c.fillText(state.turn === turns ? `through in ${turns} turns` : `turn ${state.turn}`, 12, view.height - 14);
       },

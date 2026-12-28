@@ -222,7 +222,11 @@ simContract(
           c.fillStyle = view.look.ink;
           c.fillText(String(state.totals[at]), x - 8, y + 5);
           c.fillStyle = view.look.dim;
-          c.fillText(`got ${state.letters[at]}`, x - 18, y + 40);
+          // From seven on they stand too close for words under them: those at the sides have theirs on the outside, and the lowest has its own over it.
+          const got = `got ${state.letters[at]}`;
+          const side = n > 6 && Math.abs(Math.cos(angle)) > 0.1;
+          if (side) c.fillText(got, Math.cos(angle) > 0 ? x + 28 : x - 28 - c.measureText(got).width, y + 5);
+          else c.fillText(got, x - 18, n > 6 && at > 0 ? y - 30 : y + 40);
         }
         c.fillStyle = view.look.ink;
         c.fillText(`round ${state.rounds} of ${n - 1}; the sum is ${sum}`, 12, view.height - 12);

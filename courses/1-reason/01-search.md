@@ -958,8 +958,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const levels = state.deepest + 1;
-        const tall = (view.height - 48) / (levels - 1);
+        const tall = (view.height - 48 - foot) / (levels - 1);
         const place = (path) => {
           const across = state.b ** path.length;
           let index = 0;
@@ -993,8 +995,8 @@ simContract(
         c.stroke();
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.found ? `Found at depth ${state.deepest}: ${state.visited} visits in all, ${state.seen.length} in the last round.` : `Limit ${state.limit}: ${state.seen.length} visited this round, ${state.visited} in all.`;
-        c.fillText(said, 12, view.height - 12);
+        const said = state.found ? `Found at depth ${state.deepest}: ${state.visited} visits in all,\n${state.seen.length} in the last round.` : `Limit ${state.limit}: ${state.seen.length} visited this round, ${state.visited} in all.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `Limit ${state.limit}, ${state.visited} visits in all.`,
     },
@@ -1370,8 +1372,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const wide = state.rows[0].length, high = state.rows.length;
-        const size = Math.min((view.width - 24) / wide, (view.height - 40) / high);
+        const size = Math.min((view.width - 24) / wide, (view.height - 40 - foot) / high);
         const left = (view.width - size * wide) / 2;
         const taken = new Set(state.taken);
         const waiting = new Set(state.frontier.map(([, , [x, y]]) => `${x},${y}`));
@@ -1385,8 +1389,8 @@ simContract(
           }
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.way.length ? `Weight ${state.weight}: a way of ${state.way.length - 1} steps, ${state.taken.length} squares taken out.` : `Weight ${state.weight}: ${state.taken.length} squares taken out so far.`;
-        c.fillText(said, left, view.height - 12);
+        const said = state.way.length ? `Weight ${state.weight}: a way of ${state.way.length - 1} steps,\n${state.taken.length} squares taken out.` : `Weight ${state.weight}: ${state.taken.length} squares taken out so far.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, left, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `${state.taken.length} squares taken out.`,
     },

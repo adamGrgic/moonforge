@@ -1113,10 +1113,12 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const left = 40;
         const right = view.width - 16;
         const top = 20;
-        const bottom = view.height - 40;
+        const bottom = view.height - 40 - foot;
         const y = (v) => bottom - (v / 1.5) * (bottom - top);
         c.strokeStyle = view.look.faint;
         c.lineWidth = 1;
@@ -1144,7 +1146,8 @@ simContract(
         const now = state.path.length ? state.path[state.path.length - 1] : Math.log(4);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`step ${state.path.length}: loss ${now.toFixed(3)} nats a token; the floor is 0.239`, 12, view.height - 14);
+        const said = `step ${state.path.length}: loss ${now.toFixed(3)} nats a token;\nthe floor is 0.239`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 14 - foot + 17 * at));
       },
       says: (state) => `After ${state.path.length} steps of learning.`,
     },

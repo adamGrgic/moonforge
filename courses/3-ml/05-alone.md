@@ -155,8 +155,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const size = Math.min(view.width, view.height - 30) / 8;
-        const at = ([x, y]) => [view.width / 2 + x * size, (view.height - 30) / 2 - (y - 0.4) * size];
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const size = Math.min(view.width, view.height - 30 - foot) / 8;
+        const at = ([x, y]) => [view.width / 2 + x * size, (view.height - 30 - foot) / 2 - (y - 0.4) * size];
         state.points.forEach((p, i) => {
           const [x, y] = at(p);
           c.fillStyle = state.owner[i] < 0 ? view.look.dim : view.look.inks[state.owner[i] % view.look.inks.length];
@@ -173,7 +175,8 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`Round ${state.rounds}: ${state.moving ? 'each point went to its nearest centre' : 'each centre moved to the middle of its points'}`, 12, view.height - 10);
+        const said = `Round ${state.rounds}: ${state.moving ? 'each point went\nto its nearest centre' : 'each centre moved\nto the middle of its points'}`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 10 - foot + 17 * at));
       },
       says: (state) => `Round ${state.rounds}.`,
     },
@@ -619,8 +622,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const size = Math.min(view.width, view.height - 30) / 26;
-        const centre = [view.width / 2, (view.height - 30) / 2];
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const size = Math.min(view.width, view.height - 30 - foot) / 26;
+        const centre = [view.width / 2, (view.height - 30 - foot) / 2];
         const at = ([x, y]) => [centre[0] + (x - state.mean[0]) * size, centre[1] - (y - state.mean[1]) * size];
         c.fillStyle = view.look.dim;
         for (const p of state.points) {
@@ -642,7 +647,8 @@ simContract(
         c.font = '13px sans-serif';
         const cos = Math.abs(state.arrow[0] * state.most[0] + state.arrow[1] * state.most[1]);
         const off = ((Math.acos(Math.min(1, cos)) * 180) / Math.PI).toFixed(1);
-        c.fillText(`After ${state.turns} turns: ${off}° off the direction of most spread.`, 12, view.height - 10);
+        const said = `After ${state.turns} turns: ${off}° off\nthe direction of most spread.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 10 - foot + 17 * at));
       },
       says: (state) => `${state.turns} turns.`,
     },
@@ -1122,8 +1128,19 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        // Many alarms go in as many lines as they need.
+        c.font = '13px sans-serif';
+        const alarms = ['Alarms so far:'];
+        for (const one of (state.alarms.join(', ') || 'none').split(' ')) {
+          const longer = `${alarms.at(-1)} ${one}`;
+          if (c.measureText(`${longer}.`).width > view.width - 24) alarms.push(one);
+          else alarms[alarms.length - 1] = longer;
+        }
+        const more = 17 * (alarms.length - 1);
         const x = (i) => 16 + ((view.width - 32) * i) / state.values.length;
-        const y = (v) => view.height - 54 - ((view.height - 78) * (v - 12)) / 18;
+        const y = (v) => view.height - 54 - foot - more - ((view.height - 78 - foot - more) * (v - 12)) / 18;
         c.fillStyle = view.look.line;
         state.bands.forEach(([low, high], k) => {
           const i = state.window + k;
@@ -1136,8 +1153,9 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`Glitches at 70 and ${state.second}. Shaded: what passes as ordinary.`, 12, view.height - 28);
-        c.fillText(`Alarms so far: ${state.alarms.join(', ') || 'none'}.`, 12, view.height - 10);
+        const said = `Glitches at 70 and ${state.second}.\nShaded: what passes as ordinary.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 28 - foot - more + 17 * at));
+        alarms.forEach((line, at) => c.fillText(at === alarms.length - 1 ? `${line}.` : line, 12, view.height - 10 - more + 17 * at));
       },
       says: (state) => `${state.alarms.length} alarms after ${state.seen} readings.`,
     },

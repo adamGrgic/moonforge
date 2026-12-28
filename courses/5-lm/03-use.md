@@ -62,11 +62,13 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line over the picture goes in two, and the picture leaves room for both.
+        const head = view.width < 400 ? 17 : 0;
         const names = ['cat', 'dog', 'fox', 'owl', 'eel'];
         const total = state.counts.reduce((a, b) => a + b, 0);
         const wide = (view.width - 40) / 5;
         const floor = view.height - 50;
-        const tall = floor - 30;
+        const tall = floor - 30 - head;
         c.font = '14px sans-serif';
         names.forEach((name, at) => {
           const x = 20 + at * wide + 10;
@@ -83,7 +85,8 @@ simContract(
           c.fillText(state.chances[at].toFixed(2), x, floor + 38);
         });
         c.fillStyle = view.look.dim;
-        c.fillText(`${total} drawn. Outline: chance. Filled: the share drawn.`, 20, 20);
+        const said = `${total} drawn. Outline: chance.\nFilled: the share drawn.`;
+        (head ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 20, 20 + 17 * at));
       },
       says: (state) => `${state.counts.reduce((a, b) => a + b, 0)} tokens drawn.`,
     },
@@ -1023,6 +1026,8 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line over the picture goes in two, and the picture leaves room for both.
+        const head = view.width < 400 ? 17 : 0;
         const bins = 40;
         const counts = new Array(bins).fill(0);
         for (const one of state.shares) counts[Math.min(bins - 1, Math.floor(one * bins))] += 1;
@@ -1031,22 +1036,24 @@ simContract(
         const floor = view.height - 50;
         counts.forEach((one, at) => {
           c.fillStyle = view.look.inks[0];
-          c.fillRect(20 + at * wide + 1, floor - ((floor - 40) * one) / most, wide - 2, ((floor - 40) * one) / most);
+          const tall = ((floor - 40 - head) * one) / most;
+          c.fillRect(20 + at * wide + 1, floor - tall, wide - 2, tall);
         });
         c.font = '13px sans-serif';
         c.fillStyle = view.look.dim;
         for (const mark of [0, 0.5, 1]) c.fillText(String(mark), 20 + mark * (view.width - 40) - 6, floor + 18);
         const share = state.right / state.n;
         c.fillStyle = view.look.accent;
-        c.fillRect(20 + share * (view.width - 40) - 1, 30, 2, floor - 30);
+        c.fillRect(20 + share * (view.width - 40) - 1, 30 + head, 2, floor - 30 - head);
         if (state.shares.length >= 10) {
           const sorted = [...state.shares].sort((a, b) => a - b);
           const low = sorted[Math.floor(sorted.length * 0.025)];
           const high = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.975))];
           c.fillStyle = view.look.tints.orange;
-          for (const end of [low, high]) c.fillRect(20 + end * (view.width - 40) - 1, 30, 2, floor - 30);
+          for (const end of [low, high]) c.fillRect(20 + end * (view.width - 40) - 1, 30 + head, 2, floor - 30 - head);
           c.fillStyle = view.look.ink;
-          c.fillText(`${state.shares.length} draws, the middle 95 in a hundred from ${low.toFixed(2)} to ${high.toFixed(2)}`, 20, 20);
+          const said = `${state.shares.length} draws, the middle 95 in a hundred\nfrom ${low.toFixed(2)} to ${high.toFixed(2)}`;
+          (head ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 20, 20 + 17 * at));
         }
       },
       says: (state) => `${state.shares.length} draws of ${state.n} questions.`,

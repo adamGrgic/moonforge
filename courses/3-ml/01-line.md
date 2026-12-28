@@ -389,8 +389,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const x = (w) => 30 + ((w + 2) / 10) * (view.width - 60);
-        const y = (loss) => view.height - 40 - (loss / 27) * (view.height - 70);
+        const y = (loss) => view.height - 40 - foot - (loss / 27) * (view.height - 70 - foot);
         c.strokeStyle = view.look.dim;
         c.lineWidth = 2;
         c.beginPath();
@@ -410,7 +412,8 @@ simContract(
         c.fill();
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`step ${state.steps}: w = ${state.w.toFixed(3)}, slope ${slope.toFixed(2)}, next step ${(-state.rate * slope).toFixed(3)}`, 30, view.height - 12);
+        const said = `step ${state.steps}: w = ${state.w.toFixed(3)}, slope ${slope.toFixed(2)},\nnext step ${(-state.rate * slope).toFixed(3)}`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 30, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `After ${state.steps} steps w is ${state.w.toFixed(3)}, and the floor is at 3.`,
     },

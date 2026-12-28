@@ -756,27 +756,32 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const size = Math.min(44, (view.width - 40) / state.pieces.length);
+        // On a phone the pieces stand in two rows, so that each number has its own place.
+        const across = view.width < 400 ? Math.ceil(state.pieces.length / 2) : state.pieces.length;
+        const down = across < state.pieces.length ? 56 : 0;
+        const size = Math.min(44, (view.width - 40) / across);
+        const place = (at) => [20 + (at % across) * size, 36 + Math.floor(at / across) * down];
         c.font = '13px sans-serif';
         c.fillStyle = view.look.dim;
         c.fillText('the pieces, as they come', 20, 26);
         state.pieces.forEach((piece, at) => {
           c.fillStyle = at < state.come ? view.look.inks[0] : view.look.faint;
           c.globalAlpha = at < state.come ? 0.7 : 0.25;
-          c.fillRect(20 + at * size + 1, 36, size - 2, 50);
+          const [x, y] = place(at);
+          c.fillRect(x + 1, y, size - 2, 50);
         });
         c.globalAlpha = 1;
         c.fillStyle = view.look.ink;
         // A piece's bytes stand under each other.
-        state.pieces.forEach((piece, at) => piece.forEach((byte, row) => c.fillText(String(byte), 20 + at * size + 2, 50 + row * 15)));
+        state.pieces.forEach((piece, at) => piece.forEach((byte, row) => c.fillText(String(byte), place(at)[0] + 2, place(at)[1] + 14 + row * 15)));
         c.fillStyle = view.look.dim;
-        c.fillText(`held back: ${state.held.length ? state.held.join(' ') : 'nothing'}`, 20, 110);
+        c.fillText(`held back: ${state.held.length ? state.held.join(' ') : 'nothing'}`, 20, 110 + down);
         c.font = '30px sans-serif';
         c.fillStyle = view.look.ink;
-        c.fillText(state.shown || ' ', 20, 170);
+        c.fillText(state.shown || ' ', 20, 170 + down);
         c.font = '13px sans-serif';
         c.fillStyle = view.look.dim;
-        c.fillText('what is shown', 20, 200);
+        c.fillText('what is shown', 20, 200 + down);
       },
       says: (state) => `${state.come} pieces have come, and "${state.shown}" is shown.`,
     },

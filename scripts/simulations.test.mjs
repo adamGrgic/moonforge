@@ -1,6 +1,6 @@
-// The words of the courses' simulations fit on their stage: none past its edge or over other words, in a window of 1280 and beside the
-// output in a narrow one. Each simulation is drawn on a stage that draws nothing and notes its words. How far they go is an estimate for a
-// wide letter, by the table in scripts/widths.mjs.
+// The words of the courses' simulations fit on their stage: none past its edge or over other words, in a window of 1280, beside the
+// output in a narrow one, and on a phone. Each simulation is drawn on a stage that draws nothing and notes its words. How far they go is
+// an estimate for a wide letter, by the table in scripts/widths.mjs.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,8 +14,8 @@ import { deep, high, SLACK, wide } from './widths.mjs';
 
 const COURSES = fileURLToPath(new URL('../courses/', import.meta.url));
 
-/** What a stage has at 1280 wide, and at the least beside its output. A phone's is narrower, and is not held here. */
-const SIZES = [[540, 240], [400, 240]];
+/** What a stage has at 1280 wide, at the least beside its output, and on a phone 390 wide. */
+const SIZES = [[540, 240], [400, 240], [332, 264]];
 const LOOK = lookOf(() => '');
 /** The steps it is drawn at as it begins: each of the first, where most changes, and then every tenth through a long run. With a parameter
  *  turned, it is every tenth from the start. */
@@ -80,8 +80,8 @@ function play(code) {
 const kept = new Map();
 const played = (code) => kept.get(code) ?? kept.set(code, play(code)).get(code);
 
-/** The words a simulation runs past the edge of a stage, or over other words where it is played as it begins: each a sentence and once,
- *  where it goes furthest, and the first step it is seen at. */
+/** The words a simulation runs past the edge of a stage, or over other words: each a sentence and once, where it goes furthest, and the
+ *  first step it is seen at. */
 function wordsAstray(code, [width, height]) {
   const { stage, moments } = played(code);
   const found = new Map();
@@ -95,7 +95,6 @@ function wordsAstray(code, [width, height]) {
     };
     for (const [n, one] of words.entries()) {
       for (const [edge, by] of Object.entries({ left: -one.left, right: one.right - width, top: -one.top, bottom: one.bottom - height })) fault(`${edge} ${one.at}`, by, `"${one.said}" runs ${Math.round(by)} past the ${edge} edge`);
-      if (how) continue;
       for (const two of words.slice(n + 1)) {
         const across = Math.min(one.right, two.right) - Math.max(one.left, two.left);
         if (Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > SLACK) fault(`${one.at} ${two.at}`, across, `"${one.said}" runs ${Math.round(across)} into "${two.said}"`);
@@ -141,6 +140,19 @@ test('nothing of "A window sliding over a picture", its squares too, goes past t
     }
 });
 
+test('the rows of "Many into one, in rounds" and of "Every total so far, in rounds" end over the words under them, for the longest list too', () => {
+  for (const title of ['Many into one, in rounds', 'Every total so far, in rounds']) {
+    const { stage, moments } = played(simulations.find(({ code }) => code.includes(`title: '${title}'`)).code);
+    for (const [width, height] of SIZES)
+      for (const { state, step, how } of moments) {
+        const [words, boxes] = [[], []];
+        stage.draw(noting(words, boxes), state, { width, height, ratio: 1, step, look: LOOK });
+        const [lowest, line] = [Math.max(...boxes.map((one) => one.bottom)), words.at(-1)];
+        assert.ok(lowest < line.top, `${title}, ${width} by ${height}, step ${step}${how}: a row goes down to ${lowest}, and "${line.said}" begins at ${line.top}`);
+      }
+  }
+});
+
 /** A simulation that counts its steps and draws with these words of code. */
 const drawing = (draw, params = '') => `// It counts.
 simContract({
@@ -161,6 +173,7 @@ test('words that run past an edge or into others are named with the step they ar
   assert.deepEqual(astray("c.save(); c.font = '40px sans-serif'; c.restore(); c.fillText('mmmm', 10, 20);"), [], 'and letters are as large as they are again');
   const most = "{ name: 'most', kind: 'number', default: 1, range: [1, 8, 1], says: 'How many letters it writes' }";
   assert.deepEqual(astray("c.fillText('m'.repeat(state.most), 32, 20);", most), ['"mmmmmmmm" runs 10 past the right edge, from step 0 with most at 8'], 'a parameter is turned to its ends');
+  assert.deepEqual(astray("c.fillText('m'.repeat(state.most), 10, 20); c.fillText('mm', 60, 20);", most), ['"mmmmmmmm" runs 19 into "mm", from step 0 with most at 8'], 'and words are held off each other there too');
 });
 
 test('a simulation that cannot be drawn, or that moves its canvas, is refused and never passed over', () => {

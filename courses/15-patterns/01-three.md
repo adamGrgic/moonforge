@@ -254,7 +254,8 @@ simContract(
       draw(c, state, view) {
         const n = state.rows[0].length;
         const wide = (view.width - 24) / n;
-        const tall = Math.min(34, (view.height - 40) / 7);
+        // A long list has more rows: they are lower then, and end over the words.
+        const tall = Math.min(34, (view.height - 40) / 7, (view.height - 38) / (Math.ceil(Math.log2(n)) + 1) - 4);
         c.font = '12px sans-serif';
         state.rows.forEach((row, round) => {
           const each = (n / row.length) * wide;
@@ -546,7 +547,8 @@ simContract(
       draw(c, state, view) {
         const n = state.rows[0].length;
         const wide = (view.width - 140) / n;
-        const tall = Math.min(34, (view.height - 40) / 6.5);
+        // A long list has more rows: they are lower then, and end over the words.
+        const tall = Math.min(34, (view.height - 40) / 6.5, (view.height - 38) / (Math.ceil(Math.log2(n)) + 1) - 6);
         c.font = '12px sans-serif';
         state.rows.forEach((row, round) => {
           const y = 10 + round * (tall + 6);
