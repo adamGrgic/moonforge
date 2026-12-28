@@ -670,6 +670,8 @@ const app: Template = {
           if (one && left?.view === 'markdown') app.openView('markdown');
           if (one && (left || isCode(one))) landIn(one.id, left, inFront);
           else landOn(part, inFront);
+          // On a narrow screen Ask or Output may be in front of it.
+          seeLesson();
         },
       });
     }

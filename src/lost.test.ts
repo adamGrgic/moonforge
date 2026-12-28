@@ -465,7 +465,7 @@ test('the page has it said in every whole window, and each box of a file, a less
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   assert.match(read('./main.tsx'), /if \(!SEE\) \{\n {6}bench\.writes = \(\) => writtenAt\(document\.activeElement\);\n {6}sayLost\(\{/);
   assert.match(read('./main.tsx'), /notices: app\.toasts,\n {8}letGo,/);
-  assert.match(read('./main.tsx'), /if \(one && \(left \|\| isCode\(one\)\)\) landIn\(one\.id, left, inFront\);\n {10}else landOn\(part, inFront\);/, 'and what is put back takes the keyboard');
+  assert.match(read('./main.tsx'), /if \(one && \(left \|\| isCode\(one\)\)\) landIn\(one\.id, left, inFront\);\n {10}else landOn\(part, inFront\);\n {10}\/\/ [^\n]*\n {10}seeLesson\(\);/, 'and what is put back takes the keyboard, and is in front on a phone');
   const marked: readonly [string, readonly string[]][] = [
     ['./panels.tsx', ['assembly.id', 'shader.id', 'lesson.id', 'lesson.id']],
     ['./programview.tsx', ['source.id']],
