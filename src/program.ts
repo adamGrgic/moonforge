@@ -4,6 +4,7 @@
 // steps of a run; one too large to draw is told in a sentence among the words, and its numbers are not shown. `@step` is a line of the
 // program and the values after it. `@ok` and `@no` say how a check went, and `@result` hands over what it counted (src/hall/measured.ts).
 // `@checks` stands between what the program printed and what its checks do, and is never shown: a picture the program drew ends there.
+// `@checked` stands after the last check, and is never shown either: with no such line, not every check was looked at.
 // Any language can print them, so nothing has to be brought in. Pure.
 
 import type { Answer, ProgramLab } from './labs.ts';
@@ -185,24 +186,47 @@ function tooLarge(kind: Frames['kind'], name: string, rows: readonly number[][])
 
 /** Where the checks begin, as `joined` has it printed. It is at the end of a line of words where the program did not end its last. */
 const BEGIN = /@checks(?:\r?\n|$)/;
+/** Where every check was looked at, as `joined` has it printed after the last: a line of its own, or the end of one that was not ended. */
+const END = /@checked\r?$/;
+/** What a check says or hands over. Its line is whole, whatever its sentence holds. */
+const isCheck = (line: string): boolean => /^@(?:ok|no|result)\b/.test(line);
 
 /** A line printed once the checks have begun, as two where a check speaks after other text: what a check calls may print with no line end, and
- *  the check would be taken for words and not be counted. One that begins as a check does is whole, whatever its sentence holds. */
+ *  the check would be taken for words and not be counted. */
 function apart(line: string): string[] {
-  const at = /^@(?:ok|no|result)\b/.test(line) ? 0 : line.search(/@(?:ok|no|result) /);
+  const at = isCheck(line) ? 0 : line.search(/@(?:ok|no|result) /);
   return at > 0 ? [line.slice(0, at), line.slice(at)] : [line];
 }
 
-/** What was printed, read. The checks call the program with lists of their own, so once they begin, a picture the program printed gets
- *  nothing more: what is seen is what the program drew, as after Run. Output with no such line, as of a run kept from before, is read as one. */
-export function readOutput(output: string): Read {
+/** The lines that were printed, without the two marks: at which of them the checks begin, Infinity where no mark says so, and whether the
+ *  checks came to their end. */
+function parted(output: string): { lines: string[]; checksAt: number; isWhole: boolean } {
   const begin = BEGIN.exec(output);
   const lines = output.slice(0, begin?.index).split('\n');
-  // The mark is taken out whole where it is a line of its own. After other text its line end stays, and that text is a line.
-  if (begin && lines.at(-1) === '') lines.pop();
-  const checksAt = begin ? lines.length : Infinity;
+  if (!begin) return { lines, checksAt: Infinity, isWhole: false };
+  // A mark is taken out whole where it is a line of its own. After other text its line end stays, and that text is a line.
+  if (lines.at(-1) === '') lines.pop();
+  const checksAt = lines.length;
+  let isWhole = false;
   // Not push(...), which breaks on very many lines.
-  if (begin) for (const line of output.slice(begin.index + begin[0].length).split('\n')) for (const one of apart(line)) lines.push(one);
+  for (const line of output.slice(begin.index + begin[0].length).split('\n')) {
+    for (const one of apart(line)) {
+      const isEnd = !isCheck(one) && END.test(one);
+      isWhole ||= isEnd;
+      const said = isEnd ? one.replace(END, '') : one;
+      if (said || !isEnd) lines.push(said);
+    }
+  }
+  return { lines, checksAt, isWhole };
+}
+
+/** What was printed, read. The checks call the program with lists of their own, so once they begin, a picture the program printed gets
+ *  nothing more: what is seen is what the program drew, as after Run. Output with no such line, as of a run kept from before, is read as one.
+ *  Where it was `cut`, a last line with no end that begins as a mark does is a piece of one, or of a picture, and is left out of the words. */
+export function readOutput(output: string, cut = false): Read {
+  const { lines, checksAt } = parted(output);
+  const end = cut ? output.slice(output.lastIndexOf('\n') + 1) : '';
+  const piece = end.startsWith('@') ? end : null;
   /** The pictures the program itself printed, drawn or too large, once its checks have begun. */
   let own: ReadonlySet<string> = new Set();
   const words: string[] = [];
@@ -281,7 +305,7 @@ export function readOutput(output: string): Read {
         continue;
       }
     }
-    words.push(line);
+    if (line !== piece || at !== lines.length - 1) words.push(line);
   }
   return { words: words.join('\n').replace(/\n+$/, ''), drawings: [...drawings.values()], cases, results };
 }
@@ -305,7 +329,9 @@ export const stepsOf = (drawings: readonly Drawing[]): number => Math.max(0, ...
 /** What the checks of a Python lesson are written with. It catches what goes wrong, so that one that breaks does not hide the rest.
  *  A number is held to a millionth only where the one wanted is finite: a millionth of an endless one is endless, and takes any.
  *  One written with no wanted value wants True, and where it is not so says only "Not yet.": the learner wrote no True or False. Its
- *  default is an object of its own, so that a True written out is told apart and says what it gave, and no name is added. */
+ *  default is an object of its own, so that a True written out is told apart and says what it gave, and no name is added.
+ *  It speaks by Python's own `print`, as the marks do: what is called `print` may be the learner's, or be silent for a while, and a check
+ *  nobody hears would be taken for none. */
 const PYTHON = `
 def check(says, got, want=object()):
     named = want is not check.__defaults__[0]
@@ -314,15 +340,16 @@ def check(says, got, want=object()):
         got = got() if callable(got) else got
         near = isinstance(want, float) and abs(want) < float('inf') and isinstance(got, (int, float)) and abs(got - want) <= 1e-6 * max(1.0, abs(want))
     except Exception as wrong:
-        print(f"@no {says}: {type(wrong).__name__}: {wrong}".replace("\\n", " ")[:400])
+        __import__("builtins").print(f"@no {says}: {type(wrong).__name__}: {wrong}".replace("\\n", " ")[:400])
         return
-    print((f"@ok {says}" if near or got == want else f"@no {says}. It gave {got!r}, and should give {want!r}" if named else f"@no {says}. Not yet.").replace("\\n", " ")[:400])
+    __import__("builtins").print((f"@ok {says}" if near or got == want else f"@no {says}. It gave {got!r}, and should give {want!r}" if named else f"@no {says}. Not yet.").replace("\\n", " ")[:400])
 `;
 /** The same for a JavaScript lesson: check('what it says', () => f(1), 2). Numbers are held to a millionth where the one wanted is
  *  finite, also inside a list or an object; an endless one only by itself. It uses the language's own alone, so that it runs wherever
  *  the lesson does. A value is said as JSON says it, but for Infinity, -Infinity and NaN, which JSON says as null: they are said as
  *  themselves, marked on the way by a run of ~ that is nowhere in what JSON says, so that no string can pass for one. One written with
- *  no wanted value (or undefined, as the language takes it) wants true, and where it is not so says only "Not yet.". */
+ *  no wanted value (or undefined, as the language takes it) wants true, and where it is not so says only "Not yet.". It speaks by the
+ *  `console.log` there was as the checks began (`check.say`), and so does the mark after them: a check may silence it and not give it back. */
 const JAVASCRIPT = `
 function check(says, got, want = true) {
   const named = arguments.length > 2 && arguments[2] !== undefined;
@@ -345,7 +372,7 @@ function check(says, got, want = true) {
       return String(one);
     }
   };
-  const say = (line) => console.log(line.replace(/\\n/g, ' ').slice(0, 400));
+  const say = (line) => (check.say ?? console.log)(line.replace(/\\n/g, ' ').slice(0, 400));
   try {
     if (typeof got === 'function') got = got();
   } catch (wrong) {
@@ -354,10 +381,29 @@ function check(says, got, want = true) {
   say(same(got, want) ? '@ok ' + says : named ? '@no ' + says + '. It gave ' + shown(got) + ', and should give ' + shown(want) : '@no ' + says + '. Not yet.');
 }
 `;
-/** `check`, and then the line that says where the checks begin (`BEGIN`). It stands after `check`, and not right after the program: of a
- *  program that is not whole Python shows the line that comes next. It takes the place of an empty line, so the lines of the checks keep
- *  their numbers. Python's own `print` does it, for what the learner called `print` is theirs. */
-const CHECKS: Readonly<Record<string, string>> = { py: `${PYTHON}__import__("builtins").print("@checks")`, js: `${JAVASCRIPT}console.log('@checks');` };
+/** How what is printed for a picture begins, for both languages. While the checks run it is not printed at all: they may call what draws a
+ *  thousand times, nobody is shown those pictures, and on the computer they filled what is kept, so that the checks after them were lost. */
+const PICTURE = '@(?:line|dot|bars|grid|step)\\b';
+/** Python's own `print` from then on. It is run apart, with names of its own, for the learner may have called anything `str` or `re`. What is
+ *  printed to a file is let be. Nothing is put back: every program has a Python to itself, on the computer and in the page. */
+const QUIET = `
+import builtins, re
+def quiet(own, draws):
+    def print(*all, **how):
+        if not (all and isinstance(all[0], str) and draws(all[0]) and not how.get("file")):
+            own(*all, **how)
+    return print
+builtins.print = quiet(builtins.print, re.compile(r"${PICTURE}").match)
+`;
+/** `check`, and then the line that says where the checks begin (`BEGIN`), and lets no picture be printed after it. It stands after `check`,
+ *  and not right after the program: of a program that is not whole Python shows the line that comes next. It takes the place of an empty
+ *  line, so the lines of the checks keep their numbers. Python's own `print` does it, for what the learner called `print` is theirs. */
+const CHECKS: Readonly<Record<string, string>> = {
+  py: `${PYTHON}__import__("builtins").print("@checks"); __import__("builtins").exec(${JSON.stringify(QUIET)}, {})`,
+  js: `${JAVASCRIPT}check.say = console.log.bind(console); check.say('@checks'); console.log = (...all) => { if (typeof all[0] !== 'string' || !/^${PICTURE}/.test(all[0])) check.say(...all); };`,
+};
+/** The line that says every check was looked at (`END`), after the last of them, by what the checks themselves speak by. */
+const CHECKED: Readonly<Record<string, string>> = { py: '__import__("builtins").print("@checked")\n', js: "check.say('@checked');\n" };
 /** What the tests of a lesson of the factory hand their counts over with, beside `check`: _result(bad=100, missed=12, good=300, stopped=31).
  *  It asks for `json` itself, for what the learner called `json` is theirs, and its own name is one a learner is not likely to use. What
  *  JSON cannot say is said in Python's words, so that a right answer never breaks on it. */
@@ -365,7 +411,8 @@ const HANDS_OVER = `def _result(**counts):
     print("@result " + __import__("json").dumps(counts, default=repr))
 `;
 /** The program with what looks at its answer after it: the lines of what was written keep their numbers. */
-export const joined = (code: string, { file, tests }: Pick<ProgramLab, 'file' | 'tests'>): string => (tests ? `${code.trimEnd()}\n\n${CHECKS[endingOf(file)] ?? ''}\n${tests.trimEnd()}\n` : code);
+export const joined = (code: string, { file, tests }: Pick<ProgramLab, 'file' | 'tests'>): string =>
+  tests ? `${code.trimEnd()}\n\n${CHECKS[endingOf(file)] ?? ''}\n${tests.trimEnd()}\n${CHECKED[endingOf(file)] ?? ''}` : code;
 
 /** The most bytes a program may be as it is sent, whole: what runs it refuses a larger one. */
 export const MOST_SENT = 262_144;
@@ -424,19 +471,34 @@ function linesTheirs(text: string, last: number, { first, second }: Given): stri
 /** The last line that says why a program broke, without where it was: `IndexError: list index out of range`. */
 const why = (errors: string): string => errors.trim().split('\n').findLast((line) => /\S/.test(line) && !/^\s*[\^~|]/.test(line))?.trim().slice(0, 300) ?? '';
 
-/** Whether what came of a run is the lesson's answer, and what to look at where it is not. */
-export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'>, came: Came): Answer {
+/** Whether what came of a run is the lesson's answer, and what to look at where it is not. It is never right where its checks began and did not
+ *  come to their end. A run with neither mark, in another language or kept from before, is judged by the checks that came. */
+export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'> & Partial<Pick<ProgramLab, 'file'>>, came: Came): Answer {
   const no = (says: string): Answer => ({ right: false, says });
   if (came.stage === 'build') return no(`It could not be built. ${why(came.errors.replace(/\n\s*\|.*$/gm, '').split('\n').filter((line) => /error/i.test(line)).slice(0, 1).join('')) || 'Output says why.'}`);
   if (came.stopped === STOPPED) return no('It was stopped before it ended, so there is no answer to look at. Check it again.');
   if (came.stopped === GONE || came.stopped === GONE_TOO) return no(`${came.stopped} Does it add to something without end?`);
-  if (came.stopped) return no(`It was stopped: ${came.stopped.replace(/^It\b/, 'it')} Is there a loop that never ends?`);
-  const { cases, words } = readOutput(came.output);
+  const { cases, words } = readOutput(came.output, came.cut);
+  const { checksAt, isWhole } = parted(came.output);
+  const isBegun = checksAt !== Infinity;
   const wrong = cases.find((one) => !one.ok);
   // The page and the Lesson panel already put "Not yet." in front of a wrong answer, so a check's own closing one is left off here.
   if (wrong) return no(`${wrong.says.replace(/\s*Not yet\.$/, '')}.${cases.length > 1 ? ` ${cases.filter((one) => one.ok).length} of ${cases.length} are right.` : ''}`.replace(/([.!?])\./, '$1'));
+  // From here on every check that came is right, so the last of them says how far they got.
+  const last = cases.at(-1);
+  const after = last && `after the check “${last.says}”`;
+  if (came.stopped) {
+    const far = after ?? (isBegun ? 'in the first check' : null);
+    const said = came.stopped.replace(/^It\b/, 'it').replace(/^it ran longer than [\d.]+ seconds/, (time) => (far ? `${time}, ${far}` : time));
+    return no(`It was stopped: ${said} Is there a loop that never ends, or is it too slow for so much?`);
+  }
   if (came.exit !== 0) return no(`It broke before it ended. ${why(came.errors)}`);
-  if (lab.tests && !cases.length) return no('Nothing in it could be looked at.');
+  const isNone = Boolean(lab.tests) && !cases.length;
+  if (!isWhole && (isBegun || isNone)) {
+    if (came.cut) return no('It printed more than is kept, so not every check could be looked at. Print less, and check it again.');
+    if (isBegun || Object.hasOwn(CHECKED, endingOf(lab.file ?? ''))) return no(`It ended before ${after ? `every check was looked at, ${after}` : 'the first check was looked at'}. Does something in it leave the program, as exit() does?`);
+  }
+  if (isNone) return no('Nothing in it could be looked at.');
   let from = 0;
   const lines = words.split('\n').map((line) => line.trim().replace(/\s+/g, ' '));
   // A line may be said several ways, one under the other (what one version of a tool says and what another does): any one will do.

@@ -796,6 +796,22 @@ def adam(slope, w, rate=0.1, steps=200, a=0.9, b=0.999):
     return w
 ```
 
+```python answer the-picture-left-in
+import math
+
+
+def adam(slope, w, rate=0.1, steps=200, a=0.9, b=0.999):
+    m, v = [0.0] * len(w), [0.0] * len(w)
+    for t in range(1, steps + 1):
+        g = slope(w)
+        for i in range(len(w)):
+            m[i] = a * m[i] + (1 - a) * g[i]
+            v[i] = b * v[i] + (1 - b) * g[i] ** 2
+            w[i] -= rate * (m[i] / (1 - a ** t)) / (math.sqrt(v[i] / (1 - b ** t)) + 1e-8)
+        print('@line w/flat', t, w[0])
+        print('@line w/steep', t, w[1])
+    return w
+```
 ```python fails corrected-as-if-each-step-were-the-first
 import math
 

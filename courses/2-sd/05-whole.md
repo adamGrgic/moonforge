@@ -491,6 +491,21 @@ def continuous(lengths, seats):
         rounds += 1
     return rounds
 ```
+```python answer the-picture-left-in
+def fixed(lengths, seats):
+    return sum(max(lengths[i:i + seats]) for i in range(0, len(lengths), seats))
+
+
+def continuous(lengths, seats):
+    waiting, at_work, rounds = list(lengths), [], 0
+    while waiting or at_work:
+        while waiting and len(at_work) < seats:
+            at_work.append(waiting.pop(0))
+        print('@bars left-to-write', [at_work[i] if i < len(at_work) else 0 for i in range(seats)])
+        at_work = [one - 1 for one in at_work if one > 1]
+        rounds += 1
+    return rounds
+```
 
 <!-- cell -->
 

@@ -1113,6 +1113,30 @@ def take(heap):
             at = least
     return top
 ```
+```python answer the-picture-left-in
+def put(heap, value):
+    heap.append(value)
+    at = len(heap) - 1
+    while at > 0 and heap[at] < heap[(at - 1) // 2]:
+        up = (at - 1) // 2
+        heap[at], heap[up] = heap[up], heap[at]
+        at = up
+    print('@bars heap', heap, at)
+
+
+def take(heap):
+    top, last = heap[0], heap.pop()
+    if heap:
+        heap[0], at = last, 0
+        while True:
+            children = [i for i in (2 * at + 1, 2 * at + 2) if i < len(heap)]
+            least = min([at] + children, key=lambda i: heap[i])
+            if least == at:
+                break
+            heap[at], heap[least] = heap[least], heap[at]
+            at = least
+    return top
+```
 
 ## A whole list at once
 To make a heap of a list you already have, you could `put` each one: n log n. There is a quicker way.

@@ -113,6 +113,15 @@ def sort(a):
             a[at - 1], a[at] = a[at], a[at - 1]
             at -= 1
 ```
+```python answer the-picture-left-in
+def sort(a):
+    for i in range(1, len(a)):
+        at = i
+        while at > 0 and a[at - 1] > a[at]:
+            a[at - 1], a[at] = a[at], a[at - 1]
+            at -= 1
+        print('@bars list', a, at)
+```
 
 ## How many swaps?
 Each swap puts one pair right that was the wrong way round, and nothing else. So the swaps of this sort are **the pairs out of order**, no more and no fewer.
@@ -290,6 +299,28 @@ def sort(a):
         return a
     half = len(a) // 2
     return merge(sort(a[:half]), sort(a[half:]))
+```
+```python answer the-picture-left-in
+def merge(a, b):
+    out = []
+    i = j = 0
+    while i < len(a) and j < len(b):
+        if a[i] <= b[j]:
+            out.append(a[i])
+            i += 1
+        else:
+            out.append(b[j])
+            j += 1
+    return out + a[i:] + b[j:]
+
+
+def sort(a):
+    if len(a) < 2:
+        return a
+    half = len(a) // 2
+    done = merge(sort(a[:half]), sort(a[half:]))
+    print('@bars merged', done or [0])
+    return done
 ```
 
 ## Count the work by hand
@@ -556,6 +587,31 @@ def sort(a, low=0, high=None):
         sort(a, low, at - 1)
         sort(a, at + 1, high)
 ```
+```python answer the-picture-left-in
+import random
+
+
+def split(a, low, high):
+    pivot = a[high]
+    at = low
+    for i in range(low, high):
+        if a[i] < pivot:
+            a[i], a[at] = a[at], a[i]
+            at += 1
+    a[at], a[high] = a[high], a[at]
+    print('@bars list', a, at)
+    return at
+
+
+def sort(a, low=0, high=None):
+    high = len(a) - 1 if high is None else high
+    if low < high:
+        chosen = random.randint(low, high)
+        a[chosen], a[high] = a[high], a[chosen]
+        at = split(a, low, high)
+        sort(a, low, at - 1)
+        sort(a, at + 1, high)
+```
 
 ## How bad is the worst?
 Take away the random pivot, and always use the last number. Now sort 1,000 numbers that are **in order already**.
@@ -782,6 +838,22 @@ def sort(a):
     place = 1
     while a and place <= max(a):
         a = by_digit(a, place)
+        place *= 10
+    return a
+```
+```python answer the-picture-left-in
+def by_digit(a, place):
+    boxes = [[] for _ in range(10)]
+    for one in a:
+        boxes[one // place % 10].append(one)
+    return [one for box in boxes for one in box]
+
+
+def sort(a):
+    place = 1
+    while a and place <= max(a):
+        a = by_digit(a, place)
+        print('@bars list', a)
         place *= 10
     return a
 ```

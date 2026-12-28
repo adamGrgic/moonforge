@@ -432,15 +432,33 @@ export function packed(parts, gives = {}, earlier = {}) {
 
 const RUN = { py: ['main.py', null, ['python3', 'main.py']], js: ['main.js', null, ['node', 'main.js']], c: ['main.c', ['gcc', '-O2', '-o', 'main', 'main.c', '-lm'], ['./main']], cpp: ['main.cpp', ['g++', '-O2', '-o', 'main', 'main.cpp'], ['./main']], rs: ['main.rs', ['rustc', '-O', '-o', 'main', 'main.rs'], ['./main']], go: ['main.go', ['go', 'build', '-o', 'main', 'main.go'], ['./main']] };
 const SECONDS = 10;
-const started = ([program, ...args], cwd, seconds) =>
+/** The most bytes that are kept of what a program prints, and as many again of its errors: as many as where it is run on the computer. */
+const MOST_KEPT = 65_536;
+/** Keeps the first of what it is given, up to that very byte, and says whether there was more. */
+function keeping() {
+  const pieces = [];
+  let [room, isCut] = [MOST_KEPT, false];
+  return {
+    take: (piece) => {
+      isCut ||= piece.length > room;
+      if (room) pieces.push(piece.subarray(0, room));
+      room -= Math.min(room, piece.length);
+    },
+    text: () => Buffer.concat(pieces).toString('utf8'),
+    isCut: () => isCut,
+  };
+}
+const started =([program, ...args], cwd, seconds) =>
   new Promise((done) => {
     const began = performance.now();
     const child = spawn(program, args, { cwd, timeout: seconds * 1000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
-    let [output, errors] = ['', ''];
-    child.stdout.on('data', (one) => output.length < 65536 && (output += one));
-    child.stderr.on('data', (one) => errors.length < 65536 && (errors += one));
-    child.on('error', (error) => done({ stage: 'run', output, errors: String(error), exit: 127, ms: 0, stopped: null }));
-    child.on('close', (exit, signal) => done({ stage: 'run', output, errors, exit, ms: performance.now() - began, stopped: signal === 'SIGKILL' ? `It ran longer than ${seconds} seconds.` : null }));
+    const [output, errors] = [keeping(), keeping()];
+    child.stdout.on('data', output.take);
+    child.stderr.on('data', errors.take);
+    child.on('error', (error) => done({ stage: 'run', output: output.text(), errors: String(error), exit: 127, ms: 0, stopped: null }));
+    child.on('close', (exit, signal) =>
+      done({ stage: 'run', output: output.text(), errors: errors.text(), exit, ms: performance.now() - began, stopped: signal === 'SIGKILL' ? `It ran longer than ${seconds} seconds.` : null, ...(output.isCut() || errors.isCut() ? { cut: true } : {}) }),
+    );
   });
 
 /** Python as the page runs it (runners/python/node.mjs), where --page names the folder of its files. */
@@ -802,7 +820,8 @@ async function check(parts, only) {
       // Where the fault is the lesson, it may break as it begins; an example is shown to be run, and never breaks.
       if (one.example && first.exit !== 0) say(`does not run without an error: ${first.errors.trim().split('\n').at(-1) || `it ended with ${first.exit}`}`);
       else if (!hopes && first.exit !== 0) say(`does not run as it begins: ${first.errors.trim().split('\n').at(-1)}`);
-      if (first.output.split('\n').some((line) => /^@(line|dot|bars|grid|step)\b/.test(line) && readOutput(line).words)) say('prints a line for a picture that cannot be read');
+      // Where it was cut, the last line may be half a picture, which is no fault of the lesson's.
+      if (first.output.split('\n').slice(0, first.cut ? -1 : undefined).some((line) => /^@(line|dot|bars|grid|step)\b/.test(line) && readOutput(line).words)) say('prints a line for a picture that cannot be read');
       if (!hopes) continue;
       if (!one.answer) {
         say('has checks and no answer to hold them to');
