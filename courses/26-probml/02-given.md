@@ -626,7 +626,7 @@ A longer text never gets a larger chance: each further word multiplies it by a n
 
 **In practice.** A translation program looks for a whole sentence with a high chance. Taking the likeliest word at each step can miss it, since a less likely word may lead to a likelier sentence. Beam search keeps several beginnings, and goes on with the best.
 
-> **Try it.** Write `chance_of(sentence)`: the chances along it, multiplied.
+> **Try it.** Write `chance_of(sentence)`, for a list of words: the chances along it, multiplied.
 
 ```python start sentence.py id=probml2-sentence-py
 text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()

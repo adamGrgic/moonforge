@@ -379,15 +379,17 @@ LOST = 0
 
 # Functions inside functions
 ## Gears
-Most functions are made of others: `(3x + 1)²` is a square around `3x + 1`. How fast does the whole of it change?
+Most functions are made of others: `(3x + 1)²` is a square around `3x + 1`. How fast does the whole change?
 
-Think of gears. When `x` moves a little, the inside moves 3 times as far. The square then moves `2 · inside` times as far as the inside did. So the whole moves `2 · (3x + 1) · 3` times as far as `x`.
+Think of gears. When `x` moves a little, the inside moves 3 times as far. The square then moves `2 · inside` times as far as the inside. So the whole moves `2 · (3x + 1) · 3` times as far as `x`.
 
 That is the **chain rule**: multiply the slopes, the outer one taken **at the value of the inside**.
 
 `slope of f(g(x)) = f'(g(x)) · g'(x)`
 
-A network is functions inside functions, a hundred deep. Its slopes are found with this one rule, used again and again.
+`f'` is the slope of `f`.
+
+A network is functions inside functions, a hundred deep. This one rule, used again and again, finds its slopes.
 
 ```diagram
 across
@@ -551,14 +553,14 @@ def whole(x):
 
 # One slope for each input
 ## Several slopes
-A function may take several inputs: how wrong a line is depends on its slope `w` and its height `b`. It has a slope **for each input**: move that one a little, and hold the rest. Each is a **partial derivative**.
+A function may take several inputs: how wrong a line is depends on its slope `w` and height `b`. It has a slope **for each input**: move that one a little, and hold the rest. Each is a **partial derivative**.
 
 Take one example, `x = 3` and `y = 7`. The error is `(w · 3 + b - 7)²`: a square around an inside. By the chain rule its slopes are
 
 - for `w`: `2 · inside · 3`, since the inside moves 3 times as far as `w` does,
 - for `b`: `2 · inside · 1`.
 
-Machine learning calls this the slope on paper, and fits its line by it.
+The course Machine learning calls this the slope on paper, and fits its line by it.
 
 ![The error of one example as a valley over w and b, its floor the line 3w + b = 7, and the way down from w = 1, b = 0](figures/valley.svg)
 

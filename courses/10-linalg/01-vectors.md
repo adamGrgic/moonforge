@@ -3,18 +3,20 @@ project: la1 | 1 · Vectors
 
 # Arrows that are lists
 ## Adding and scaling
-A **vector** is a list of numbers. With two of them it is an arrow: `[3, 2]` goes 3 to the right and 2 up.
+A **vector** is a list of numbers. With two of them it is an arrow: `[3, 2]` goes 3 right and 2 up.
 
-Two things are done with vectors, and nearly all of linear algebra is built from them.
+Two things are done with vectors, and nearly all linear algebra is built from them.
 
-- **Adding**: put one arrow on the end of the other. In numbers, add the numbers in the same place: `[3, 2] + [-1, 2] = [2, 4]`.
+- **Adding**: put one arrow on the end of the other. In numbers, add those in the same place: `[3, 2] + [-1, 2] = [2, 4]`.
 - **Scaling**: multiply every number by one number, a **scalar**. The arrow gets longer or shorter, and a negative scalar turns it round.
 
-A colour, a point of a picture and a word in a language model are all vectors. Only the length of the list changes.
+A colour, a point of a picture and a word in a language model are all vectors. Only the list's length changes.
 
 ![Adding two arrows: b put on the end of a, and a + b from the start of a to the end of b](figures/add.svg)
 
 **In practice.** Many games move things this way. A thing's velocity is an arrow: how fast it goes, and which way. At each step it is scaled by the time that has passed, and added to the thing's position. This simple rule is called Euler's method.
+
+A printed line that begins with `@dot` draws one dot: right, then up.
 
 > **Try it.** Write `add(a, b)` and `scale(k, v)`, for lists of any length, and look at the arrows.
 
@@ -491,7 +493,7 @@ def similarity(a, b):
 ```
 
 ## Nearest by meaning
-In the lesson before, `nearest` gave `the` for `cat`, because its arrow is long. Here is that `nearest` again, and it does the same.
+In the lesson before, `nearest` gave `the` for `cat`, because its arrow is long. Here is that `nearest` again, written shorter, and it does the same. `max(words, key=…)` gives the word for which the function after `key=` is largest, and a `lambda` is a one-line function.
 
 Similarity does not care how long an arrow is. It compares only which way two arrows go. Search engines and language models find what is alike this way, among millions of vectors.
 

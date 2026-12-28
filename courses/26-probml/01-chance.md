@@ -4,21 +4,21 @@ joins: prob | Probability and statistics
 
 # Draw from a hat
 ## End to end
-A model that writes cannot know the next word. It gives every word a **chance**, or probability: a number from 0 to 1, how often it should come. The chances add up to 1.
+A model that writes cannot know the next word. It gives every word a **chance**, or probability: a number from 0 to 1, how often it should come (in Chance in numbers, the share of all the ways). The chances add up to 1.
 
-This hat, a distribution, holds three words: `the` with chance 0.5, `cat` with 0.3 and `sat` with 0.2.
+This hat, a distribution, holds `the` with chance 0.5, `cat` 0.3 and `sat` 0.2.
 
-To draw one, lay the chances end to end on a line from 0 to 1. `the` covers 0 to 0.5, `cat` 0.5 to 0.8, `sat` the rest. Take a number `u`: the word it falls on is drawn. A larger chance is a longer piece, and is hit more often.
+To draw one, lay the chances end to end from 0 to 1. `the` covers 0 to 0.5, `cat` 0.5 to 0.8, `sat` the rest. Take a number `u`: the word it falls on is drawn. This is called **sampling**. A longer piece is hit more often.
 
-`random()` gives such a number, another each time. Drawing like this is called **sampling**.
+`random()` gives such a number, another each time. The program's "third lab" is lesson 3.
 
-The bars count a thousand draws: now all are `the`.
+The bars count a thousand draws, now all `the`.
 
 ![The chances laid end to end from 0 to 1, and u = 0.62 falling on cat](figures/line.svg)
 
 **In practice.** This way of drawing is called inverse transform sampling. A simulation of a shop's queue can use it to draw how long it is until the next customer comes. Run many times, it shows how often the queue grows too long.
 
-> **Try it.** Write `pick(u)` so that the bars come out near 500, 300 and 200.
+> **Try it.** Write `pick(u)` so that the bars come near 500, 300 and 200.
 
 ```python start hat.py id=probml1-hat-py
 # Reading Python:

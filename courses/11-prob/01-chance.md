@@ -310,7 +310,7 @@ Two jobs pay 100 coins a day on average. One pays 100 every day. The other pays 
 2. square it, so that above and below both count,
 3. take the expected value of those squares.
 
-Its root is the **standard deviation**, which is in coins again, and not in coins squared.
+Its square root is the **standard deviation**, which is in coins again, and not in coins squared.
 
 The noise in a measurement and the spread of a network's first weights are given as standard deviations. So are many error bars, though not all.
 

@@ -72,7 +72,7 @@ Solving for the amounts takes work. But where the two rulers are at a right angl
 
 The dot product measures how far `v` goes along `b1`. Since `b2` is at a right angle to `b1`, it adds nothing to that.
 
-> **Then.** Write `coords_by_dot`, then put in `WORKS` the places in the list of the bases for which it gives the right amounts.
+> **Then.** Write `coords_by_dot`, then put in `WORKS` the places in the list of the bases, counted from 0, for which it gives the right amounts.
 
 ```python start dots.py on
 def dot(a, b):
@@ -561,7 +561,7 @@ lam, v = power(A)
 ```
 
 ## How fast it settles
-The largest eigenvalue wins, but how soon? At each step every other way shrinks against it by its eigenvalue over the largest. Where that share is near 1, the race is close, and long.
+The largest eigenvalue wins, but how soon? At each step every other way shrinks against it. What is left is a share of what was there: its own eigenvalue over the largest. Where that share is near 1, the race is close, and long.
 
 Three matrices that only stretch: `P` by 2 and by 1.9, `Q` by 2 and by 1, `R` by 3 and by 1.
 

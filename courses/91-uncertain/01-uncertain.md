@@ -4,7 +4,7 @@ joins: prob | Probability and statistics
 
 # A net of causes
 ## Arrows from cause to effect
-Some things cause others. Draw each as a node, with an arrow from each cause to what it causes. That is a **Bayesian network**. Each node keeps one small table: the chance that it is true, for each way its parents can be.
+Some things cause others. Draw each as a node, with an arrow from each cause to its effect. That is a **Bayesian network**. The causes of a node are its **parents**. Each node keeps one small table: the chance that it is true, for each way its parents can be.
 
 The smallest net has two nodes. The bus is late with chance 0.3. You run for your train with chance 0.9 when it is late, and 0.2 when it is not.
 
@@ -16,7 +16,7 @@ late[The bus is late: 0.3]:::0 -- 0.9 if late, 0.2 if not --> run[You run for th
 
 The chance of a whole world, each node true or false, is a product: each node's chance given its parents. A node that is false counts `1 - p`. So the bus on time and you running is 0.7 × 0.2.
 
-Run the example: the four worlds of the bus, each a product.
+Run the example: the four worlds of the bus, each a product. `{late!s:5}` prints `late` as text, five letters wide.
 
 ```python example bus.py
 LATE = 0.3
@@ -44,7 +44,7 @@ dry --> wilt[Plant wilted: 2 rows]:::3
 ```
 
 
-`dry` has two parents, so its table has four rows. `away` has none, so one number. A world's chance is still one product, now of five numbers.
+`dry` has two parents, so its table has four rows. `away` has none, so one number: `{(): 0.2}` in the program, where the key `()` stands for no parents. A world's chance is still one product, now of five numbers.
 
 **In practice.** Nets like this suggest which illness fits the symptoms, or which part of a machine most likely failed. One, called Pathfinder, helped doctors tell apart some sixty diseases of the lymph nodes.
 
@@ -126,11 +126,11 @@ WORLDS = [dict(zip(NET, values)) for values in itertools.product([True, False], 
 ## What the arrows leave out
 A table of every world would need 32 chances. Since they add up to 1, the last one follows from the rest: 31 numbers. The net needs 1 + 1 + 4 + 2 + 2 = 10.
 
-The saving comes from what is **not** drawn. There is no arrow from the heat to the wilting: once you know whether the soil is dry, the heat tells the plant nothing more. Each node needs one number for each way its parents can be: two to the power of how many parents it has.
+The saving comes from what is **not** drawn. No arrow goes from the heat to the wilting: once you know whether the soil is dry, the heat tells the plant nothing more. Each node needs one number for each way its parents can be: two to the power of how many parents it has.
 
-The saving grows fast. A chain of 20 nodes, one parent each after the first, needs 39 numbers. A table of all its worlds would need more than a million.
+The saving grows fast. A chain of 20 nodes, one parent each after the first, needs 39 numbers. A table of its worlds needs more than a million.
 
-> **Then.** Write `numbers(net)`, how many numbers its tables hold, and `full(net)`, how many a table of every world would need.
+> **Then.** Write `numbers(net)`, how many numbers its tables hold, and `full(net)`, how many a table of every world needs: 31 for the plant.
 
 ```python start count.py on
 def numbers(net):
@@ -297,7 +297,7 @@ BROKEN = {
 
 # Ask the net
 ## Add up the worlds that fit
-You saw somebody run for the train. How likely is it that the bus was late? That is a **conditional chance**: of all the chance in the worlds where somebody ran, the share in which the bus was late as well.
+You saw somebody run for the train. How likely is it that the bus was late? That is a **conditional chance**, the one Probability for ML says with "given": late, given that somebody ran. Of all the chance in the worlds where somebody ran, it is the share in which the bus was late as well.
 
 So go through every world that fits what you know, and add up their joint chances. Add up separately those in which the question holds too. Divide this second sum by the first. That is **inference by enumeration**.
 
@@ -307,7 +307,7 @@ title: Inference by enumeration: keep the worlds that fit, add up twice, divide
 all[Every world]:::7 -- keep what fits --> fit[The worlds that fit what you know]:::0
 fit -- add up all --> total(Their chance):::0
 fit -- add up where the question holds --> part(The question's chance):::2
-part --> answer{One divided by the other}:::3
+part --> answer{The question's chance divided by theirs}:::3
 total --> answer
 ```
 
@@ -605,7 +605,7 @@ Enumeration visits every world, and a net of 50 nodes has more worlds than anyon
 
 Go through the nodes in order, parents first. Give each one its value by a draw: true when `rng.random()` is below its chance, given what its parents were just given. Here `rng = random.Random(0)` is Python's own maker of such numbers, from 0 up to 1, begun from the seed 0. The world you end with is a **sample**, and each world comes up as often as the net says it happens.
 
-Run the example: the bus and the runner, drawn. The exact chance that somebody runs is 0.27 + 0.14 = 0.41.
+Run the example: the bus and the runner, drawn. The exact chance that somebody runs is 0.27 + 0.14 = 0.41. `ran += run` counts the runs, since Python adds True as 1 and False as 0.
 
 ```python example draws.py
 import random
@@ -739,7 +739,7 @@ To ask with evidence, draw samples and keep only those that agree with all of it
 
 Divide by how many were **kept**, not by how many were drawn. And say how many were kept: it tells how far to trust the estimate. Thirty kept samples give an answer good to a tenth or so; five thousand, to a hundredth.
 
-Where none fit, there is nothing to say: give `None` as the estimate.
+Where none fit, there is nothing to say: give `(None, 0)`, with `None` as the estimate and 0 kept.
 
 > **Then.** Write `rejection(query, evidence, n, rng)`: the estimate, and how many of the `n` samples were kept.
 
@@ -1799,7 +1799,7 @@ high -.-> signhigh[Ferry: ran 0.4, stopped 0.6]:::7
 
 **In practice.** Models like this turned speech into text for decades, and still find genes in DNA.
 
-> **Try it.** Write `filtered(seen)`: the belief at the end of each day. On the first day there is nothing to move: begin from `START`.
+> **Try it.** Write `filtered(seen)`: the belief at the end of each day. On the first day there is nothing to move: weigh `START` itself by that day's sign.
 
 ```python start river.py
 RIVER = {'low': {'low': 0.8, 'high': 0.2}, 'high': {'low': 0.3, 'high': 0.7}}
