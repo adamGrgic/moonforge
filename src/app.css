@@ -398,8 +398,9 @@ html {
   background: none;
 }
 
-/* In the light look the rest of a slider's line is seen, and a choice's words stand on a light ground: the kit draws both for a dark page.
-   The two tracks stay two rules, for a browser that does not know one of them drops the whole rule they share. */
+/* In the light look the rest of a slider's line and its knob are seen, and a choice's words stand on a light ground, the chosen one on one
+   that is told from it: the kit draws them for a dark page. The two tracks and the two knobs stay rules of their own, for a browser that
+   does not know one of them drops the whole rule they share. */
 :root[data-light] .mg-immediate .mg-slider input::-webkit-slider-runnable-track {
   background: linear-gradient(90deg, var(--mg-accent) calc(var(--fill) * 100%), color-mix(in srgb, var(--mg-text) 45%, transparent) 0);
 }
@@ -408,8 +409,20 @@ html {
   background: linear-gradient(90deg, var(--mg-accent) calc(var(--fill) * 100%), color-mix(in srgb, var(--mg-text) 45%, transparent) 0);
 }
 
+:root[data-light] .mg-immediate .mg-slider input::-webkit-slider-thumb {
+  background: var(--mg-accent);
+}
+
+:root[data-light] .mg-immediate .mg-slider input::-moz-range-thumb {
+  background: var(--mg-accent);
+}
+
 :root[data-light] .mg-immediate .mg-segments {
   background: var(--mg-control-bg);
+}
+
+:root[data-light] .mg-immediate .mg-segments-mark {
+  background: color-mix(in srgb, var(--mg-accent) 30%, transparent);
 }
 
 .mg-workbench .mg-button:disabled,

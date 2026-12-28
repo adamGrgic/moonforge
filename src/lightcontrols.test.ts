@@ -11,7 +11,9 @@ type Colour = { rgb: number[]; alpha: number };
 const rules = [...readFileSync(new URL('./app.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, on, says]) => ({ on: on!.trim(), says: says!.trim() }));
 const LIGHT = ':root[data-light] .mg-immediate';
 const TRACKS = ['::-webkit-slider-runnable-track', '::-moz-range-track'].map((part) => `${LIGHT} .mg-slider input${part}`);
+const KNOBS = ['::-webkit-slider-thumb', '::-moz-range-thumb'].map((part) => `${LIGHT} .mg-slider input${part}`);
 const CHOICE = `${LIGHT} .mg-segments`;
+const CHOSEN = `${LIGHT} .mg-segments-mark`;
 
 /** The one ground a rule gives, where there is that one rule and it says nothing else. */
 function groundOf(on: string): string {
@@ -89,10 +91,29 @@ test('in the light look the part of a slider’s line that is not filled stands 
   }
 });
 
+test('in the light look the chosen word is told from the others by its ground, 1.5 to 1 at least, and by the line under it, 3 to 1, and is read on it', (t) => {
+  for (const ground of grounds()) {
+    const box = over(colour(groundOf(CHOICE)), ground);
+    const chosen = over(colour(groundOf(CHOSEN)), box);
+    const [told, line, word] = [apart(chosen, box), apart(colour('var(--mg-accent)').rgb, chosen), apart(colour('var(--mg-text)').rgb, chosen)];
+    t.diagnostic(`${told.toFixed(2)}, ${line.toFixed(2)} and ${word.toFixed(2)} to 1 on ${ground.map(Math.round)}`);
+    assert.ok(told >= 1.5 && line >= 3 && word >= 4.5, `${told}, ${line} and ${word} on ${ground}`);
+  }
+});
+
+test('in the light look a slider’s knob stands out from the page, 3 to 1 at least, and each browser’s has a rule of its own', () => {
+  for (const knob of KNOBS) for (const ground of grounds()) assert.ok(lineOn(groundOf(knob), ground) >= 3, `${knob} on ${ground}`);
+  assert.deepEqual(rules.filter((one) => /\.mg-slider input::.*thumb/.test(one.on)).map((one) => one.on), KNOBS);
+});
+
 test('what the kit draws for a dark page is too faint on the light one, by the same arithmetic', () => {
   const [, darkest] = grounds();
   assert.ok(wordsOn('rgba(0, 0, 0, 0.3)', darkest!) < 4.5);
-  for (const ground of grounds()) assert.ok(lineOn('rgba(255, 255, 255, 0.1)', ground) < 2);
+  for (const ground of grounds()) {
+    assert.ok(lineOn('rgba(255, 255, 255, 0.1)', ground) < 2);
+    assert.ok(lineOn('#ffffff', ground) < 3);
+    assert.ok(apart(colour('var(--mg-raised-solid)').rgb, over(colour(groundOf(CHOICE)), ground)) < 1.5);
+  }
 });
 
 test('the ground of a choice and the line of a slider are given for the light look alone, and each browser’s line in a rule of its own', () => {
