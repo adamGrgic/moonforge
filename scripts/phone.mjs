@@ -209,11 +209,13 @@ try {
     return count;
   }, { pictures: [one, other].map((each) => each.toString('base64')), top, wide: WIDE, tall: STRIP, off: OFF });
   for (const look of ['dark', 'light']) {
-    const phone = await browser.newContext({ viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouch: true, colorScheme: look, reducedMotion: 'reduce' });
+    // A link works once, so the sign-in it gave the first window is given to this one: without it the page has no lesson.
+    const phone = await browser.newContext({ viewport: { width: WIDE, height: TALL }, isMobile: true, hasTouch: true, colorScheme: look, reducedMotion: 'reduce', storageState: await context.storageState() });
     const still = await phone.newPage();
     await still.goto(link);
     await still.waitForSelector('.mf-foot');
     await still.waitForTimeout(2500);
+    say(await still.evaluate(() => [...document.querySelectorAll('.nb-page h2')].some((one) => one.checkVisibility())), `a lesson is open in the window the top is read in, ${look}`);
     // The window is made a little shorter and put back before each picture, so that all of it is drawn anew: a page that stands still is
     // otherwise drawn again only where it changed, and a strip from before could stay in the picture it is held to.
     const picture = async (foot, name) => {
