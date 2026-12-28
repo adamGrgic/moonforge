@@ -369,6 +369,7 @@ check('to the corner below', lambda: walked(way(MAZE, (0, 0), (4, 0)), MAZE), 'a
 check('that one as short as can be', lambda: len(way(MAZE, (0, 0), (4, 0))), 5)
 check('to where it starts', lambda: way(MAZE, (2, 2), (2, 2)), [(2, 2)])
 check('behind a wall', lambda: way(['.#.'], (0, 0), (0, 2)), None)
+check('back from the other corner, which goes left and up: as short', lambda: len(way(MAZE, (0, 7), (0, 0))), 12)
 ```
 ```done
 Twelve places, eleven steps. Route planners keep "where did I come from" beside "how far".
@@ -651,6 +652,7 @@ check('this map', lambda: islands(MAP), 4)
 check('one large one', lambda: islands([[1, 1], [1, 1]]), 1)
 check('corners do not touch', lambda: islands([[1, 0], [0, 1]]), 2)
 check('only water', lambda: islands([[0, 0]]), 0)
+check('land joined only by a step to the left is one island', lambda: islands([[0, 1], [1, 1]]), 1)
 ```
 ```done
 The bucket of paint in a drawing program does just this.
@@ -819,6 +821,7 @@ check('sea alone', lambda: lakes([[0, 0], [0, 0]]), 0)
 check('land alone', lambda: lakes([[1, 1], [1, 1]]), 0)
 check('a lake that is nearly sea', lambda: lakes([[1, 1, 1, 1], [1, 0, 0, 1], [1, 1, 0, 0], [1, 1, 1, 1]]), 0)
 check('a lake with an island in it', lambda: lakes([[1] * 5, [1, 0, 0, 0, 1], [1, 0, 1, 0, 1], [1, 0, 0, 0, 1], [1] * 5]), 1)
+check('water at the top edge, on a map wider than it is high, is sea', lambda: lakes([[1, 1, 1, 0, 1], [1, 1, 1, 0, 1], [1, 1, 1, 1, 1]]), 0)
 ```
 ```done
 Begin from where the answer is certain, here the edges, and let the search take what it reaches. What is left is the answer.

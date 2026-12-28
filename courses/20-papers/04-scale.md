@@ -460,6 +460,7 @@ check('never more than three scores in hand', lambda: most_in_hand(3), 3)
 check('nor more than five, nor more than one', lambda: [most_in_hand(5), most_in_hand(1)], [5, 1])
 check('each tile is added in before the next one is scored', lambda: added_in_turn(3) and added_in_turn(1))
 check('scores too large for e to the power of them', lambda: in_tiles([[1.0]], [[1000.0], [1000.0]], [[1.0], [3.0]], 1), [[2.0]])
+check('a very large score and a 0 in one tile: the top is the largest of them, not the least', lambda: in_tiles([[1.0]], [[1000.0], [0.0]], [[1.0], [3.0]], 2), [[1.0]])
 check('and a score that falls far below the top', lambda: in_tiles([[1.0]], [[1000.0], [-1000.0]], [[1.0], [3.0]], 1), [[1.0]])
 ```
 ```done

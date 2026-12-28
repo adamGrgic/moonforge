@@ -1316,6 +1316,7 @@ check('wet grass is not dry, once that is known', lambda: proves(GARDEN | {froze
 check('not icy is not proved', lambda: proves(GARDEN, '-icy'), False)
 check('from p or q, and not p or q: q, whichever way p goes', lambda: proves({frozenset({'p', 'q'}), frozenset({'-p', 'q'})}, 'q'), True)
 check('clauses that contradict each other prove anything', lambda: proves(GARDEN | {frozenset({'-rain'})}, 'moon'), True)
+check('a gives b, b gives c and c gives a: a is not proved, and it ends once nothing new is made', lambda: proves({frozenset({'-a', 'b'}), frozenset({'-b', 'c'}), frozenset({'-c', 'a'})}, 'a'), False)
 ```
 ```done
 The same answers as model checking, and not one model was made. Resolution works on what is written, so one symbol more need not double the work, as it doubles the models. At its worst it can still take very long.

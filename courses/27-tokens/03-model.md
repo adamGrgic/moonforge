@@ -1023,6 +1023,7 @@ check('then', lambda: _forms('then'), [2, 4, 4])
 check('mat', lambda: _forms('mat'), [2, 2, 3])
 check('on, where capitals are two pieces either way', lambda: _forms('on'), [1, 2, 2])
 check('a word it never saw', lambda: _forms('dog'), [3, 3, 3])
+check('a word of one letter: the capital is its first letter, and there is no second', lambda: _forms('a'), [1, 1, 1])
 check('for how many a capital is free', lambda: FREE, len([word for word in _words if forms(word)[1] == forms(word)[0]]))
 check('and that is three', lambda: FREE, 3)
 ```

@@ -326,6 +326,7 @@ check('p100 is the slowest', lambda: percentile(list(range(1, 101)), 100), 100)
 check('they need not come in order', lambda: percentile([5, 1, 9, 3], 50), 3)
 check('rounded up', lambda: percentile([5, 1, 9, 3], 51), 5)
 check('p95 of four', lambda: percentile([5, 1, 9, 3], 95), 9)
+check('p25 of four is the quickest', lambda: percentile([5, 1, 9, 3], 25), 1)
 check('one stall in ten, p90', lambda: percentile([10] * 9 + [900], 90), 10)
 check('one stall in ten, p91', lambda: percentile([900] + [10] * 9, 91), 900)
 ```

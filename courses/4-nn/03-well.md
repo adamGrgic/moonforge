@@ -196,6 +196,7 @@ check('the two neurons begin apart', lambda: begin(1)[0][0] != begin(1)[0][1])
 check('the same seed, the same beginning', lambda: begin(4) == begin(4))
 check('another seed, another beginning', lambda: begin(4) != begin(5))
 check('after learning they are still apart', lambda: (lambda W: W[0] != W[1])(train(*begin(3))[0]))
+check('every weight begins at random, the two of the output too', lambda: begin(1)[2][0] != begin(1)[2][1])
 ```
 ```done
 Begun alike, two neurons are one neuron written twice, and one neuron cannot draw XOR. Random beginnings break the tie. Now and then a beginning is unlucky and it still does not learn: another seed mends that.
@@ -777,6 +778,7 @@ print(adam(lambda w: [0.01 * (w[0] - 3), 1000 * (w[1] - 3)], [0.0, 0.0]))
 check('the first step is as long as the rate', lambda: [round(one, 4) for one in adam(lambda w: [0.001, -500.0], [1.0, 1.0], steps=1)], [0.9, 1.1])
 check('where the slope never changes, five steps are five rates long', lambda: [round(one, 4) for one in adam(lambda w: [2.0, -300.0], [1.0, 1.0], steps=5)], [0.5, 1.5])
 check('flat and steep arrive together', lambda: [round(one, 1) for one in adam(lambda w: [0.01 * (w[0] - 3), 1000 * (w[1] - 3)], [0.0, 0.0])], [3.0, 3.0])
+check('the 1e-8 is added below the line: where the slope is 1e-8 too, the first step is half a rate', lambda: [round(one, 4) for one in adam(lambda w: [1e-8, 1e-8], [1.0, 1.0], steps=1)], [0.95, 0.95])
 ```
 ```done
 Most of what you have heard of, language models included, was trained with this or a near relative.

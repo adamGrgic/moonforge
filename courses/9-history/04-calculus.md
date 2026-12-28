@@ -126,6 +126,7 @@ print('the area under x² from 0 to 3:', area(f, 0, 3))
 ```python tests
 check('under x² from 0 to 3', lambda: abs(area(f, 0, 3) - 9) < 1e-4)
 check('under cos from 0 to π/2', lambda: abs(area(math.cos, 0, math.pi / 2) - 1) < 1e-5)
+check('under x² from 1 to 3, not begun at 0: 9 less 1/3', lambda: abs(area(f, 1, 3) - 26 / 3) < 1e-4)
 check('the slope of the area is f itself', lambda: abs(slope(lambda x: area(f, 0, x), 2) - 4) < 1e-3)
 ```
 ```done
@@ -260,6 +261,21 @@ for start in (2.0, 0.8, 0.82):
 check('from 2', lambda: count(2.0), 4)
 check('far off at first', lambda: count(0.8) > count(2.0), True)
 check('already there', lambda: count(2.0945514815423265), 0)
+
+
+def _gives_up():
+    """On the curve e to the x every step of Newton's goes 1 to the left. From 0 it takes 101 to come
+    below e to the -100.5, one more than it may."""
+    import math
+    global f
+    kept, f = f, math.exp
+    try:
+        return count(0.0, math.exp(-100.5))
+    finally:
+        f = kept
+
+
+check('one that would take 101 steps: None after 100', _gives_up, None)
 ```
 ```done
 From 2 it takes four steps. From near 0.8, where the curve is flat, the first step throws the guess far away, and it takes many more to come back. Good methods first find a rough place, and only then use Newton's.

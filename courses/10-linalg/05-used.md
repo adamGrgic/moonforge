@@ -49,6 +49,7 @@ print(f'y = {w:.3f} x + {c:.3f}')
 ```
 ```python tests
 check('a 2 by 3 matrix', lambda: [list(row) for row in transpose([[1, 2, 3], [4, 5, 6]])], [[1, 4], [2, 5], [3, 6]])
+check('one row becomes one column', lambda: [list(row) for row in transpose([[1, 2, 3]])], [[1], [2], [3]])
 check('the line it finds', lambda: (round(w, 3), round(c, 3)), (1.991, 0.047))
 ```
 ```done

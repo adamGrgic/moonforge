@@ -162,6 +162,7 @@ check('wrong about a ripe one: it is added', lambda: _after([1.0, 1.0], -3.0, (1
 check('wrong about one not ripe: it is taken away', lambda: _after([1.0, 1.0], -3.0, (3, 3), -1), ([-2.0, -2.0], -4.0))
 check('a score of 0 is wrong', lambda: _after([0.0, 0.0], 0.0, (2, 1), -1), ([-2.0, -1.0], -1.0))
 check('and wrong about a ripe one too', lambda: _after([0.0, 0.0], 0.0, (2, 1), 1), ([2.0, 1.0], 1.0))
+check('each weight is added to on its own: 1 becomes 2, and 2 becomes 3', lambda: _after([1.0, 2.0], -9.0, (1, 1), 1), ([2.0, 3.0], -8.0))
 check('after 20 passes every melon is sorted right', lambda: sum(y * score(w, b, x) <= 0 for x, y in MELONS), 0)
 ```
 ```done
@@ -471,6 +472,7 @@ _six = lambda numbers: [round(one, 6) for one in numbers]
 check('two steps on one house: the slope of the price has its 2', lambda: _six(train([((1, 0), 1)], 2, 0.25, 0.1)[0]), [0.4875, 0.0])
 check('and the bias pays no price', lambda: round(train([((1, 0), 1)], 2, 0.25, 0.1)[1], 6), 0.5)
 check('a house that pays nothing still counts in the mean', lambda: _six(train([((1, 0), 1), ((4, 0), 1)], 2, 0.25, 0.1)[0]), [0.71875, 0.0])
+check('after one step the score is just 1, which does not fall short, so the second step moves nothing', lambda: _six(train([((1, 0), 1)], 2, 0.5, 0)[0]), [0.5, 0.0])
 check('as wide as D, near enough', lambda: margin(_w, _b, HOUSES) > 0.625)
 check('the bias learns too', lambda: round(_b, 2), 0.25)
 check('a high price makes w shorter', lambda: math.hypot(*train(HOUSES, 300, 0.1, 1)[0]) < math.hypot(*_w) / 2)
@@ -1678,6 +1680,7 @@ check('a point lifted', lambda: list(lift((1, 2))), [1, 2, 5])
 _two = [((1, 0), 1), ((-1, 0), -1)]
 check('one step of training, by hand', lambda: [round(one, 6) for one in train(_two, 1, 0.5, 0.1)[0]], [0.5, 0.0])
 check('two steps: a score of 0.5 still falls short of 1', lambda: [round(one, 6) for one in train(_two, 2, 0.5, 0.1)[0]], [0.95, 0.0])
+check('after one step the score is just 1, which does not fall short, so the second step moves nothing', lambda: [round(one, 6) for one in train([((1, 0), 1)], 2, 0.5, 0)[0]], [0.5, 0.0])
 check('the bias pays no price', lambda: round(train([((1, 0), 1)], 2, 0.25, 0.1)[1], 6), 0.5)
 check('a house that pays nothing still counts in the mean', lambda: [round(one, 6) for one in train([((1, 0), 1), ((4, 0), 1)], 2, 0.25, 0.1)[0]], [0.71875, 0.0])
 check('the share right', lambda: share_right([1, 0], 0, [((1, 0), 1), ((2, 0), -1), ((-1, 0), -1), ((0, 1), 1)]), 0.5)

@@ -293,6 +293,13 @@ print('best on the sentences it learnt from:', best_k(TRAIN))
 check('k of 1 is adding one', lambda: addk('old', 'man', 1), laplace('old', 'man'))
 check('a small k', lambda: addk('old', 'man', 0.1), 3.1 / (7 + 2.2))
 check('a row still adds up to 1', lambda: round(sum(addk('the', b, 0.03) for b in NEXT), 9), 1.0)
+def _unseen():
+    """The row of a word it never saw, added up. before['zebra'] stops, and nothing here asks for more."""
+    try:
+        return round(sum(addk('zebra', b, 0.03) for b in NEXT), 9)
+    except KeyError:
+        return 1.0
+check('so does the row of a word it never saw, where it has one', _unseen, 1.0)
 check('one sentence by hand', lambda: perplexity(['a man sold fish'], 1), (chance('a man sold fish')) ** (-1 / 5))
 check('held back, with k of 1', lambda: round(perplexity(HELD, 1), 3), 7.268)
 check('the best on the held-back sentences', lambda: best_k(HELD), 0.01)

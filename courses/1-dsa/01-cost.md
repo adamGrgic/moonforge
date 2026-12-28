@@ -1173,6 +1173,12 @@ def enough():
             return False
     return True
 check('there is always room for what it holds', enough)
+def emptied():
+    s = Stack()
+    s.push()
+    s.pop()
+    return s.room >= 1
+check('one in and one out: it keeps room for one, or it could never double again', emptied)
 ```
 ```done
 Grow when full, shrink when a quarter full. Between the two there is always a long run of cheap steps to pay for the next dear one.

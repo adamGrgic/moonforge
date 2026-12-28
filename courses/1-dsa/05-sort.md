@@ -101,6 +101,7 @@ check('none', lambda: sorted_by([]), [])
 check('some twice', lambda: sorted_by([2, 1, 2, 1]), [1, 1, 2, 2])
 some = [random.randrange(100) for _ in range(40)]
 check('forty numbers', lambda: sorted_by(list(some)), sorted(some))
+check('only past larger ones: 2 and 2.0 are equal, and stay in the order they came', lambda: [str(one) for one in sorted_by([2, 1, 2.0])], ['1', '2', '2.0'])
 ```
 ```done
 Equal cards never pass each other. Such a sort is called stable.

@@ -926,6 +926,7 @@ check('a = 4, c = 1 falls into a loop', lambda: period(4, 1, 16, 0), 3)
 check('a = 3, c = 1 gives half', lambda: period(3, 1, 16, 0), 8)
 check('a = 1, c = 0 never moves', lambda: period(1, 0, 16, 0), 1)
 check('from another start', lambda: period(5, 3, 16, 7), 16)
+check('a = 4, c = 1 from 1: 1, 5, and 5 again', lambda: period(4, 1, 16, 1), 2)
 check('with larger numbers: a = 5, c = 3 gives all 512', lambda: period(5, 3, 512, 300), 512)
 check('the pair fit to draw with', lambda: tuple(FIT) if isinstance(FIT, list) else FIT, (5, 3))
 ```

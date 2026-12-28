@@ -552,6 +552,7 @@ print('ten walks end at', [anneal(0, seed) for seed in range(10)])
 check('a step up is always taken', lambda: accept(-3, 1), 1.0)
 check('so is a step along the level', lambda: accept(0, 1), 1.0)
 check('a step down by 2 at a temperature of 2', lambda: accept(2, 2), math.exp(-1))
+check('and at a temperature of 1', lambda: accept(2, 1), math.exp(-2))
 check('hot, it hardly minds', lambda: accept(1, 100) > 0.99)
 check('cold, it nearly never goes down', lambda: accept(5, 0.5) < 0.001)
 check('all but frozen, it never does', lambda: accept(5, 0.001) < 1e-9)
@@ -663,6 +664,25 @@ check('never cooled, it ends anywhere', lambda: wins(20, 1.0, 5000) < 0.15)
 check('it is a share', lambda: 0 <= wins(20, 0.995, 5000) <= 1)
 check('30 steps are too few to reach the top', lambda: wins(20, 0.999, 30), 0.0)
 check('begun cold, no walk gets past the first bump', lambda: wins(0.01, 0.998, 3000), 0.0)
+
+
+def _begins():
+    """The posts the walks begin from, noted by an anneal that stands in for the real one."""
+    global anneal
+    kept, noted = anneal, set()
+
+    def noting(x, *rest, **more):
+        noted.add(x)
+        return x
+    anneal = noting
+    try:
+        wins(20, 0.9, 1)
+    finally:
+        anneal = kept
+    return noted <= {0}
+
+
+check('every walk begins at post 0', _begins)
 ```
 ```done
 Cooled fast, every walk stops on the first bump or the second: it is hill climbing again, with extra steps. Never cooled, it ends where it happens to be. The good schedules are in between.
@@ -1015,6 +1035,7 @@ check('with 60 kg the corner is whole already', lambda: best_whole(LIMITS, PROFI
 check('a plan that keeps every limit', lambda: allowed(MORE, best_whole(MORE, PROFIT)[1]))
 check('whole pots, as whole numbers', lambda: all(isinstance(n, int) for n in best_whole(MORE, PROFIT)[1]))
 check('the 30th bowl and the 15th vase are tried too', lambda: best_whole({'bowls': (1, 0, 30), 'vases': (0, 1, 15)}, (1, 1)), (45, (30, 15)))
+check('and none past them, though these limits would allow 40 of each', lambda: best_whole({'bowls': (1, 0, 40), 'vases': (0, 1, 40)}, (1, 1)), (45, (30, 15)))
 ```
 ```done
 Rounded down, 12 bowls and 11 vases earn 91. The best whole plan, 14 and 11, earns 97. In whole numbers the best need not be next to the corner, and in general it is much harder to find.
@@ -2250,6 +2271,20 @@ check('friends, as the guests came', lambda: friends(GUESTS), 3)
 check('friends, with the ring closed', lambda: friends(_good), 7)
 check('friends, the other seating', lambda: friends(_poor), 5)
 check('ways to choose Ada\'s table', lambda: ways(), 4)
+
+
+def _five_each():
+    """Were nobody apart, Ada could sit with any 4 of the other 9: 126 ways. A program that wrote the
+    rules down before still says 4, and that is right too."""
+    global APART
+    kept, APART = APART, []
+    try:
+        return ways() in (4, 126)
+    finally:
+        APART = kept
+
+
+check('a table holds five, never six: with no rules there would be 126 ways', _five_each)
 _seated = [seat(seed) for seed in range(5)]
 check('everybody is seated once', lambda: all(sorted(one) == sorted(GUESTS) for one in _seated))
 check('no quarrels', lambda: [quarrels(one) for one in _seated], [0] * 5)

@@ -267,6 +267,7 @@ check('side by side, two places', lambda: misses2([one for i in range(512) for o
 check('along memory, as before', lambda: misses2(list(range(0, 4096, 8)), 8), 64)
 check('three lines on one set', lambda: misses2([0, 64 * 4, 64 * 8, 0], 4), 4)
 check('the one used longest ago goes', lambda: misses2([0, 64 * 4, 0, 64 * 8, 0], 4), 3)
+check('and once gone it misses again, also after a hit on the other', lambda: misses2([0, 64 * 4, 0, 64 * 8, 64 * 4], 4), 4)
 ```
 ```done
 1 024 misses become 128: the two lists each keep a place in every set. Two places, or four, or eight, cost a little more circuit and save most of these collisions.

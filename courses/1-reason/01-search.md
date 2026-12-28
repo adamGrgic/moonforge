@@ -121,6 +121,7 @@ def kept():
 check('the state it is given is left as it was', kept, [0, 0, 0, 0])
 check('pressing the first lamp', lambda: result((0, 0, 0, 0), 0), (1, 1, 0, 0))
 check('pressing the last lamp', lambda: result((1, 1, 0, 0), 3), (1, 1, 1, 1))
+check('a lamp that is on goes off', lambda: result((1, 1, 1, 1), 0), (0, 0, 1, 1))
 check('a state can be kept in a set', lambda: len({result((0, 0, 0, 0), 2), result((0, 0, 0, 0), 2)}), 1)
 ```
 ```done
@@ -177,6 +178,7 @@ check('near the top only down', lambda: sorted(actions(8)), ['down'])
 check('in the middle both', lambda: sorted(actions(5)), ['down', 'up'])
 check('up only to a floor there is: from 7 it would be 12', lambda: sorted(actions(7)), ['down'])
 check('down as far as the ground floor, from 3', lambda: sorted(actions(3)), ['down', 'up'])
+check('up as far as the top floor, from 6 to 11', lambda: sorted(actions(6)), ['down', 'up'])
 check('up and down', lambda: (result(5, 'up'), result(5, 'down')), (10, 2))
 check('the plan reaches floor 1', lambda: ends(PLAN), 1)
 ```
@@ -1048,6 +1050,7 @@ check('all lit already', lambda: deepening((1, 1, 1)), [])
 check('a limit of 0 is tried too', lambda: deepening((1, 1, 1), 0), [])
 check('and the last limit, `most` itself, is tried', lambda: deepening(SEVEN, 4) is not None)
 check('five lamps that cannot all be lit', lambda: deepening((0, 0, 0, 0, 1), 6), None)
+check('and nothing past `most`: the seven take four presses, so with 3 there is no way', lambda: deepening(SEVEN, 3), None)
 ```
 ```done
 The same four presses breadth-first found, and in memory never more than one way of four.

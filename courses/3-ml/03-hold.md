@@ -375,6 +375,7 @@ check('with no patience to speak of', lambda: stop_at(L, 1), 4)
 check('with a patience that outlasts it', lambda: stop_at(L, 10), 12)
 check('a loss that only falls', lambda: stop_at([3, 2, 1], 2), 2)
 check('a new best starts the count again', lambda: stop_at([5, 4, 4.5, 3, 3.5, 2], 2), 5)
+check('the first loss is the first best, and is not waited for: one rise, then a new best', lambda: stop_at([3, 4, 2], 2), 2)
 ```
 ```done
 With a patience of 3 it stops at step 9 and keeps step 6, and never sees the low at the end. Waiting longer costs time, and may find a little more. This is called early stopping.
@@ -931,6 +932,7 @@ check('B wins every fold, by a little', lambda: better([0.21, 0.25, 0.19, 0.30, 
 check('A by a mean far lower, but not every fold', lambda: better([0.10, 0.12, 0.40, 0.11], [0.20, 0.22, 0.30, 0.21]), 'neither')
 check('A every time', lambda: better([1, 2, 3], [2, 3, 4]), 'A')
 check('a tie is no win', lambda: better([1, 2], [1, 3]), 'neither')
+check('nor is it one for B', lambda: better([1, 3], [1, 2]), 'neither')
 ```
 ```done
 B won all five by 0.01, while the folds swung by 0.11. Comparing in pairs takes the hardness of each fold away. Statistics has sharper tests of the same idea; this is their heart.

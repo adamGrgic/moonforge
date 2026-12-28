@@ -150,6 +150,7 @@ check('petals', lambda: best([[7, 1.4], [5, 1.5], [6, 1.3], [5, 4.5], [7, 4.1], 
 check('nothing to ask where all are alike', lambda: best([[1], [2]], ['a', 'a']), None)
 check('one column', lambda: best([[1], [2], [3], [4]], list('abbb')), (0, 1))
 check('each side counts by how many are in it', lambda: best([[i] for i in range(1, 9)], list('aababbbb')), (0, 4))
+check('eleven rows with one and the same value: all go left and nobody right, so nothing to ask', lambda: best([[5]] * 11, list('aaabbbbbbbb')), None)
 ```
 ```done
 It takes the best question now, and never looks ahead. Greedy, and good enough.
@@ -418,6 +419,7 @@ def right(deep):
 check('with no questions it says what is most common', lambda: grow([[0, 0], [1, 1], [2, 2]], [0, 1, 1], 0), 1)
 check('one question', lambda: grow([[0, 0], [1, 1]], [0, 1], 3), (0, 0, 0, 1))
 check('one deep, and no deeper', lambda: grow([[0, 0], [1, 0], [2, 0], [3, 0]], [0, 1, 1, 0], 1), (0, 0, 0, 1))
+check('one deep on the left side too, though 0, 1, 0 are still mixed there', lambda: grow([[i, 0] for i in range(6)], [0, 1, 0, 1, 1, 1], 1), (0, 2, 0, 1))
 check('five deep, over 93 in a hundred', lambda: right(5) > 0.93)
 check('it ends by itself', lambda: right(50), 1.0)
 ```
@@ -695,6 +697,9 @@ check('one row is enough, as before', lambda: right(grow(rows, kinds, 50, 1)), 1
 check('twenty rows: fewer ends', lambda: ends(grow(rows, kinds, 50, 20)) <= 6)
 check('and still over 90 in a hundred', lambda: right(grow(rows, kinds, 50, 20)) > 0.9)
 check('three rows below the least is one end', lambda: grow([[0, 0], [1, 1], [2, 2]], [0, 1, 1], 9, 4), 1)
+check('three rows where the least is 3 are not fewer, so they still ask', lambda: grow([[0, 0], [1, 1], [2, 2]], [0, 1, 1], 9, 3), (0, 0, 0, 1))
+check('one deep is still one deep, on the left', lambda: grow([[i, 0] for i in range(6)], [0, 1, 0, 1, 1, 1], 1, 1), (0, 2, 0, 1))
+check('and two deep is two, on the right', lambda: grow([[i, 0] for i in range(6)], [1, 1, 1, 0, 0, 2], 2, 1), (0, 2, 1, (0, 4, 0, 2)))
 ```
 ```done
 Six ends where there were eight, and nearly as right. Tools for trees offer both limits, depth and the least rows, and the second is often the one that matters.

@@ -64,6 +64,7 @@ check('by hand: 1 and 3 make a quarter and three quarters', lambda: [round(one, 
 check('they add up to 1', lambda: round(sum(weights([5, -1, 0.3])), 9), 1.0)
 check('large scores that are alike', lambda: weights([1000, 1000]), [0.5, 0.5])
 check('and large ones one apart', lambda: [round(one, 6) for one in weights([1000, 1001])], [0.268941, 0.731059])
+check('and a large one beside a 0: the largest is taken away, not the least', lambda: weights([0, 1000]), [0.0, 1.0])
 check('the mix', lambda: context([0.25, 0.75], [[4, 0], [0, 4]]), [1.0, 3.0])
 check('the mix of two states of three numbers each', lambda: context([0.25, 0.75], [[4, 0, 8], [0, 4, 4]]), [1.0, 3.0, 5.0])
 check('black looks at noir, which comes after chat', lambda: max(range(4), key=lambda j: weights(SCORES[1])[j]), 2)
@@ -371,6 +372,7 @@ for word, row in zip(WORDS[::-1], block(placed(ROWS[::-1]))):
 ```python tests
 check('position 0: sines of 0, and cosines of 0', lambda: placed([[0.0, 0.0, 0.0, 0.0]]), [[0.0, 1.0, 0.0, 1.0]])
 check('position 1: a fast wave, then a slow one', lambda: [round(one, 6) for one in placed([[0.0] * 4, [0.0] * 4])[1]], [0.841471, 0.540302, 0.01, 0.99995])
+check('position 100: the slow wave is where the fast one was at 1', lambda: [round(one, 6) for one in placed([[0.0] * 4] * 101)[100]], [-0.506366, 0.862319, 0.841471, 0.540302])
 check('added to the numbers, not put in their place', lambda: placed([[1.0, 2.0, 3.0, 4.0]]), [[1.0, 3.0, 3.0, 5.0]])
 check('the rows it is given are left as they were', lambda: (lambda rows: (placed(rows), rows)[1])([[0.0, 0.0, 0.0, 0.0]]), [[0.0, 0.0, 0.0, 0.0]])
 check('a row for every word, as wide as before', lambda: [len(row) for row in placed(ROWS)], [4, 4, 4])

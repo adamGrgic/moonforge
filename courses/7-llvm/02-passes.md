@@ -190,6 +190,7 @@ print('known:', known)
 check('seconds of a day', lambda: fold(program), ([('%x', 'add', '%n', 86400), ('%y', 'mul', '%x', 3600)], {'%h': 3600, '%d': 86400}))
 check('nothing to fold', lambda: fold([('%a', 'add', '%x', 1)]), ([('%a', 'add', '%x', 1)], {}))
 check('all of it', lambda: fold([('%a', 'add', 1, 2), ('%b', 'sub', '%a', 3)]), ([], {'%a': 3, '%b': 0}))
+check('5 less 3 is 2: a sub is folded the way round it is written', lambda: fold([('%a', 'add', 1, 4), ('%b', 'sub', '%a', 3)]), ([], {'%a': 5, '%b': 2}))
 ```
 ```done
 A walk over the program that makes it better and does not change what it means: that is a pass. LLVM has hundreds.

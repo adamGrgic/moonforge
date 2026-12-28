@@ -27,6 +27,7 @@ print('999 + 1 =', add([9, 9, 9], [1]))
 check('12 + 3', lambda: add([1, 2], [3]), [1, 5])
 check('407 + 96', lambda: add([4, 0, 7], [9, 6]), [5, 0, 3])
 check('999 + 1', lambda: add([9, 9, 9], [1]), [1, 0, 0, 0])
+check('4 + 5 is one digit, so nothing is carried', lambda: add([4], [5]), [9])
 ```
 ```done
 This is the very loop a processor's adder does, in base 2, with a wire for the carry.
@@ -201,6 +202,7 @@ x = complex(cardano(15, 4))
 check('x³ = 15x + 4', lambda: round(x.real, 9), 4.0)
 check('and its i is gone', lambda: abs(x.imag) < 1e-9)
 check('x³ = 6x + 9', lambda: round(complex(cardano(6, 9)).real, 9), 3.0)
+check('x³ = 8: q/2 plus the root is 4 + 4, and u is 2', lambda: round(complex(cardano(0, 8)).real, 9), 2.0)
 ```
 ```done
 The detour through the root of -121 came back to 4. Today the same numbers run through electrical engineering and quantum physics.
