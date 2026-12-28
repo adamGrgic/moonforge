@@ -1,7 +1,8 @@
 // A check in a browser of the page on a phone (narrow.tsx, narrow.css), upright and on its side: one column with no sideways scroll;
 // the index a drawer from the band's button, closed again by choosing a lesson in it; the foot's Lesson, Output and Ask each showing its
 // own view; a picture, an Assembly lab and a program's step that is typed in, run and checked; the gear's menu inside the screen; and
-// every press at least a finger wide. At 390 by 844, dark and light, the tabs and the top of the title are read dot by dot: nothing
+// every press at least a finger wide. At 360, 390 and 412, dark and light, the band's buttons stand and are pressed with Ask open as
+// with it closed. At 390 by 844, dark and light, the tabs and the top of the title are read dot by dot: nothing
 // lies over them that is not there with the foot hidden.
 //
 //   node scripts/phone.mjs LINK    LINK as `./moonforge open` prints it (with MOONFORGE_COPY for a copy of its own)
@@ -184,6 +185,45 @@ try {
   await rest(900);
   say(await page.evaluate(() => !document.documentElement.hasAttribute('data-mf-narrow') && !document.querySelector('.mf-foot')), 'a window as wide as a desktop’s has no foot');
   say(!!(await box('.pg-left')) && !!(await box('.pg-side')), 'and has the index and the column beside the lesson in their places');
+
+  // The top band with Ask open is as it is with Ask closed: each of its buttons in its place, and nothing over it that takes its press.
+  // Ask stands in a drawer of the kit's that is as tall as the window, and takes the presses under the band.
+  const BAND = { 'the index’s button': '.mf-index-button', 'the workspace': '.mf-where-top .mg-switcher', 'the gear': '.mf-gear' };
+  const ASK = '.mg-group[data-group="ask"]';
+  for (const look of ['dark', 'light']) {
+    for (const wide of [360, 390, 412]) {
+      // A link works once: the sign-in it gave the first window is given to this one.
+      const phone = await browser.newContext({ viewport: { width: wide, height: 844 }, isMobile: true, hasTouch: true, colorScheme: look, reducedMotion: 'reduce', storageState: await context.storageState() });
+      const held = await phone.newPage();
+      await held.goto(link);
+      await held.waitForSelector('.mf-foot');
+      await held.waitForTimeout(2500);
+      const go = async (view) => (await held.click(`.mf-foot-button:has-text("${view}")`), await held.waitForTimeout(900));
+      /** Where a thing stands, and what a press in its middle reaches: itself or something in it, or the name of what lies over it. */
+      const pressed = (selector) => held.evaluate((one) => {
+        const found = document.querySelector(one);
+        if (!found?.checkVisibility()) return { at: 'not shown', over: 'nothing' };
+        const { x, y, width, height } = found.getBoundingClientRect();
+        const reached = document.elementFromPoint(x + width / 2, y + height / 2);
+        return { at: [x, y, width, height].map(Math.round).join(','), over: reached && found.contains(reached) ? null : (reached?.getAttribute('class') ?? 'nothing') };
+      }, selector);
+      await go('Lesson');
+      say(!(await held.$(ASK)), `Ask is closed where the band is first read, at ${wide}, ${look}`);
+      const closed = {};
+      for (const [name, selector] of Object.entries(BAND)) closed[name] = await pressed(selector);
+      await go('Ask');
+      const ask = await pressed(ASK);
+      say(ask.over === null, `Ask is open and takes a press in its middle, at ${wide}, ${look} (${ask.at}${ask.over === null ? '' : `; ${ask.over} takes it`})`);
+      for (const [name, selector] of Object.entries(BAND)) {
+        const open = await pressed(selector);
+        say(open.at !== 'not shown' && open.at === closed[name].at, `with Ask open ${name} stands where it does with Ask closed, at ${wide}, ${look} (${open.at}; closed ${closed[name].at})`);
+        say(open.over === null, `and takes its own press${open.over === null ? '' : `: ${open.over} lies over it`}`);
+      }
+      if (shots) await held.screenshot({ path: `${shots}/12-band-ask-${wide}-${look}.png` });
+      await go('Lesson');
+      await phone.close();
+    }
+  }
 
   // The top 56 px, over which a browser with no graphics card laid a white strip while the foot was wholly opaque: held to the same dots
   // with the foot hidden, where the sky is whole. The pictures are of the whole window, since one of the strip alone does not show it.

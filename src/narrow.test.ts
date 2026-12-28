@@ -33,3 +33,17 @@ test("the foot's ground is the panel's in every look, and not wholly opaque, or 
   assert.ok(part < 100, `it is ${grounds[0]}, which is wholly opaque`);
   assert.ok(part >= 97, `at ${part}% what is under it can be seen`);
 });
+
+// The kit's drawer that holds Ask on a phone is as tall as the window, and so lies over the top band (scripts/phone.mjs presses there).
+test('the drawer Ask is in draws nothing over the top band and lets its presses through, and Ask takes its own; no other drawer changes, nor a wider window', () => {
+  const drawer = rules.filter(({ on }) => /\.mg-(part-over|viewdrawer|fold|split)|data-away/.test(on));
+  for (const { on } of drawer) for (const one of on.split(/,\s*(?=:root)/)) assert.match(one, /^:root\[data-mf-narrow\] .*\[data-group='ask'\]/, `${one} is held to a narrow page and to Ask`);
+  const says = (on: string) => drawer.filter((rule) => rule.on.split(/,\s*(?=:root)/).includes(on)).map((rule) => rule.says).join('\n');
+  const itself = says(":root[data-mf-narrow] .mg-part-over:has([data-group='ask'])");
+  assert.match(itself, /background: transparent;/);
+  assert.match(itself, /border: 0;/);
+  assert.match(itself, /pointer-events: none;/, 'a clear drawer would still take the presses meant for the band');
+  assert.match(says(":root[data-mf-narrow] .mg-part-over [data-group='ask']"), /pointer-events: auto;/, 'or Ask could not be written in');
+  assert.match(says(":root[data-mf-narrow] .mg-part-over:has([data-group='ask']) > .mg-viewdrawer-edge"), /display: none;/, 'its edge lies over the index’s button');
+  assert.match(says(":root[data-mf-narrow] .mg-split:has(> .mg-part-over [data-group='ask']) > .mg-part:has(> [data-away])"), /display: none;/, 'its strip takes room from the tabs');
+});

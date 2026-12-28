@@ -158,6 +158,21 @@
     transform: translateY(24px);
   }
 }
+/* On a phone upright the dock has no room for Ask's column: the kit puts it away to a strip at the right and shows it in a drawer as
+   tall as the window, over the top band. Ask stands between the band and the foot as above, so of that drawer nothing is drawn, its
+   strip takes no room, and presses go through it to the band and the tabs; Ask in it takes its own. */
+:root[data-mf-narrow] .mg-part-over:has([data-group='ask']) {
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+:root[data-mf-narrow] .mg-part-over [data-group='ask'] {
+  pointer-events: auto;
+}
+:root[data-mf-narrow] .mg-part-over:has([data-group='ask']) > .mg-viewdrawer-edge,
+:root[data-mf-narrow] .mg-split:has(> .mg-part-over [data-group='ask']) > .mg-part:has(> [data-away]) {
+  display: none;
+}
 
 /* The foot: three views, a finger wide each, flush with the page. */
 .mf-foot {
