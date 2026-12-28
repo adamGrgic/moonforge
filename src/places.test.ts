@@ -775,3 +775,139 @@ test('Assembly’s First steps, from before its first lessons were parts, gives 
   const gone = { ...was, all: [{ ...was.all[0]!, projects: [was.all[0]!.projects[0]!] }], came: [...was.came, 'gpu3'] };
   assert.deepEqual(named(new Places(store(new Map([['moonforge.workspaces', JSON.stringify(gone)]]))), 'learning'), ['First steps']);
 });
+
+/** Windows of the app over one store, each told what another wrote, in its turn, once `told` is called: one of a panel alone `follows`.
+ *  `entered` are the parts src/main.tsx would have entered, which it does as the part that is open becomes another. */
+function windowsOf(...follow: readonly boolean[]) {
+  const news: (() => void)[] = [];
+  let wrote = 0;
+  const all = follow.map((follows, me) => {
+    const held = new Map<string, string>();
+    const kept: Kept = {
+      read: (key) => held.get(key) ?? null,
+      write: (key, value) => {
+        if (held.get(key) === value) return;
+        held.set(key, value);
+        wrote += 1;
+        news.push(() => all.forEach((one, n) => void (n !== me && one.hears(key, value))));
+      },
+      lasting: true,
+    };
+    const places = new Places(kept, [], { follows });
+    const entered: string[] = [];
+    let open = places.part.id;
+    places.listen(() => void (places.part.id !== open && entered.push((open = places.part.id))));
+    const hears = (key: string, value: string): void => {
+      held.set(key, value);
+      if (key === 'moonforge.workspaces') places.again();
+    };
+    return { places, kept, entered, hears, at: () => [places.workspace.name, places.project.name, places.part.name].join(' / ') };
+  });
+  /** Tells all there is to tell, and answers how many writes there were since the last time: it fails where they never end. */
+  const told = (): number => {
+    for (let n = 0; news.length; n += 1) {
+      assert.ok(n < 100, 'the windows answer each other’s writing without end');
+      news.shift()!();
+    }
+    const said = wrote;
+    wrote = 0;
+    return said;
+  };
+  return { all, told };
+}
+const HERE = 'AI Fundamentals / Assembly / 1 · Add up with a loop';
+
+test('a window stays in its part wherever another goes, takes up what is new there, and what it then renames is its own', () => {
+  const { all: [first, second], told } = windowsOf(false, false);
+  const stays = (what: string) => {
+    assert.equal(told(), 1, `${what}: taking it up writes nothing`);
+    assert.deepEqual([first!.at(), first!.entered], [HERE, []], what);
+  };
+  second!.places.goTo('list');
+  stays('to another part of the project');
+  const theirs = second!.places.addProject('Theirs');
+  stays('to a project it made');
+  assert.ok(first!.places.projects.some((one) => one.id === theirs.id), 'which is there in the first window too');
+  second!.places.go('gpus');
+  stays('to another project');
+  second!.places.addWorkspace('Mine');
+  stays('to another workspace');
+  assert.deepEqual(first!.places.workspaces.map((one) => one.name), ['AI Fundamentals', 'Mine']);
+  const names = () => second!.places.workspaces.flatMap((one) => one.projects).flatMap((one) => one.parts).map((one) => one.name);
+  const was = names();
+  first!.places.renamePart('Mine now');
+  told();
+  assert.deepEqual(names(), was.map((one) => (one === '1 · Add up with a loop' ? 'Mine now' : one)), 'that part is renamed, and no other');
+  assert.equal(second!.at(), 'Mine / First project / Part 1', 'and the second window is where it was');
+});
+
+test('a window stays in its part as another renames it, moves its project to another workspace, or has it in another project', () => {
+  const { all: [first, second], told } = windowsOf(false, false);
+  const mine = second!.places.addWorkspace('Mine');
+  second!.places.renamePart('Loops', 'loop');
+  told();
+  assert.equal(first!.at(), 'AI Fundamentals / Assembly / Loops');
+  assert.equal(typeof second!.places.moveProject('learning', mine.id), 'function');
+  told();
+  assert.equal(first!.at(), 'Mine / Assembly / Loops');
+  assert.equal(second!.at(), 'Mine / First project / Part 1');
+  const list = JSON.parse(second!.kept.read('moonforge.workspaces')!) as { all: { projects: { id: string; parts: { id: string }[] }[] }[] };
+  const projects = list.all.flatMap((one) => one.projects);
+  const from = projects.find((one) => one.id === 'learning')!;
+  projects.find((one) => one.id === 'gpus')!.parts.push(from.parts.shift()!);
+  second!.kept.write('moonforge.workspaces', JSON.stringify(list));
+  told();
+  assert.equal(first!.at(), 'AI Fundamentals / GPUs / Loops');
+  assert.deepEqual(first!.entered, []);
+});
+
+test('where another window deletes the part, the project or the workspace a window is in, it goes to the one beside it, wherever the other is', () => {
+  for (const elsewhere of [false, true]) {
+    const { all: [first, second], told } = windowsOf(false, false);
+    const { places } = first!;
+    const mine = places.addWorkspace('Mine');
+    const b = places.addProject('B', { part: 'b1' });
+    const [b2, b3] = [places.addPart('b2'), places.addPart('b3')];
+    told();
+    second!.places.goTo(b3.id);
+    if (elsewhere) second!.places.goTo('loop');
+    told();
+    first!.entered.length = 0;
+    const goes = (gone: unknown, to: string) => {
+      assert.equal(typeof gone, 'function');
+      told();
+      assert.equal(first!.at(), to, elsewhere ? 'the other is in another workspace' : 'the other is in it too');
+    };
+    goes(second!.places.removePart(b3.id), 'Mine / B / b2');
+    goes(second!.places.removeProject(b.id), 'Mine / First project / Part 1');
+    goes(second!.places.removeWorkspace(mine.id), HERE);
+    assert.deepEqual(first!.entered, [b2.id, mine.projects[0]!.last, 'loop'], 'each is entered once');
+  }
+});
+
+test('a window of one panel goes wherever the app goes', () => {
+  const { all: [whole, panel], told } = windowsOf(false, true);
+  whole!.places.goTo('list');
+  told();
+  assert.equal(panel!.at(), whole!.at());
+  const mine = whole!.places.addWorkspace('Mine');
+  told();
+  assert.equal(panel!.at(), 'Mine / First project / Part 1');
+  assert.deepEqual(panel!.entered, ['list', mine.projects[0]!.last]);
+});
+
+test('two windows that change something in turn, each in its own project, both stay, keep both changes, and stop writing', () => {
+  const { all: [first, second], told } = windowsOf(false, false);
+  second!.places.go('gpus', 'gpu1');
+  told();
+  for (const n of [1, 2, 3]) {
+    first!.places.renamePart(`Loops ${n}`);
+    assert.equal(told(), 1);
+    second!.places.renamePart(`Chips ${n}`);
+    assert.equal(told(), 1);
+    for (const { places } of [first!, second!]) assert.deepEqual(['loop', 'gpu1'].map((id) => places.partOf(id)!.name), [`Loops ${n}`, `Chips ${n}`]);
+    assert.deepEqual([first!.at(), second!.at()], [`AI Fundamentals / Assembly / Loops ${n}`, `AI Fundamentals / GPUs / Chips ${n}`]);
+  }
+  assert.deepEqual(first!.entered, []);
+  assert.equal(new Places(first!.kept).part.id, 'gpu1', 'and a window opened later begins where somebody last changed something');
+});

@@ -125,7 +125,7 @@ const inBuild = arrived.how === 'in' ? await carried() : {};
 /** The languages the build brought a translator for, which the page then runs itself. Without one they run on the computer. */
 const translators = arrived.how === 'in' ? await turned() : {};
 // What ships now is merged with what was taken of it and what the person made (updates.ts); a window of one panel follows another's.
-const places = new Places(kept, courses, { known: known && SEE === null });
+const places = new Places(kept, courses, { known: known && SEE === null, follows: SEE !== null });
 const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { follows: SEE !== null, ships: shipped(places.part) });
 places.seen(places.part.id);
 // What a lesson needs that Moonforge does not carry, fetched at a press (decision 0029): only where its own server is there to fetch it.
