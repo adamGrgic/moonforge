@@ -150,10 +150,12 @@ export class Playing {
     }
     return now;
   }
-  /** Sends a change of a control. A run of the contract stops at a change, so a gadget that was playing is asked to go on. */
+  /** Sends a change of a control. A run of the contract stops at a change, so a gadget that was playing is asked to go on, and so is one
+   *  whose run had come to its end: nobody paused that one. */
   private change(name: string, to: SimValue): void {
     const now = Date.now();
-    const goesOn = this.isGadget && (this.model.playing() || now < this.goesOnTill);
+    const ended = this.run !== null && this.run.at >= this.run.length;
+    const goesOn = this.isGadget && (this.model.playing() || ended || now < this.goesOnTill);
     if (this.isGadget) this.sent.set(name, { to, till: now + SETTLES });
     this.send({ [WORD]: 'sim', do: 'set', name, to });
     if (!goesOn) return;

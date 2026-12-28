@@ -17,14 +17,14 @@ const PARAMS = [
 function framed(gadget: boolean) {
   const one = new Playing({ gadget });
   const sent: Record<string, unknown>[] = [];
-  const run = { playing: true, values: { a: 1, move: 'own' } as Record<string, unknown> };
+  const run = { playing: true, at: 3, values: { a: 1, move: 'own' } as Record<string, unknown> };
   const contentWindow = { postMessage: (said: Record<string, unknown>) => void sent.push(said) };
   one.frame.current = { contentWindow } as unknown as HTMLIFrameElement;
-  const says = () => one.hear({ source: contentWindow as unknown as Window, data: { [WORD]: 'sim', state: { playing: run.playing, step: 3, speed: 1, n: 600, speeds: [1, 2], run: { at: 3, length: 600, seed: 1, params: PARAMS, values: { ...run.values }, measures: {} } } } });
+  const says = () => one.hear({ source: contentWindow as unknown as Window, data: { [WORD]: 'sim', state: { playing: run.playing, step: 3, speed: 1, n: 600, speeds: [1, 2], run: { at: run.at, length: 600, seed: 1, params: PARAMS, values: { ...run.values }, measures: {} } } } });
   /** Does the next thing it was sent, as the kit's player does: a change stops it. */
   const does = () => {
     const next = sent.shift()!;
-    if (next.do === 'set') (run.values[String(next.name)] = next.to), (run.playing = false);
+    if (next.do === 'set') (run.values[String(next.name)] = next.to), (run.playing = false), (run.at = 0);
     if (next.do === 'play') run.playing = true;
     says();
   };
@@ -54,6 +54,18 @@ test('a change is sent, and the run goes on if it was playing and stays still if
   assert.deepEqual(doing(sent), ['set move turn'], 'paused, it is not asked to play');
   does();
   assert.equal(run.playing, false);
+});
+
+test('a gadget whose run has come to its end plays again as a slider is moved, and one paused at its last step but one does not', () => {
+  for (const [at, plays] of [[600, true], [599, false]] as const) {
+    const { one, sent, run, does, says } = framed(true);
+    run.playing = false;
+    run.at = at;
+    says();
+    one.panel!.state.set('move', 'turn');
+    while (sent.length) does();
+    assert.deepEqual([run.playing, run.values.move], [plays, 'turn']);
+  }
 });
 
 test('a slider dragged quickly is never pulled back, and the run goes on after the last of it', () => {

@@ -812,6 +812,7 @@ const app: Template = {
     /** Runs the cell in focus on the page; beside the panels, the program, or the run to its end. False where nothing runs. */
     function runCell(): boolean {
       if (paged() && focus.run()) return true;
+      if (paged() && bench.toRead) return false;
       if (bench.source) return (app.run('program.run'), true);
       if (bench.code?.kind === 'assembly' && bench.run.timeline) return (bench.run.timeline.seek(bench.steps, true), true);
       return false;
@@ -895,7 +896,7 @@ const app: Template = {
     };
     const fresh = () => {
       const { code } = bench;
-      if (!code) return say('There is no code open.');
+      if (!code || (paged() && bench.toRead)) return say('There is no code open.');
       const { part } = places;
       const back = bench.backOf(code.id, bench.tree, (lesson) => isLessonDone(part, lesson));
       if (!back) return say(waitsSaid(code.name));
@@ -949,6 +950,7 @@ const app: Template = {
       void toolPacks!.remove(pack.id).catch(packFailed);
     } });
     app.commands.add({ id: 'program.run', name: 'Run the program', run: () => {
+      if (paged() && bench.toRead) return say('This lesson is one to read: there is nothing in it to run.');
       if (!bench.source) return say('This part has no program to run.');
       app.openView('output');
       void bench.runProgram();

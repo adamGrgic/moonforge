@@ -287,7 +287,7 @@ simContract(
 
 A **gadget** is a simulation to be played with, written `sim gadget` in place of `sim` and held to all the same. A slider or a list of
 choices for each thing it takes stands right under its stage, always in sight, with what it `says`. It goes on playing as one is moved, and
-stays still if it was paused. Its measures are not shown, so its stage says what they are. The controls are the kit's, drawn by the page
+stays still if it was paused. One that has come to its end plays again. Its measures are not shown, so its stage says what they are. The controls are the kit's, drawn by the page
 round the frame ([0047](decisions/0047-a-lesson-may-be-one-to-read-and-an-opening-part-stands-first.md)).
 
 A **figure**: an image file in the course's folder, SVG best, alone on its line, its caption under it. It is packed with the

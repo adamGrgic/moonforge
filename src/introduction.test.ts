@@ -191,6 +191,13 @@ test('a lesson to read is done once its reader goes on, and not by opening it or
   assert.equal(done().size, 1, 'the one it comes to is not done yet');
 });
 
+test('on the page of a lesson to read, Run and putting a file back leave the programs of other lessons alone', () => {
+  const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
+  assert.match(main, /if \(paged\(\) && focus\.run\(\)\) return true;\s*if \(paged\(\) && bench\.toRead\) return false;/);
+  assert.match(main, /id: 'program\.run', name: 'Run the program', run: \(\) => \{\s*if \(paged\(\) && bench\.toRead\) return say\(/);
+  assert.match(main, /if \(!code \|\| \(paged\(\) && bench\.toRead\)\) return say\('There is no code open\.'\);/);
+});
+
 test('a lesson with a program is not done by going on from it', () => {
   const kept = store();
   const vectors = benchOf(kept, new Places(kept, NOW, VERSION), 'la1');

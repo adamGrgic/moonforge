@@ -50,7 +50,7 @@ as boxes, behind a tab, and stopped as soon as one was changed.
 ## Consequences
 
 - A lesson may have no file. What reads a lesson as it ships asks its kind first: `lesson` is one to read.
-- A gadget's player stops at a change, as the kit's does. The page asks it to go on in the same breath, if it was playing.
+- A gadget's player stops at a change, as the kit's does. The page asks it to go on in the same breath, if it was playing or had come to its end.
 - An opening whose course has only parts of a person's own beside it stands last there: there is nothing that ships to stand before.
 
 ## Where it lives
