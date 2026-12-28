@@ -6,11 +6,12 @@ import { runInNewContext } from 'node:vm';
 import { lessonOf } from './lessons.ts';
 import type { ProgramLab } from './labs.ts';
 import type { Came } from './program.ts';
-import { answerOf, endingFor, GONE, GONE_TOO, joined, languageNamed, lateSaid, linesOf, MOST_SEEN, placeSaid, readOutput, seenOf, stepsOf, STOPPED, stoodIn, stopSaid, wrongLines } from './program.ts';
+import { answerOf, endingFor, GONE, GONE_TOO, joined, languageNamed, lateSaid, linesOf, MOST_SEEN, placeSaid, readOutput, seenOf, stepsOf, STOPPED, stoodIn, stopSaid, timeSaid, wrongLines } from './program.ts';
 import { standsOf } from './course/packs.ts';
 import { FIRST, keptIn } from './places.ts';
 import { Programs, went } from './programs.ts';
-import { verdictOf } from './bench.ts';
+import { Bench, verdictOf } from './bench.ts';
+import { screenOf } from './seen.ts';
 import { partOf } from '../scripts/courses.mjs';
 
 const came = (more: Partial<Came> = {}): Came => ({ stage: 'run', output: '', errors: '', exit: 0, ms: 12, stopped: null, ...more });
@@ -301,6 +302,63 @@ test('an answer whose time was over is asked whether it is too slow, and told ho
   assert.equal(said('looking\n').says, `It was stopped: it ran longer than 10 seconds. ${asks}`);
   assert.equal(said('@checks\n@ok one\n@no eight numbers. It gave 1, and should give 2\n').says, 'eight numbers. It gave 1, and should give 2. 1 of 2 are right.');
   assert.equal(said('@checks\n@ok one\n', true).says, `It was stopped: it ran longer than 10 seconds, after the check “one”, and what it ran in no longer answered: it may have taken more memory than the browser gives. ${asks}`);
+});
+
+/** What runs a program on the computer says where its time was over, word for word, as it came on 2026-12-27. */
+const overOnComputer = (time = '10 seconds'): string => `Stopped after ${time}: that is the most a block may run here, as the package that runs it says (\`limits.seconds\`), or less where the run asked for less.`;
+const PAIRS = { file: 'pairs.py', tests: 'check()' };
+/** What a lesson says of a program that was too slow on the computer: the line under the code, the answer, and what the agent is told. */
+const toldOf = (on: Bench, id: string): [string, string, string] => [went(on.programs.of(id)), answerOf(PAIRS, on.programs.of(id).came!).says, screenOf(on, { open: [], chosen: '', where: '' })];
+
+test('a program whose time was over on the computer is told so in the words of the page, and after which check, also where the run was kept from before', async () => {
+  const kept = store();
+  const on = new Bench(kept);
+  const file = on.tree.add('program', PAIRS.file, null, { text: 'x' });
+  on.open(file.id);
+  const outcome = came({ output: '@checks\n@ok none\n@ok eight numbers\n', stopped: overOnComputer(), exit: null, ms: 10_100 });
+  on.programs.runner = { ready: () => Promise.resolve(true), ask: () => Promise.resolve(true), send: () => Promise.resolve({ run: { outcome } }) };
+  await on.runProgram();
+  const isTold = ([line, answer, agent]: [string, string, string]) => {
+    assert.equal(line, 'Stopped after 10.1 s, on this computer, behind a wall, by Python.');
+    assert.equal(answer, 'It was stopped: it ran longer than 10 seconds, after the check “eight numbers”. Is there a loop that never ends, or is it too slow for so much?');
+    assert.match(agent, /## Its last run\n\nIt ran longer than 10 seconds\.\n/);
+    for (const said of [line, answer, agent]) assert.doesNotMatch(said, /package|limits|a block may/);
+  };
+  isTold(toldOf(on, file.id));
+
+  // The same run as it was kept before its words were ours.
+  const before = new Map([...kept.held].map(([key, value]) => {
+    if (!key.includes(`ran.${file.id}`)) return [key, value];
+    const ran = JSON.parse(value) as { code: string; came: Came };
+    return [key, JSON.stringify({ ...ran, came: { ...ran.came, stopped: overOnComputer() } })];
+  }));
+  assert.ok([...before.values()].some((one) => one.includes('limits.seconds')), 'it is kept with the sentence it came with');
+  const later = new Bench(store(before));
+  later.open(file.id);
+  isTold(toldOf(later, file.id));
+});
+
+test('a time that was over is said with its number, whatever it is, and a stop for another reason keeps its words', () => {
+  for (const [time, says] of [['2.5 seconds', 'It ran longer than 2.5 seconds.'], ['1 second', 'It ran longer than 1 second.'], ['1 seconds', 'It ran longer than 1 second.']] as const) {
+    const said = timeSaid(came({ output: '@checks\n@ok one\n', stopped: overOnComputer(time), exit: null }));
+    assert.equal(said.stopped, says);
+    assert.equal(stopSaid(said), '', 'the line under the code says already how long it ran');
+    assert.equal(answerOf(PAIRS, said).says, `It was stopped: it ran longer than ${time === '2.5 seconds' ? time : '1 second'}, after the check “one”. Is there a loop that never ends, or is it too slow for so much?`);
+  }
+  for (const stopped of [null, STOPPED, GONE, GONE_TOO, lateSaid(10), lateSaid(10, true), 'Stopped after 64 MB: that is the most a block may take here.', 'Stopped after 3 seconds: the computer went to sleep.', 'It took more memory than it may have.']) {
+    const outcome = came({ stopped, exit: null });
+    assert.deepEqual(timeSaid(outcome), outcome, String(stopped));
+  }
+});
+
+test('a Python program that is ended for its time has handed over what it printed and which checks had come', () => {
+  const lab = { file: 'x.py', tests: 'check("the first", lambda: f(1), 1)\ncheck("the second", lambda: f(2), 2)' };
+  const code = 'def f(n):\n    while n > 1:\n        pass\n    return n\nprint("hello")\n';
+  // Nothing here has Python hand over each line by itself, as nothing does where a lesson is run.
+  const { stdout, signal } = spawnSync('python3', ['-c', joined(code, lab)], { encoding: 'utf8', env: { ...process.env, PYTHONUNBUFFERED: '' }, timeout: 2000, killSignal: 'SIGKILL' });
+  assert.equal(signal, 'SIGKILL', 'its second check never ends');
+  assert.equal(stdout, 'hello\n@checks\n@ok the first\n');
+  assert.match(answerOf(lab, timeSaid(came({ output: stdout, stopped: overOnComputer('2 seconds'), exit: null }))).says, /^It was stopped: it ran longer than 2 seconds, after the check “the first”\. /);
 });
 
 test('a run with neither mark is judged by the checks that came, and a break, a hand and the browser are told as they were', () => {

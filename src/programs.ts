@@ -14,7 +14,7 @@
 
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { By, Came, Prepared, Read, Stand } from './program.ts';
-import { endingOf, inPageOf, isUnknown, LANGUAGES, languageNamed, placeSaid, readOutput, stepsOf, stoodIn, stopSaid, wrongLines } from './program.ts';
+import { endingOf, inPageOf, isUnknown, LANGUAGES, languageNamed, placeSaid, readOutput, stepsOf, stoodIn, stopSaid, timeSaid, wrongLines } from './program.ts';
 import { Playhead } from './playhead.ts';
 import type { Shared } from './shared.ts';
 
@@ -191,7 +191,7 @@ export class Programs {
     let now = NOTHING;
     try {
       const said = JSON.parse(this.kept.read(`moonforge.ran.${file}`) ?? '') as { code: string; came: Came };
-      if (typeof said.came.output === 'string') now = { ...NOTHING, code: said.code, came: said.came, read: readOutput(said.came.output, said.came.cut) };
+      if (typeof said.came.output === 'string') now = { ...NOTHING, code: said.code, came: timeSaid(said.came), read: readOutput(said.came.output, said.came.cut) };
     } catch {
       /* never run */
     }
@@ -275,7 +275,7 @@ export class Programs {
         if (!outcome) return refuse('Nothing came of it.');
         // A card is what ran it only where Mythwright says which one did.
         const by: By = { name: stood ? LANGUAGES[stood.as]!.name : called, where: outcome.gpu ? 'card' : 'machine', ...(allow.some((one) => one !== CARD) ? { open: true as const } : {}) };
-        const there = theirs({ ...outcome, ...(stood ? { stood: stood.says } : {}), by });
+        const there = theirs(timeSaid({ ...outcome, ...(stood ? { stood: stood.says } : {}), by }));
         if (over()) return null;
         const came = unknown && there.stage === 'build' && there.exit !== 0 ? unknown : there;
         this.keep(id, code, came);
