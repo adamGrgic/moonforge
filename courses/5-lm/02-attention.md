@@ -246,7 +246,7 @@ def masked(scores):
 ## Only so far back
 Some models let each place look back only so far: at itself and the `w - 1` places before it. This is **sliding window** attention, and the triangle becomes a band.
 
-What is out of the window is not lost. In the next layer a place hears from places that heard from further back, so the reach grows with every layer.
+What is out of the window is not lost. Layers of attention are stacked, each working on what the one before gave. In the next layer a place hears from places that heard from further back, so the reach grows with every layer.
 
 ![Six places, each row one that listens: the triangle lets each hear itself and all before it, a window of three only itself and the two before](figures/masks.svg)
 
@@ -405,7 +405,7 @@ simContract(
 
 **In practice.** Rotary position embedding is used in many open models today. Since only the distance between words counts, it is also where common tricks begin for stretching a model to texts longer than it was trained on.
 
-> **Try it.** Write `turn(v, place)`: the pair `(x, y)` at `i, i + 1` turns by `angle = place / 10000 ** (i / len(v))`.
+> **Try it.** Write `turn(v, place)`: the pair `(x, y)` at `i, i + 1` turns by `angle = place / 10000 ** (i / len(v))`. So its speed is `1 / 10000 ** (i / len(v))`: 1 for the first pair, and less for each one after it.
 
 ```python start turn.py
 import math
@@ -735,7 +735,7 @@ def count(width, blocks, tokens):
 ```
 
 ## The table of words
-The table of tokens has a row of width numbers for each of them. It grows with the width. The blocks grow with the width twice over, and with their number.
+The table of tokens has a row of width numbers for each of them. At twice the width it is twice as large. A block is then four times as large, since both sides of its tables grow with the width. And every block adds as many again.
 
 So which model gives the larger share of its numbers to that table, the small one or the huge one? Write what you think in `BIGGER` before you run it.
 

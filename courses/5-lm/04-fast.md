@@ -3,7 +3,7 @@ project: lm4 | 4 · Running one fast
 
 # Will it fit?
 ## Bytes for each number
-A model has to lie in the memory of the graphics card. How much is that? The number of parameters times the bytes of each:
+A model has to lie in the memory of the graphics card. How much is that? The number of parameters times the bytes of each, and 8 bits are a **byte**:
 
 - 4 bytes: full precision,
 - 2 bytes: half, as most are trained,
@@ -679,7 +679,7 @@ Reading four words takes a large model hardly longer than one, since it is carri
 
 So let a **small** model guess four words ahead. The large one reads them all at once, and keeps those it would have written too, up to the first wrong one. That one it corrects. Where it takes the likeliest word each time, the text is just what the large one alone would have written. This is **speculative decoding**.
 
-If each guess is right with chance p, a round gives `1 + p + p² + p³ + p⁴` words on the whole.
+If each guess is right with chance p, the first two are both right with chance p · p, or `p²`, and so on. A round gives `1 + p + p² + p³ + p⁴` words on the whole.
 
 ```sim
 // Guess ahead, then check: each step is one round. The small model guesses k words, the large one keeps them up to the first wrong one,

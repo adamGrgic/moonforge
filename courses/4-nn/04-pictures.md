@@ -120,7 +120,7 @@ check('two by two', lambda: convolve([[1, 2, 3], [4, 5, 6]], [[1, 0], [0, 1]]), 
 check('left edge, right edge', lambda: convolve([[0, 0, 5, 5, 5, 0, 0]] * 3, EDGES), [[15, 15, 0, -15, -15]])
 ```
 ```done
-Turn the kernel on its side and it finds edges that lie flat. Nine ninths, and it blurs.
+Turn the kernel on its side and it finds edges that lie flat. Make each of its nine numbers 1/9, and it blurs.
 ```
 ```python answer
 PICTURE = [[9 if 3 <= x <= 6 and 2 <= y <= 6 else 0 for x in range(10)] for y in range(9)]
@@ -181,7 +181,7 @@ WHICH = {'A': 'blur', 'B': 'flat edges', 'C': 'sharpen', 'D': 'shift'}
 ```
 
 ## A frame of zeros
-Each window makes the picture smaller, and after a few layers there is little left. The usual mend is to put a frame of zeros round it first, an **edge**, so that what comes out is as large as what went in.
+Each window makes the picture smaller, and after a few layers there is little left. The usual mend is to put a frame of zeros round it first, so that what comes out is as large as what went in. The frame is called an **edge** too: the rim of the picture, and not an edge in it.
 
 The zeros are not nothing, though. To a kernel they are dark dots like any others.
 
@@ -401,15 +401,15 @@ FITS_AT_4 = True
 
 # Sizes, and what is saved
 ## How large comes out
-How large is what comes out? With a picture of `n`, a kernel of `k`, an edge of `p` zeros put round it, and steps of `s`:
+How large is what comes out? With a picture of `n`, a kernel of `k`, an edge of `p` zeros round it, and steps of `s` dots (so far, 1):
 
 `(n + 2p - k) // s + 1`
 
-This formula is asked for in interviews, and needed whenever a network will not fit together.
+It is asked for in interviews, and needed whenever a network will not fit together.
 
-And why not connect everything with everything? A colour photo of 224 × 224 to just 64 neurons takes **9.6 million** weights. 64 kernels of 3 × 3 take 1,792: on a colour photo each has 3 × 3 weights for every colour, 27, and a bias.
+Why not connect everything with everything, in a **dense** layer? A colour photo of 224 × 224 to 64 neurons takes **9.6 million** weights. 64 kernels of 3 × 3 take 1,792: on a colour photo each has 3 × 3 weights for every colour, 27, and a bias.
 
-As the photo grows, the dense layer grows with it, and the windows stay as they are. See it as a chart.
+As the photo grows, so does the dense layer. The windows stay as they are. See it as a chart.
 
 | Photo, n × n | Dense layer of 64 | 64 windows of 3 × 3 |
 |---:|---:|---:|
@@ -474,7 +474,7 @@ def windows(k, colours, kernels):
 ```
 
 ## Follow a picture through
-A network for digits of 28 by 28 might go: a window of 5, a pool of 2, a window of 3 with an edge of 1, and a pool of 2. A pool is a window of its size that steps by its size, with no edge.
+A network for digits of 28 by 28 might go: a window of 5, a pool of 2, a window of 3 with an edge of 1, and a pool of 2. A pool keeps one number of each little square, such as the largest, as the next lesson shows. In the formula it is a window of its size that steps by its size, with no edge.
 
 ```diagram
 across

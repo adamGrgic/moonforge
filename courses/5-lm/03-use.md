@@ -94,7 +94,7 @@ simContract(
 
 **In practice.** Programs that run a model on your own machine let you set the temperature and top-p. Model services differ: some of the newest models refuse the setting. A low temperature gives steadier answers, and a higher one more varied text.
 
-> **Try it.** Write `heated(scores, temperature)` and `top_p(chances, p)`, which sets the others to 0 and makes the rest add up to 1 again.
+> **Try it.** Write `heated(scores, temperature)` and `top_p(chances, p)`, which keeps the tokens of top-p, gives all others a chance of 0, and makes the kept ones add up to 1 again.
 
 ```python start bold.py
 import math
@@ -926,7 +926,7 @@ def merged(W, B, A):
 ```
 
 ## What one column can do
-With r = 1, B is one column and A is one row. Then every row of `B·A` is the row of A, made larger or smaller by a number of B. So some changes it can make, and some it cannot.
+With r = 1, B is one column and A is one row. Then every row of `B·A` is the row of A, made larger or smaller by a number of B. So some changes it can make, and some it cannot. The least r that can make a change is the **rank** of that change. Where a small r is enough, it is of **low rank**.
 
 Here are two tables you might want W to become. One of them no B and A of r = 1 can make.
 

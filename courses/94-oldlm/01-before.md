@@ -66,7 +66,7 @@ for sentence in ('the old woman sold the nets', 'the young girl mended the nets'
 ```
 
 ## Add one to every count
-One pair never seen, and a whole sentence is impossible. The oldest mend: **add one** to every count, seen or not. After `a`, each word that may follow has its count plus 1, out of everything that followed `a` plus one for each word there is.
+One pair never seen, and a whole sentence is impossible. The oldest mend is the add-one smoothing of the first part of this course: **add one** to every count, seen or not. After `a`, each word that may follow has its count plus 1, out of everything that followed `a` plus one for each word there is.
 
 `NEXT` is every word that can come next, `</s>` too: 22 of them. So the chance of `b` after `a` is `(count + 1) / (before[a] + 22)`. A word never seen has no `before`: take it as 0. Every row still adds up to 1, and nothing is 0.
 
@@ -253,7 +253,7 @@ def unseen_share(a):
 ## Add less than one
 Add a smaller `k` in place of 1: `(count + k) / (before[a] + k · 22)`. With `k` near 0 the model trusts its counts, and with `k` large it hardly listens to them.
 
-Which `k`? Ask sentences the model never learnt from, and take the one under which they surprise it least: the lowest **perplexity**. As in the first part of this course, that is `e` to the mean of `-log(chance)`. Here it is one mean, over every word and every `</s>` of all the sentences.
+Which `k`? Ask sentences that were **held back**, which the model never learnt from: `HELD` in the program. Take the `k` under which they surprise it least: the lowest **perplexity**. As in the first part of this course, that is `e` to the mean of `-log(chance)`. Here it is one mean, over every word and every `</s>` of all the sentences.
 
 Choosing on the sentences it learnt from looks just as easy. It is a trap: try it both ways.
 
@@ -621,7 +621,7 @@ def perplexity(sentences, weights):
 ```
 
 ## A past never seen
-Add up the row after `young girl`, a past no sentence had. With weights of 0.4, 0.5 and 0.1, how much does it come to? Write it in `GUESS` before you run it.
+Add up the row after `young girl`, a past no sentence had. With weights of 0.4, 0.5 and 0.1, how much does it come to? Write the sum itself in `GUESS`, and not how far it is from 1, before you run it.
 
 It should be 1. It is not: the long count gives nothing there, and its weight of 0.4 gives nothing with it. That share of the chance is lost, after every new past, and the model is worse than it need be.
 
@@ -1616,7 +1616,7 @@ def negated(text):
 ```
 
 ## The words that decide
-A model of bags can be read. For each word, how much likelier is it in a good review than in a bad one? The log of that is the difference of its two log chances. The words with the largest differences are what the sorter goes by.
+A model of bags can be read. For each word, how many times likelier is it in a good review than in a bad one? The difference of its two log chances says so: `log(a) - log(b)` is the log of `a / b`. The words with the largest differences are what the sorter goes by.
 
 Without the trick, `fresh` is not among the six most telling words of good reviews: bad reviews used it too, as in `not fresh`. With it, will `fresh` be among the six? Write `True` or `False` in `FRESH` before you run it.
 
@@ -2096,7 +2096,7 @@ np3 --> pp2(PP: with the glass):::3
 
 Each more `PP` can hang on more places. With one, there are two trees. Add `in the boat`, and there are five. Add `near the harbour` too: how many? Write it in `GUESS` before you run it.
 
-> **Then.** Write `parses(sentence)`: how many trees make the sentence. Keep a count in each piece of the chart, in place of a set: the ways each symbol can make it. A rule's ways are the left half's ways times the right half's.
+> **Then.** Write `parses(sentence)`: how many trees make the sentence. Keep a count in each piece of the chart, in place of a set: the ways each symbol can make it. For a piece of one word that is 1. A rule's ways are the left half's ways times the right half's.
 
 ```python start trees.py on
 GUESS = None
@@ -2206,10 +2206,10 @@ Nothing else is given. Everything in it is yours.
 <!-- cell -->
 ## What to write
 - `NEXT`: every word of both logs, and `</s>`.
-- `model(lines)`: the counts of pairs of words, each line between `<s>` and `</s>`, in any form you like.
+- `model(lines)`: the counts of word pairs, each line between `<s>` and `</s>`, in any form.
 - `perplexity(m, line)`: under the model `m`, one added to every count, over each word and the `</s>`.
 - `by_pairs(line)`: `'A'` or `'B'`, whose model is less surprised.
-- `by_bag(line)`: naive Bayes on bags, each word once in a line, one added, over both logs' words. Other words are left out, the keepers are equally likely, and a tie goes to `'A'`.
+- `by_bag(line)`: naive Bayes on bags, each word once in a line, one added, over both logs' words. Other words are left out, and the keepers equally likely. As in `by_pairs`, a tie goes to `'A'`.
 - `share_right(judge, lines)`: the share of `(line, keeper)` that `judge` gets right.
 - `muddled(lines)`: the text of each line the bags sort wrong and the pairs right.
 
@@ -2344,9 +2344,9 @@ def muddled(lines):
 ```
 
 ## A grammar for each keeper
-The pairs knew the keepers' habits only by counting. A grammar can say them outright. The first keeper's lines are `S → N Adj`, and one `S` may follow another after `and`. The second keeper's are the same, but `S → Adj N`.
+The pairs knew the keepers' habits only by counting. A grammar can say them outright. The first keeper's lines are `S → N Adj`, made from a noun and then an adjective, such as `calm`: `('S', 'N', 'Adj')` in the program. One `S` may follow another after `and`: `And` is that word, and `More` is `and` with the `S` after it. The second keeper's are the same, but `S → Adj N`.
 
-`KINDS` says what each word can be. Lines with other words, such as `at dawn`, are said by neither grammar.
+`KINDS` says what each word can be. An empty line, and lines with other words, such as `at dawn`, are said by neither grammar.
 
 > **Further.** Write `accepts(rules, line)`: whether the rules make the whole line, with a chart as in the lesson on grammars. Then write `grammar_says(line)`: `'A'` where only the first grammar makes it, `'B'` where only the second does, and `None` otherwise.
 

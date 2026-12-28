@@ -7,7 +7,7 @@ If all weights begin alike, all neurons of a layer do the same, get the same bla
 
 Send numbers through 30 layers. Weights a little too small, and everything fades to nothing. A little too large, and it grows without end. Either way the blame that comes back is of no use.
 
-Play it below, and turn the gain: a little under 1, and the bars sink; a little over, and they climb off the top.
+Play it below, and turn the **gain**, a number that every weight is multiplied by: a little under 1, and the bars sink; a little over, and they climb off the top.
 
 ```sim
 // A signal passed through layers of ReLU, one layer each step: the bars are its size after each layer, drawn on a scale of powers of ten.
@@ -140,7 +140,7 @@ def through(spread, layers=30):
 ```
 
 ## Why not all alike?
-Here is the network of XOR again, with two hidden neurons, begun with every weight at 0.5. Both hidden neurons see the same inputs with the same weights, so they say the same, and are blamed the same.
+Here is the network of XOR again, with two **hidden** neurons, as those in the middle are called, begun with every weight at 0.5. Both hidden neurons see the same inputs with the same weights, so they say the same, and are blamed the same.
 
 Before you run it, decide: after 2,000 rounds of learning, are the two hidden neurons still alike? Write it in `SAME`.
 
@@ -424,7 +424,7 @@ To give back its input, each stack needs a different `w`. Find both by thinking,
 
 Networks begin with small weights, near 0. Which stack is then nearer to passing its input on?
 
-> **Then.** Set `PLAIN_W` and `RESIDUAL_W`. Write `off(stack, w)`, how far a stack's answer is from its input, the most over `XS`. Then say which is `NEARER` when begun at 0.001.
+> **Then.** Set `PLAIN_W` and `RESIDUAL_W`. Write `off(stack, w)`: work out for each input in `XS` how far the stack's answer is from it, and give the largest of these distances. Then say which is `NEARER` when begun at 0.001.
 
 ```python start identity.py
 def plain(x, w, layers=20):
@@ -736,7 +736,7 @@ def best_keep(keeps):
 ## Two means for each weight
 Some weights get large slopes, others tiny ones. One learning rate cannot suit both.
 
-**Adam** keeps two running means for each weight: of its slope, `m`, and of its slope squared, `v`. Then it steps by `m / √v`. So every weight takes steps of about the same length, however steep its place is.
+**Adam** keeps two running means for each weight: of its slope, `m`, and of its slope squared, `v` (no speed here). Each keeps a share of itself, `a` or `b`, and takes the rest from what is new. Then it steps by `m / √v`. So every weight takes steps of about the same length, however steep its place is.
 
 ```diagram
 across
@@ -748,7 +748,7 @@ v --> step
 step --> w[The weight]:::4
 ```
 
-The means begin at 0 and are too small at first. That is mended for the step alone: use `m / (1 - a^t)` and `v / (1 - b^t)`, with t the number of the step, and leave `m` and `v` themselves to run on. `a` and `b` are how much each mean keeps.
+Begun at 0, the means are too small at first. That is mended for the step alone: use `m / (1 - a^t)` and `v / (1 - b^t)`, with t the number of the step, and leave `m` and `v` themselves to run on.
 
 **In practice.** Adam, or a close variant of it, is the usual first choice for training a network, language models among them. Its `a` and `b` are 0.9 and 0.999 unless somebody changes them.
 
