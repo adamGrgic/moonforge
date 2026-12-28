@@ -107,6 +107,9 @@ const heardOf = (kept: Shared) => HEARD.get(kept) ?? HEARD.set(kept, hearers<[]>
 
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
 const rootOf = (line: Line): Component | Part | Project | Workspace => (line.kind === 'thing' ? line.gone[0]! : line.one);
+/** The projects that went with a place, and the parts. */
+const projectsOf = (line: Place): readonly Project[] => (line.kind === 'workspace' ? line.one.projects : line.kind === 'project' ? [line.one] : []);
+const partsOf = (line: Place): readonly Part[] => (line.kind === 'part' ? [line.one] : projectsOf(line).flatMap((one) => one.parts));
 /** What it was in, by its id: two that stood in one place are told in their order beside each other. */
 const homeOf = (line: Line): string => (line.kind === 'thing' ? `${line.part}:${line.gone[0]!.in ?? ''}` : `${line.kind}:${line.of ?? ''}`);
 
@@ -178,6 +181,13 @@ export class Deleted {
   /** Whether the list was written by a newer version, and so is not read. */
   get isNewer(): boolean {
     return this.read().newer;
+  }
+
+  /** The last deletion that a part went by, or with `thing` something of that part: its line, by its id, and the name of what was deleted,
+   *  which may be all that it was in. Null where the list has none. */
+  took(part: string, thing: string | null): { id: string; name: string } | null {
+    const line = this.read().all.find((one) => (one.kind === 'thing' ? thing !== null && one.part === part && one.gone.some(({ id }) => id === thing) : thing === null && partsOf(one).some(({ id }) => id === part)));
+    return line ? { id: line.id, name: rootOf(line).name } : null;
   }
 
   /** Deletes something of a part, with all that is in it: how to have it back as Undo does, or why it cannot go. */
@@ -253,9 +263,7 @@ export class Deleted {
     const [what, of] = line.kind === 'thing' ? (['part', line.part] as const) : line.kind === 'part' ? (['project', line.of] as const) : (['workspace', line.of] as const);
     const holds = (one: Line): boolean => {
       if (one.kind === 'thing') return false;
-      const projects = one.kind === 'workspace' ? one.one.projects : one.kind === 'project' ? [one.one] : [];
-      const parts = one.kind === 'part' ? [one.one] : projects.flatMap((each) => each.parts);
-      return (what === 'part' ? parts : what === 'project' ? projects : one.kind === 'workspace' ? [one.one] : []).some((each) => each.id === of);
+      return (what === 'part' ? partsOf(one) : what === 'project' ? projectsOf(one) : one.kind === 'workspace' ? [one.one] : []).some((each) => each.id === of);
     };
     const holder = all.find(holds);
     if (!holder) return `The ${what} it was in is gone, and is not in this list any more.`;

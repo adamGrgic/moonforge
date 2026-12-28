@@ -32,6 +32,58 @@ export function landOn(part: string, front: () => HTMLElement | null, { page, fr
   frame(look);
 }
 
+/** Every box a file, a lesson or a step of a recipe is written in stands in an element that says whose it is, by the id of the file or the
+ *  lesson. */
+const WRITES = 'data-writes';
+const ownerOf = (at: Element | null | undefined): string | null => at?.closest(`[${WRITES}]`)?.getAttribute(WRITES) ?? null;
+/** The file or the lesson somebody writes in, by its id: null where the keyboard is in no box of one. */
+export const writtenAt = (at: Element | null): string | null => (at && typesText(at) ? ownerOf(at) : null);
+
+export interface Letting {
+  page: Pick<Document, 'activeElement' | 'body'>;
+  /** What hears the keys, the pointer and where the keyboard goes, before the page does. */
+  hears: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
+  now: () => number;
+}
+/**
+ * What has the keyboard is gone, by another window's doing: it is taken out at once, so that no letter goes into what takes its place, and
+ * until the person puts it somewhere it is given to nothing, though the page opens what is beside it and would hand it to the first thing
+ * there. Whoever types on without looking types into nothing: a key pressed so does nothing either, whether a letter, a space or Enter. That
+ * is over a second after their last such key, and at once with any other key, as Tab or one of the app's own, and with the pointer. Where
+ * the keyboard is in something that stays, as Ask's box or a question, it is kept there. `gone` says whose boxes are gone, by their ids;
+ * null for all of them.
+ */
+export function letGo(gone: readonly string[] | null, { page, hears, now }: Letting = { page: document, hears: window, now: () => performance.now() }): void {
+  const at = page.activeElement as HTMLElement | null;
+  const owner = ownerOf(at);
+  const stays = at && at !== page.body && (owner === null || (gone !== null && !gone.includes(owner))) ? at : null;
+  // Out of the box a word half composed is written in it first, and so is kept with the rest.
+  if (at && !stays && at !== page.body) at.blur();
+  let until = now() + GOING_MS;
+  const all: readonly [string, (event: Event) => void][] = [
+    ['focusin', ({ target }) => {
+      if (now() > until) return end();
+      if (target === stays) return;
+      if (stays?.isConnected) stays.focus();
+      if (page.activeElement === target) (target as HTMLElement).blur();
+    }],
+    ['keydown', (event) => {
+      if (now() > until) return end();
+      const { key, ctrlKey, altKey, metaKey } = event as KeyboardEvent;
+      if (key === 'Shift' || key === 'CapsLock') return;
+      const isTyped = !ctrlKey && !altKey && !metaKey && ([...key].length === 1 || ['Enter', 'Backspace', 'Delete', 'Dead', 'Process', 'Unidentified'].includes(key));
+      if (!isTyped) return end();
+      if (stays) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      until = now() + GOING_MS;
+    }],
+    ['pointerdown', () => end()],
+  ];
+  const end = () => all.forEach(([what, heard]) => hears.removeEventListener(what, heard, true));
+  for (const [what, heard] of all) hears.addEventListener(what, heard, true);
+}
+
 /** The menu a line of the tree has, by the line alone: the tree opens it, and the keys do what stands in it. A section of a lesson, an
  *  output of a file, the line of lessons kept from before and the one that offers new lessons have none. */
 export type LineMenu = 'project' | 'part' | 'component';

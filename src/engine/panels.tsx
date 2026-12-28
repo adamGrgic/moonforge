@@ -21,7 +21,7 @@ export function RecipeCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   if (!recipe) return <p class="mf-none">{NONE}</p>;
   const says = none ? `rocketfactory’s engine is not here, so nothing is run. ${none}` : problems.length && kitchen.play.at === done.length ? `The picture is as far as it got: line ${problems[0]!.line} is marked.` : step && now ? `${kitchen.command(step.id)?.title ?? step.id}: ${now.said}` : done.length ? 'Nothing is done yet.' : bench.codeOf(recipe.id).trim() ? 'Opening…' : 'Nothing is written yet. Write a step, or add one under This step.';
   return (
-    <div class="mf-code" data-mf-lang="recipe">
+    <div class="mf-code" data-mf-lang="recipe" data-writes={recipe.id}>
       <div class="mf-run">
         <TransportBar model={kitchen.play.transport} app={app} label="The recipe" />
         <p class="mf-says" role="status" data-failed={none || problems.length ? '' : undefined}>
@@ -236,7 +236,7 @@ export function ThisStep({ app, bench, alone = false }: { app: MoonGlass; bench:
   const command = kitchen.command(step?.id);
   if (!recipe) return <p class="mf-none">{NONE}</p>;
   return (
-    <div class="mf-tune">
+    <div class="mf-tune" data-writes={recipe.id}>
       <div class="mf-projects-head">
         <span>{step && command ? `Step ${kitchen.play.at}: ${command.title}` : 'Before the first step'}</span>
         {!alone && (

@@ -646,6 +646,11 @@ export class Tree {
     return () => this.heard.delete(heard);
   };
 
+  /** Which of these are not in what another window made of it, before that is taken up (`again`). */
+  goneFrom<T extends { id: string }>(all: readonly T[]): T[] {
+    const now = read(this.kept.read(KEY), 'empty');
+    return all.filter((one) => !now.some(({ id }) => id === one.id));
+  }
   /** What another window made of it. */
   again(): void {
     this.now = read(this.kept.read(KEY), 'empty');

@@ -373,7 +373,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
   const changed = useChanged(shownNow);
   return (
     <div class="nb mg-quiet-scroll">
-      <div class="nb-page" ref={page} key={focus ? (shownNow ?? '') : undefined} data-changed={focus && changed ? '' : undefined}>
+      <div class="nb-page" ref={page} key={focus ? (shownNow ?? '') : undefined} data-changed={focus && changed ? '' : undefined} data-writes={home || undefined}>
         <div class="nb-head">
           <h2>{folder?.name ?? (lesson && focus ? tree.titleOf(lesson) : lesson?.name) ?? files[0]?.name ?? 'Nothing here yet'}</h2>
           {lesson && (
@@ -394,6 +394,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
             key={cells[at]}
             class="nb-piece"
             data-kind={piece.kind}
+            data-writes={piece.file ?? undefined}
             data-mf-lang={piece.kind === 'words' ? undefined : piece.kind}
             data-focus={focus && at === focused ? '' : undefined}
             onFocusIn={piece.kind === 'assembly' ? () => (keys(at), focus?.choose(at)) : piece.kind !== 'words' ? () => focus?.choose(at) : undefined}

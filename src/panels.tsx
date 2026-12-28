@@ -134,7 +134,7 @@ export function Lesson({ app, bench, leans, onOpen, onLesson }: { app: MoonGlass
   const edits = writing === lesson.id || !text;
   const at = series.findIndex((one) => one.id === lesson.id);
   return (
-    <div class="mf-lesson" key={lesson.id}>
+    <div class="mf-lesson" key={lesson.id} data-writes={lesson.id}>
       <div class="mf-which">
         <span>{at < 0 ? KEPT_BEFORE : `${at + 1} of ${series.length}`}</span>
         <button type="button" class="mg-control mg-button ghost" disabled={!bench.onTo(-1)} onClick={() => app.run('lab.back')}>
@@ -179,7 +179,7 @@ export function LessonFile({ bench }: { bench: Bench }) {
   const { lesson } = bench.folder;
   if (!lesson) return <p class="mf-none">No lesson is open.</p>;
   return (
-    <div class="mf-lesson" key={lesson.id}>
+    <div class="mf-lesson" key={lesson.id} data-writes={lesson.id}>
       <DraftLine bench={bench} id={lesson.id} />
       {bench.writingsOf(lesson.id).length > 0 && (
         <p class="mf-says" role="status">
@@ -207,7 +207,7 @@ export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   if (!assembly) return <p class="mf-none">This part has no assembly. Add a file under Projects, from ⋯.</p>;
   const line = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : null;
   return (
-    <div class="mf-code" data-mf-lang="assembly">
+    <div class="mf-code" data-mf-lang="assembly" data-writes={assembly.id}>
       <div class="mf-run">
         <TransportBar model={bench.transport} app={app} label="The run" />
         <p class="mf-says" role="status" data-failed={now?.failed ? '' : undefined}>
@@ -226,7 +226,7 @@ export function ShaderCode({ bench, onCode }: { bench: Bench; onCode: (code: str
   const { shader, shaderProblems, pointed, code } = bench;
   if (!shader) return <p class="mf-none">This part has no shader. Add a file under Projects, from ⋯.</p>;
   return (
-    <div class="mf-code" data-mf-lang="shader">
+    <div class="mf-code" data-mf-lang="shader" data-writes={shader.id}>
       <div class="mf-run">
         <p class="mf-says" role="status">
           {shaderProblems.length ? 'The picture is the last one that worked.' : 'The picture follows as you type.'}
