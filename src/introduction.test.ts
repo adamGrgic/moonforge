@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { packed, partsIn } from '../scripts/courses.mjs';
-import { Bench, TO_READ } from './bench.ts';
+import { Bench, besideNone, TO_READ } from './bench.ts';
 import { moveIn } from './changing.ts';
 import { packsOf } from './course/packs.ts';
 import { lineOf } from './dropping.ts';
@@ -207,4 +207,13 @@ test('the button at the foot and Alt+N are one command, which marks the lesson b
   assert.equal(main.match(/label: 'Next (?:lesson|part)', go: \(\) => app\.run\('lab\.next'\)/g)?.length, 2);
   assert.equal(main.match(/readOn\(\)/g)?.length, 1, 'nothing else says it was read');
   assert.match(readFileSync(new URL('./notebookview.tsx', import.meta.url), 'utf8'), /const on = focus && bench\.toRead \? \(onward\?\.\(\) \?\? null\) : null;/);
+});
+
+test('the column beside a lesson to read says nothing, and beside one with programs that has none in focus what it said', () => {
+  const kept = store();
+  assert.equal(besideNone(reading().bench), null);
+  assert.equal(besideNone(benchOf(kept, new Places(kept, NOW, VERSION), 'la1')), 'Nothing in this lesson runs. What a piece of code comes to is shown here, beside it.');
+  const view = readFileSync(new URL('./pageview.tsx', import.meta.url), 'utf8');
+  assert.match(view, /const none = besideNone\(bench\);[\s\S]*if \(!now \|\| !shown\) body = none && <p class="mf-none">\{none\}<\/p>;/);
+  assert.doesNotMatch(view, /Nothing in this lesson runs/);
 });

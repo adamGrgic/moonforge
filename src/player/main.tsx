@@ -42,10 +42,12 @@ if (problems.length) {
   addEventListener('message', ({ source, data }) => source === window.parent && data?.[WORD] === 'sim' && !('state' in data) && say());
   say();
 } else {
-  // A gadget's controls are under its frame, drawn by the page round it, and its stage says its measures (docs/decisions/0047). In a narrow
-  // pane the parameters are a tab beside the measures, under the stage, which keeps the room across; wider, the template's own.
+  // A gadget's controls are under its frame, drawn by the page round it, and its stage says its measures (docs/decisions/0047). It has no
+  // bar, no tab and no head either (app.css), which is said before it is put up: the kit measures the stage's head once, as it is. In a
+  // narrow pane the parameters are a tab beside the measures, under the stage, which keeps the room across; wider, the template's own.
+  if (heard?.gadget) document.documentElement.dataset.gadget = '';
   const laid = heard?.gadget
-    ? dock(group('main', ['stage']))
+    ? dock({ ...group('main', ['stage']), strip: false })
     : innerWidth < NARROW
       ? dock(split('s-mid', 'column', { secondPx: 260 }, group('main', ['stage']), group('below', ['measures', 'parameters'])))
       : null;

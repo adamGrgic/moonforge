@@ -1349,6 +1349,58 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   min-height: 32px;
 }
 
+/* One line to a control, as tall as what is worked in it, so that the picture and all of them are in sight at once: its name, the track or
+   the choice, and the number, each beginning where the line above has it. Two stand side by side where there is room for them. */
+.nb-sim .nb-gadget .mg-immediate {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 4px 16px;
+  padding: 0;
+}
+
+.nb-sim .nb-gadget .mg-immediate :is(.mg-control, .mg-control-choice) {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+}
+
+.nb-sim .nb-gadget .mg-immediate .mg-control.mg-slider {
+  grid-template-columns: 56px minmax(0, 1fr) 48px;
+}
+
+.nb-sim .nb-gadget .mg-immediate .mg-slider > :first-child {
+  grid-area: 1 / 1;
+}
+
+.nb-sim .nb-gadget .mg-immediate .mg-slider > :nth-child(2) {
+  grid-area: 1 / 3;
+  justify-self: end;
+}
+
+.nb-sim .nb-gadget .mg-immediate .mg-slider > input {
+  grid-area: 1 / 2;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+/* The words of a choice are read whole: each as wide as it is, and on a second line where they do not fit beside its name. */
+.nb-sim .nb-gadget .mg-immediate .mg-segments {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: 0;
+}
+
+.nb-sim .nb-gadget .mg-immediate .mg-segments > * {
+  flex: 1 1 auto;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
 .nb-gadget dl {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));

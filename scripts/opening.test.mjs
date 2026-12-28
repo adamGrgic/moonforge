@@ -62,7 +62,8 @@ const [move, grain, solid, layers] = codes.map((code) => simHeard(code).calls[0]
 const inside = (code, names) => new Function('simContract', `${code}\nreturn { ${names} };`)(() => {});
 const defaults = ({ model }) => Object.fromEntries(model.meta.params.map((one) => [one.name, one.default]));
 const LOOK = { ground: '#080d16', ink: '#eef3fa', dim: '#b9c5d6', faint: '#a9b7ca', line: '#2a3444', accent: '#cfe2ff', error: '#ffb3ad', inks: ['#7fb2ff', '#e79be0', '#7fd6c4', '#ffd28a', '#b9a4ff', '#ff9f8f', '#9be08f', '#8fd3f0'], tints: { red: '#ff8f86', orange: '#ffb866', yellow: '#ffe08a', green: '#8be0b0', blue: '#7fb2ff', purple: '#b9a4ff' } };
-const SIZES = [[540, 240], [400, 240], [332, 264], [302, 264]];
+/** The stages every simulation is held to, and then what a gadget has with no bar round it: in a window of 1200, and on a phone 390 and 360 wide. */
+const SIZES = [[540, 240], [400, 240], [332, 264], [302, 264], [446, 306], [344, 306], [314, 306], [462, 330], [358, 330], [328, 330]];
 
 /** What a gadget draws at a state: its words with their edges, its boxes, its dots, and the lines it moves to. */
 function drawn({ stage }, state, [width, height], look = LOOK) {
@@ -195,6 +196,53 @@ test('the words of a gadget’s whole run stand on its stage and over no others,
           });
         }
       }
+});
+
+const src = (name) => readFileSync(join(import.meta.dirname, '..', 'src', name), 'utf8');
+const css = src('app.css').replace(/\/\*[\s\S]*?\*\//g, '');
+/** What app.css says in the rule of a gadget with these words before its brace, as the last of its lines that matches. */
+const said = (selector, what) => {
+  const at = css.indexOf(`\n${selector} {`);
+  assert.ok(at >= 0, `app.css has no rule ${selector}`);
+  const found = what.exec(css.slice(at, css.indexOf('}', at)));
+  assert.ok(found, `${selector} does not say ${what}`);
+  return found.slice(1).map(Number);
+};
+const PANEL = '.nb-sim .nb-gadget .mg-immediate';
+
+/** How far it is from the top of a gadget's picture to the foot of its last control, in a column so wide, by what the code and the styles
+ *  say. A choice's words are measured for a wide letter, and a choice that needs a second line has two. */
+function tallOf({ model }, column, finger) {
+  const frame = Number(/const GADGET_TALL = (\d+);/.exec(src('visualsview.tsx'))[1]) + 2 * said('.nb-sim-frame', /border: (\d+)px/)[0];
+  const [over] = said('.nb-gadget', /margin-top: (\d+)px/);
+  const [least] = said(PANEL, /minmax\(min\(100%, (\d+)px\), 1fr\)/);
+  const [between, beside] = said(PANEL, /gap: (\d+)px (\d+)px/);
+  said(PANEL, /padding: (0);/), said(`${PANEL} :is(.mg-control, .mg-control-choice)`, /padding: (0);/);
+  const [named, apart] = [said(`${PANEL} :is(.mg-control, .mg-control-choice)`, /columns: (\d+)px/)[0], said(`${PANEL} :is(.mg-control, .mg-control-choice)`, /gap: 0 (\d+)px/)[0]];
+  const [round] = said(`${PANEL} .mg-segments > *`, /padding: 0 (\d+)px/);
+  const line = finger ? Number(/@media \(pointer: coarse\), \(max-width: 600px\) \{\s*\.nb-gadget :is\(input, select, button\) \{\s*min-height: (\d+)px;/.exec(css)[1]) : said('.nb-gadget :is(input, select, button)', /min-height: (\d+)px/)[0];
+  const columns = Math.max(1, Math.floor((column + beside) / (least + beside)));
+  const room = (column - beside * (columns - 1)) / columns - named - apart;
+  const lines = model.meta.params.map((one) => {
+    assert.ok(wide(one.name, 13) <= named, `${one.name} is read whole`);
+    // More than a few are a list, which is one line; so are fewer that the kit makes a list of.
+    const words = one.kind === 'choice' && one.options.length < 5 ? one.options.map((each) => wide(each, 13) + 2 * round + 2) : [];
+    for (const word of words) assert.ok(word <= room, `each word of ${one.name} fits`);
+    return words.reduce((sum, word) => sum + word, 0) > room ? 2 : 1;
+  });
+  let rows = 0;
+  for (let at = 0; at < lines.length; at += columns) rows += Math.max(...lines.slice(at, at + columns)) * line + (at ? between : 0);
+  return frame + over + rows;
+}
+
+test('the picture of each gadget and all its controls are in sight at once: 640 px at most at 1200 wide, and 700 on a phone', (t) => {
+  const names = ['Move a picture', 'The grain puzzle', 'A solid on a flat screen', 'A picture from a few layers'];
+  // The lesson's column is 464 at 1200 with the index and the output beside it, and 700 or so with them away; a phone's is its width less 30.
+  for (const [where, column, finger, most] of [['at 1200', 464, false, 640], ['at 1200 by touch', 464, true, 640], ['at 1200, two beside each other', 700, false, 640], ['at 390', 360, true, 700], ['at 360', 330, true, 700]]) {
+    const all = [move, grain, solid, layers].map((one) => tallOf(one, column, finger));
+    t.diagnostic(`${where}: ${all.join(', ')}`);
+    all.forEach((tall, n) => assert.ok(tall <= most, `${names[n]} is ${tall} px tall ${where}, and at most ${most}`));
+  }
 });
 
 test('its history has the dates it was given and links to the lesson that goes on from it', () => {

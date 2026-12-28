@@ -112,8 +112,9 @@ function FittedDiagram({ text, app }: { text: string; app: MoonGlass }) {
 /** How tall a simulation stands in its cell: room for its stage, its transport and its controls. The template keeps 320 px below the
  *  stage for its measures and parameters, so the stage itself has about 240 px of this. */
 const SIM_TALL = 700;
-/** How tall the frame of a gadget is: its stage and its transport alone, so that its controls under it are in sight with it. */
-const GADGET_TALL = 420;
+/** How tall the frame of a gadget is: its stage and its transport alone, so that its controls under it are in sight with it. How tall they
+ *  come to together is held in scripts/opening.test.mjs. */
+const GADGET_TALL = 380;
 
 /** The controls of a gadget, under its stage: the kit's own, made from what its run says (`Playing`), and what each does in its words. */
 function Controls({ one, name }: { one: Playing; name: string }) {

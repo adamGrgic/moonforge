@@ -28,8 +28,8 @@ as boxes, behind a tab, and stopped as soon as one was changed.
 - **Names go by the same rule.** Such a first name is right as it is, and Tidy names offers nothing for it.
 - **Somebody who put the course's lessons in a part of their own** is offered the opening's there
   ([0041](0041-a-new-lesson-is-offered-where-the-person-put-its-course.md)): the part that holds most of the whole course is the one.
-- **A simulation written `sim gadget` has its controls right under its stage**, and goes on playing as one is moved. Every other simulation is
-  as it was.
+- **A simulation written `sim gadget` has its controls right under its stage**, and goes on playing as one is moved. It has no
+  program's frame round it, so that its picture and all its controls are in sight at once. Every other simulation is as it was.
 
 ## Reasons
 
