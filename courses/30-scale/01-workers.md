@@ -20,7 +20,7 @@ s3 --> sum
 sum --> step(Every worker takes the same step):::3
 ```
 
-The loss here is the mean of the squared errors `w·x - y`. So the whole gradient is the mean of the workers' gradients, **each counted as often as it had examples**.
+The loss here is the mean of the errors `w·x - y`, each squared. So the whole gradient is the mean of the workers' gradients, **each counted as often as it had examples**.
 
 **In practice.** In data-parallel training, each graphics card holds a copy of the model and works on its share of the batch. The workers combine their gradients before they change the weights.
 

@@ -8,7 +8,7 @@ A language model is a program that writes text. It never sees a letter: text rea
 
 It begins with **bytes**: whole numbers from 0 to 255. A computer keeps every text as a row of them. The usual rule for which bytes stand for which letter is **UTF-8**.
 
-A plain letter takes one byte: `a` is 97, a space 32. There are far more letters than 256, so the others take two or more. Some signs are several put together, as the flag of France.
+A plain letter takes one byte: `a` is 97, a space 32. There are far more letters than 256, so the others take two or more. Some signs are several put together, such as the flag of France.
 
 ![Four letters as UTF-8: a is one byte, é two, € three and the smiling face four; the first byte of each says how many, and each byte after it is from 128 to 191](figures/utf8.svg)
 

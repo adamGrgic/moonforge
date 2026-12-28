@@ -3,11 +3,11 @@ project: cheap1 | 1 · Smaller numbers
 joins: running | Running models
 
 # Round to eight bits
-A model answers by multiplying and adding with a long list of numbers, its **weights**. You pay for the memory that holds them.
+To answer, a model works with a long list of numbers, its **weights**. You pay for the memory that holds them.
 
 A weight is usually kept in 32 or 16 **bits**. A bit is a switch, on or off; 32 hold a number to about seven digits.
 
-Eight bits make 256 patterns. Mark 256 **levels**, evenly spaced from the smallest weight to the largest. Keep for each weight only its nearest level's number, 0 to 255. This is **quantization**. Packed so, the weights take a quarter of the memory of 32 bits, plus two numbers that place the levels.
+Eight bits make 256 patterns. Mark 256 **levels**, evenly spaced from the smallest weight to the largest. Keep for each weight only the number of its nearest level, 0 to 255. This is **quantization**. Packed so, the weights take a quarter of the memory of 32 bits, plus two numbers that place the levels.
 
 | Bits | Levels | Memory against 32 bits |
 |---:|---:|---:|

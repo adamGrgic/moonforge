@@ -111,7 +111,7 @@ add --> out(x + f of x):::3
 
 **In practice.** Adam, and **AdamW**, which keeps the pull of the weights towards 0 (weight decay) apart, are the usual choice for training language models. Every block of the next lesson's Transformer wraps its attention and its small network in a way round like `block`.
 
-> **Try it.** Write `adam` and `block`, as each says. Give `m` and `v` back uncorrected.
+> **Try it.** Write `adam` and `block` from their descriptions. Give `m` and `v` back uncorrected.
 
 ```python start step.py
 import math

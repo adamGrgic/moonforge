@@ -2,7 +2,7 @@ workspace: reading | Reading an ML paper
 project: reading3 | 3 · Try it small
 
 # The claim in ten lines
-The surest way to read a paper is to try its idea yourself, small, on data you make. Many sound ideas show even when small; some only when large.
+The surest way to read a paper is to try its idea yourself, small, on data you make. Many sound ideas show in small trials; some only in large.
 
 Here a thing to sort is a number from -1 to 1, and its kind is whether it is above 0. A method never sees the number. It sees a **look**: the number with **noise**, an amount above or below 0 added by chance, drawn from a seed as in part 2.
 

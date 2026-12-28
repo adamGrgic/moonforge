@@ -188,9 +188,9 @@ def xor(a, b):
 
 # Why it has to bend
 ## A line of a line is a line
-Layers that only multiply and add can be rolled into one: a line of a line is a line. So between the layers there must be something that **bends**.
+Layers that only multiply and add can be rolled into one: a line of a line is a line. So between the layers there must be something that **bends**. The neuron of 0 or 1 jumps, and is flat on both sides: slope 0. The next part learns by slopes.
 
-The plainest one in wide use is **ReLU**: what is below 0 becomes 0, and the rest stays. One bend, and it costs next to nothing.
+The plainest one in wide use is **ReLU**: what is below 0 becomes 0, and the rest stays. One bend.
 
 Play it: each step adds one bend, and the bends together follow a curve ever more closely.
 
@@ -250,7 +250,7 @@ simContract(
 );
 ```
 
-Add up a few, each bending elsewhere, and you can draw any curve you like. Here are three that make a tent: up from 1, down from 2, level again from 3.
+Add up a few, each bending elsewhere, and you can draw any curve. Here are three that make a tent: up from 1, down from 2, level again from 3.
 
 **In practice.** ReLU, or a smooth cousin of it, sits between the layers of most networks built today. It is chosen because it costs next to nothing and learns well.
 
